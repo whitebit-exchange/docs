@@ -12,16 +12,6 @@ info:
     connections-per-minute: 1000
     requests-per-10-seconds: 12000
 
-servers:
-  production:
-    host: wss.whitebit.com
-    protocol: wss
-    description: WhiteBIT Global Server
-  eu:
-    host: api.whitebit.eu
-    protocol: wss
-    description: WhiteBIT EU Server
-
 channels:
   /ws:
     address: /ws
@@ -36,6 +26,14 @@ channels:
 
       <Note>
       Retail Price Improvement (RPI) orders are not included in the snapshot or in updates.
+      </Note>
+
+      <Note>
+      Within one connection, messages arrive in order and without gaps. The channel has no sequence numbers and sends a snapshot only in response to a subscription. Updates are not batched: every trade, order placement, and cancel is sent as its own message.
+      </Note>
+
+      <Note>
+      `orderbook_l2` is in closed beta and is served only through the colocation base URL, the only WebSocket method accessed there. All other WebSocket methods use the standard public endpoint.
       </Note>
 
     messages:
