@@ -133,7 +133,7 @@ mint dev
 - [ ] OpenAPI/AsyncAPI spec changes are valid (`npx @redocly/cli lint` and `asyncapi validate` pass)
 - [ ] Parameter names, types, and constraints match the actual implementation
 - [ ] Response schemas reflect real API responses
-- [ ] SME answers provided in `ai/inputs/sme_answers.md` if a documentation ticket is being processed
+- [ ] Open questions from the documentation team answered, where the change touches an area that has them
 
 ---
 
