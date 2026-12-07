@@ -230,7 +230,7 @@ Place a limit order using the order creation endpoint:
       -H "X-TXC-APIKEY: YOUR_API_KEY" \
       -H "X-TXC-PAYLOAD: BASE64_PAYLOAD" \
       -H "X-TXC-SIGNATURE: HMAC_SIGNATURE" \
-      -d '{"market":"BTC_USDT","side":"buy","amount":"0.001","price":"60000","request":"/api/v4/order/new","nonce":1700000000000}'
+      -d '{"market":"BTC_USDT","side":"buy","amount":"0.001","price":"60000","clientOrderId":"bot-btc-buy-0001","request":"/api/v4/order/new","nonce":1700000000000}'
     ```
   </Tab>
   <Tab title="Python">
@@ -239,7 +239,8 @@ Place a limit order using the order creation endpoint:
         "market": "BTC_USDT",
         "side": "buy",
         "amount": "0.001",
-        "price": "60000"
+        "price": "60000",
+        "clientOrderId": f"bot-btc-buy-{int(time.time() * 1000)}"
     })
     print(f"Order placed: {order.get('orderId')}")
     ```
@@ -269,15 +270,17 @@ Place up to 20 limit orders in a single request — one round trip instead of up
       -H "X-TXC-APIKEY: YOUR_API_KEY" \
       -H "X-TXC-PAYLOAD: BASE64_PAYLOAD" \
       -H "X-TXC-SIGNATURE: HMAC_SIGNATURE" \
-      -d '{"orders":[{"market":"BTC_USDT","side":"buy","amount":"0.001","price":"59900"},{"market":"BTC_USDT","side":"buy","amount":"0.001","price":"59800"}],"request":"/api/v4/order/bulk","nonce":1700000000000}'
+      -d '{"orders":[{"market":"BTC_USDT","side":"buy","amount":"0.001","price":"59900","clientOrderId":"bot-grid-1700000000000-0"},{"market":"BTC_USDT","side":"buy","amount":"0.001","price":"59800","clientOrderId":"bot-grid-1700000000000-1"}],"request":"/api/v4/order/bulk","nonce":1700000000000}'
     ```
   </Tab>
   <Tab title="Python">
     ```python
     # Place 5 buy orders at descending prices.
     # Note: `market` goes on each order item, not at the top level.
+    run_id = int(time.time() * 1000)
     orders = [
-        {"side": "buy", "amount": "0.001", "price": str(60000 - i * 100), "market": "BTC_USDT"}
+        {"side": "buy", "amount": "0.001", "price": str(60000 - i * 100), "market": "BTC_USDT",
+         "clientOrderId": f"bot-grid-{run_id}-{i}"}
         for i in range(5)
     ]
     result = send_request("/api/v4/order/bulk", {"orders": orders})
@@ -358,7 +361,7 @@ The kill-switch cancels every active order on the configured market after a time
 
 ### Heartbeat refresh loop
 
-The bot must refresh the kill-switch before the timer expires. If the bot fails to refresh, all orders cancel automatically. Retry a failed refresh after a short delay instead of waiting the full interval — with a 45-second interval and a 60-second timeout, one skipped refresh expires the timer before the next scheduled attempt.
+The bot must refresh the kill-switch before the timer expires. If the bot fails to refresh, all orders cancel automatically. Retry a failed refresh after a short delay instead of waiting the full interval — with a 45-second interval and a 60-second timeout, one skipped refresh expires the timer before the next scheduled attempt. A refresh only sets the timer again, so retrying it after a `5xx` is safe, unlike a retry of order placement.
 
 ```python
 import threading
@@ -468,22 +471,24 @@ Unattended bots must handle three failure modes: HTTP 429 rate limits, transient
 ```python
 import random
 
-def send_request_with_retry(path, data=None, max_retries=5):
-    """Send a request with exponential backoff on HTTP 429 or 5xx.
+def send_request_with_retry(path, data=None, max_retries=5, retry_5xx=False):
+    """Send a request with exponential backoff on HTTP 429, and on 5xx if retry_5xx is set.
     Requires `send_request` to raise on HTTP errors (via resp.raise_for_status())."""
     for attempt in range(max_retries):
         try:
             return send_request(path, data)
         except requests.HTTPError as e:
             status = e.response.status_code
-            if status == 429 or 500 <= status < 600:
+            if status == 429 or (retry_5xx and 500 <= status < 600):
                 delay = min(30, 2 ** attempt) + random.uniform(0, 1)
                 print(f"HTTP {status}, retrying in {delay:.1f}s...")
                 time.sleep(delay)
                 continue
-            raise  # 4xx other than 429 — don't retry
+            raise  # 4xx other than 429, or 5xx with retry_5xx off — do not retry
     raise Exception(f"Max retries exceeded for {path}")
 ```
+
+Pass `retry_5xx=True` only on read-only requests. Order placement keeps the default: after a `5xx` or a timeout on order placement, look the order up by `clientOrderId` before resending, as described in [Client Order ID](/guides/client-order-id).
 
 ### Error classification
 
@@ -492,10 +497,11 @@ def send_request_with_retry(path, data=None, max_retries=5):
 | HTTP `429` + `Too many requests.` | Rate limit | Exponential backoff (1s → 2s → 4s → max 30s, with jitter) | Yes |
 | HTTP `429` + a nonce error message | `Nonce must be greater than the previous one.` | Resend with a new nonce. `send_request_with_retry` handles it, as each attempt signs a new nonce | Yes |
 | HTTP `401` | — | Stop trading, investigate — never auto-retry auth failures | No |
-| HTTP `422` + body `code: 5` | Not enough balance | Log, skip order, re-check balance | No |
+| HTTP `422` + body `code: 10` | Not enough balance | Log, skip order, re-check balance | No |
 | HTTP `422` + body `code: 30/31/32/33` | Validation failed (field-specific) | Fix the request — inspect the `errors` map | No |
-| HTTP `422` + body `code: 10` | Market not found or disabled | Skip market, check status via REST | No |
-| HTTP `5xx` | — | Backoff and retry | Yes |
+| HTTP `422` + body `code: 51` | Trading in the market is not allowed | Skip market, check status via REST | No |
+| HTTP `5xx` on a read-only request | — | Backoff and retry | Yes |
+| HTTP `5xx` or a timeout on order placement | — | Before resending, look the order up by the `clientOrderId` set in the request. See [Client Order ID](/guides/client-order-id) | No |
 
 <Warning>
   Never auto-retry `401` authentication errors. A failed auth indicates an incorrect signature, expired key, IP whitelist mismatch, or a block on the key's sub-account or its main account (`This user is blocked`) — retrying floods the API without resolving the root cause.
@@ -677,6 +683,7 @@ async def handle_message(data):
                 "side": "sell" if up else "buy",
                 "amount": ORDER_AMOUNT,
                 "price": str(float(filled["price"]) + (GRID_SPACING if up else -GRID_SPACING)),
+                "clientOrderId": f"grid-{order['id']}-r",
             })
 ```
 
