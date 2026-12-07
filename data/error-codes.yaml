@@ -113,6 +113,9 @@ retryStrategies:
   - errorType: "Server error (5xx) on a read-only request"
     retry: true
     strategy: "Exponential backoff. If persistent, check platform status."
+  - errorType: "Timeout or server error on order creation"
+    retry: false
+    strategy: "The exchange may have placed the order. Look the order up by its `clientOrderId` and resend only as described in Order lookup after a lost response on the Client Order ID page."
   - errorType: "Server error or confirm code 0 on a conversion"
     retry: false
     strategy: "The conversion may have executed. Follow Results and retries on the Convert page before converting again."

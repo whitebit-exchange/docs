@@ -70,10 +70,7 @@ const generateStrategyOrderId = (
   pair: string,
   action: string
 ) => {
-  const sequence = Math.floor(Math.random() * 1000)
-    .toString()
-    .padStart(3, "0");
-  return `${strategy}-${pair}-${action}-${sequence}`;
+  return `${strategy}-${pair}-${action}-${Date.now()}`;
 };
 
 // Usage
@@ -277,7 +274,7 @@ const cancelOrderRequest = {
 </Card>
 ## Error Handling
 
-#### Common Error Cases
+### Common error cases
 
 <CardGroup>
   <Card title="Duplicate ID">
@@ -297,7 +294,7 @@ const cancelOrderRequest = {
   </Card>
 </CardGroup>
 
-#### Example error handling:
+### Example error handling
 
 ```javascript
 try {
@@ -306,13 +303,29 @@ try {
 } catch (error) {
   if (error.code === 36) {
     console.error("Invalid clientOrderId format");
-  } else if (error.code === 2) {
+  } else if (error.errors?.orderHistory) {
     console.error("Order not found");
   } else {
     console.error("Unexpected error:", error);
   }
 }
 ```
+
+### Order lookup after a lost response
+
+A timeout, a server error (`5xx`) or a dropped connection on an order-creation request does not show whether the exchange placed the order. Resending the same request at once can place a second order. Before resending, look the order up by the `clientOrderId` set in the original request.
+
+The lookup covers the spot order-creation endpoints `POST /api/v4/order/new`, `/api/v4/order/market`, `/api/v4/order/stock_market`, `/api/v4/order/stop_limit` and `/api/v4/order/stop_market`, the margin and futures order-creation endpoints `POST /api/v4/order/collateral/limit`, `/api/v4/order/collateral/market`, `/api/v4/order/collateral/stop-limit` and `/api/v4/order/collateral/trigger-market`, and each order of a `POST /api/v4/order/bulk` or `POST /api/v4/order/collateral/bulk` batch. Both lookup endpoints return spot, margin and futures orders.
+
+The lookup needs a `clientOrderId` on every order, including each order of a bulk batch, and works only with an identifier that no earlier order on the account used. A reused identifier can return an earlier order with the same `market`, `side` and `amount`, and the lookup then does not show whether the exchange placed the new order.
+
+1. Query open orders with [`POST /api/v4/orders`](/api-reference/trading/query-unexecuted-orders), passing `market` and `clientOrderId`. With `clientOrderId` set, the endpoint requires `market`. If the response holds no order with that `clientOrderId`, the order is not open.
+2. Query finished orders with [`POST /api/v4/trade-account/order/history`](/api-reference/trading/query-executed-orders), passing `market` and `clientOrderId`. [`POST /api/v4/trade-account/executed-history`](/api-reference/trading/query-executed-order-history) with the same `market` and `clientOrderId` returns the trades of the order. When no order matches, both history endpoints return a validation error with `OrderHistory was not found.` under `errors.orderHistory`, not an empty result. Any other error means that the lookup failed, not that no order exists.
+3. Compare the market, `side` and `amount` of a found order with the request; order history groups its orders by market name. With an identifier that no earlier order used, a matching order is the original request: do not send the same order again. The `dealStock` and `dealMoney` fields of the matching order show the amount executed so far, in the base and the quote asset. An order found in order history is finished: any order for the part not executed is a new order with a new `clientOrderId`.
+4. Repeat the open-orders and order-history lookups before resending. WhiteBIT writes order history asynchronously, so a lookup made right after the failure can miss an order that exists.
+5. Resend with a new `clientOrderId` only when the repeated lookups find no order. The identifier is unique only among open orders on the same market, so reusing the identifier of a finished order can leave two orders with the same `clientOrderId`.
+
+On [B2B](/glossary#b2b-partner-account) accounts, order history leaves out canceled orders that had no execution, so the lookups do not find such orders. Such an order did not trade. Order history includes orders that executed at least partly, and WhiteBIT always records trades on every account type. The account manager can enable recording of canceled orders with no execution for the account.
 
 ## Example: Account-operator implementation
 

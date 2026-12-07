@@ -236,6 +236,8 @@ Every malformed request returns code `1`; the message identifies the parameter.
 | `43` | `client order id already exists` | Placement | Duplicate `client_order_id` among active orders |
 | `51` | `trading in the market is not allowed` | All | Market suspended, or the market status blocks the method — including every market and stop method while the market runs in post-only mode |
 
+On a placement method, codes `2`, `3` and `5`, whatever the condition in the table, and a connection that drops before the response arrives do not show whether the exchange placed the order. Check the open orders ([Orders Pending](/websocket/account-streams/orders-pending)) and the order history ([Orders Executed](/websocket/account-streams/orders-executed)) of the account for the order, and repeat both checks before placing it again: WhiteBIT writes the order history asynchronously. Place any new order with a new `client_order_id`. [Order lookup after a lost response](/guides/client-order-id#order-lookup-after-a-lost-response) describes the lookup for a REST request.
+
 ### Conditional orders and positions
 
 | Code | Message | Methods | Condition |
