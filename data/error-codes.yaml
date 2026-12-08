@@ -22,7 +22,7 @@ errorCodes:
   - code: 5
     httpStatus: 422
     meaning: "Not enough balance"
-    action: "Check available balance before placing order or withdrawal"
+    action: "Check the available balance before a withdrawal or before creating a WhiteBIT code"
   - code: 6
     httpStatus: 422
     meaning: "Amount less than or equal to fee"
@@ -33,8 +33,8 @@ errorCodes:
     action: "Cannot withdraw to own deposit address"
   - code: 10
     httpStatus: 422
-    meaning: "Market not found or disabled"
-    action: "Verify the market name via `GET /api/v4/public/markets`"
+    meaning: "Not enough balance"
+    action: "Check the available balance before placing the order"
   - code: 20
     httpStatus: 422
     meaning: "Amount held back by a deposit awaiting full network confirmation"
@@ -43,6 +43,10 @@ errorCodes:
     httpStatus: 422
     meaning: "IOC and post-only conflict"
     action: "`ioc: true` and `postOnly: true` cannot be used together"
+  - code: 51
+    httpStatus: 422
+    meaning: "Trading in the market is not allowed"
+    action: "Skip the market and check its status before placing orders there again"
 
 authErrors:
   - message: "Payload not provided."
@@ -106,9 +110,12 @@ retryStrategies:
   - errorType: "Insufficient balance"
     retry: false
     strategy: "Check the account balance and wait for pending operations to settle before retrying. For a conversion, transfer the source currency to the Trade balance; see [Convert balances](/platform/convert#balances)."
-  - errorType: "Server error (5xx)"
+  - errorType: "Server error (5xx) on a read-only request"
     retry: true
     strategy: "Exponential backoff. If persistent, check platform status."
+  - errorType: "Timeout or server error on order creation"
+    retry: false
+    strategy: "The exchange may have placed the order. Look the order up by its `clientOrderId` and resend only as described in Order lookup after a lost response on the Client Order ID page."
   - errorType: "Server error or confirm code 0 on a conversion"
     retry: false
     strategy: "The conversion may have executed. Follow Results and retries on the Convert page before converting again."

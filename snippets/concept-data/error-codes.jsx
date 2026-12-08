@@ -9,12 +9,13 @@ export const errorCodes = [
   { code: 1, httpStatus: 422, meaning: "Currency not withdrawable", action: "Verify the asset is enabled for withdrawal via `GET /api/v4/public/assets`" },
   { code: 2, httpStatus: 422, meaning: "Invalid address", action: "Check the withdrawal address format for the target network" },
   { code: 3, httpStatus: 422, meaning: "Amount too small", action: "Check `minAmount` and `minTotal` via `GET /api/v4/public/markets`" },
-  { code: 5, httpStatus: 422, meaning: "Not enough balance", action: "Check available balance before placing order or withdrawal" },
+  { code: 5, httpStatus: 422, meaning: "Not enough balance", action: "Check the available balance before a withdrawal or before creating a WhiteBIT code" },
   { code: 6, httpStatus: 422, meaning: "Amount less than or equal to fee", action: "Increase the withdrawal amount to cover the network fee" },
   { code: 9, httpStatus: 422, meaning: "Address unavailable", action: "Cannot withdraw to own deposit address" },
-  { code: 10, httpStatus: 422, meaning: "Market not found or disabled", action: "Verify the market name via `GET /api/v4/public/markets`" },
+  { code: 10, httpStatus: 422, meaning: "Not enough balance", action: "Check the available balance before placing the order" },
   { code: 20, httpStatus: 422, meaning: "Amount held back by a deposit awaiting full network confirmation", action: "Returned on the `amount` field by withdrawals and by transfers from a sub-account to its main account. Wait for the deposit to confirm (status 3 or 7), or send a smaller amount: for a withdrawal, check `POST /api/v4/main-account/withdrawable-balance`; for a sub-account transfer, send at most `main_balance` minus `pending_deposit_amount` from `POST /api/v4/main-account/balance` (sub-account key, with that URL switched on for the key)" },
   { code: 37, httpStatus: 422, meaning: "IOC and post-only conflict", action: "`ioc: true` and `postOnly: true` cannot be used together" },
+  { code: 51, httpStatus: 422, meaning: "Trading in the market is not allowed", action: "Skip the market and check its status before placing orders there again" },
 ];
 
 export const authErrors = [
@@ -43,7 +44,8 @@ export const retryStrategies = [
   { errorType: "Authentication error", retry: false, strategy: "Fix the root cause: check API key validity, signature computation, and header names." },
   { errorType: "Validation error", retry: false, strategy: "Fix the request parameters. Read the `errors` field for field-level feedback. Do not retry the same request." },
   { errorType: "Insufficient balance", retry: false, strategy: "Check the account balance and wait for pending operations to settle before retrying. For a conversion, transfer the source currency to the Trade balance; see [Convert balances](/platform/convert#balances)." },
-  { errorType: "Server error (5xx)", retry: true, strategy: "Exponential backoff. If persistent, check platform status." },
+  { errorType: "Server error (5xx) on a read-only request", retry: true, strategy: "Exponential backoff. If persistent, check platform status." },
+  { errorType: "Timeout or server error on order creation", retry: false, strategy: "The exchange may have placed the order. Look the order up by its `clientOrderId` and resend only as described in Order lookup after a lost response on the Client Order ID page." },
   { errorType: "Server error or confirm code 0 on a conversion", retry: false, strategy: "The conversion may have executed. Follow Results and retries on the Convert page before converting again." },
   { errorType: "Timeout or server error on a transfer between balances", retry: false, strategy: "Transfer between balances takes no idempotency key, and a transfer can still complete after a timeout or a server error. A matching record in Get transfer history means the transfer completed. No record can also mean the transfer is still queued, so repeat the check and do not resend automatically. A transfer that never shows is a manual check." },
   { errorType: "Timeout, server error or 200 on a sub-account transfer", retry: false, strategy: "Sub-Account Transfer takes no idempotency key. A transfer can still complete after a timeout or a server error, and can still fail after a 200. The transfer history shows that the request was received, not that the funds moved. Store a record of each transfer before the call, then read `main` for the ticker with Sub-Account Balances until it shows the transfer, and do not resend while waiting. A transfer that does not show is a manual check." },
