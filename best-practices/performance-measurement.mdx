@@ -26,6 +26,97 @@ The method covers nine measurement scenarios.
 | 8 | Post-only, IOC, and market orders | REST or WebSocket | Round trip | [Post-only, IOC, and market orders](#post-only-ioc-and-market-orders) |
 | 9 | Request-to-engine interval | REST or WebSocket | Request to engine | [Request-to-engine interval](#request-to-engine-interval) |
 
+An AI agent can also build a test client for scenarios 1 to 6, 8, and 9. Replace `[LANGUAGE]` in the first line of the prompt with the programming language for the test client. The prompt names the sections of the guide the agent reads.
+
+<Accordion title="Test client built with an AI agent">
+
+```text
+Build a latency test client for the WhiteBIT API in [LANGUAGE].
+
+Source of every rule: the WhiteBIT guide "Order performance measurement",
+https://docs.whitebit.com/best-practices/performance-measurement.md
+(the Markdown export of the page). When the guide text comes with the
+prompt, use the supplied text. Read only the following sections, each
+named by heading and heading id, with the subsections under the heading:
+- Measurement scenarios (#measurement-scenarios)
+- Measured intervals (#measured-intervals)
+- Test setup (#test-setup)
+- Test rules (#test-rules)
+- Test stop and cleanup (#test-stop-and-cleanup)
+- Order creation and cancellation (#order-creation-and-cancellation)
+- Cancellation on the account stream (#cancellation-on-the-account-stream)
+- Network check (#network-check)
+- Order variants (#order-variants), without Bulk creation and bulk
+  cancellation
+- Request-to-engine interval (#request-to-engine-interval)
+- Percentile calculation (#percentile-calculation)
+- Colocation (#colocation)
+- Report contents (#report-contents)
+Skip the Test script section: the script on the page is not an input.
+Take request fields, request signing and WebSocket authorization from
+the pages the guide links and the WhiteBIT API reference pages of the
+endpoints and methods the guide names (page index:
+https://docs.whitebit.com/llms.txt). Where the guide and the pages
+state nothing, guess nothing: list the point under "Open points" in
+the README. On a measurement rule, the guide wins over the prompt;
+the safety rules below apply in addition to the guide.
+
+Scope: one test per run, as Test rules define a test. Scenarios 1 to 6,
+8, and 9 of the scenario table. No bulk requests: scenario 7 stays out.
+
+Settings: required, with no default: market, market type, side, price,
+pause, response timeout. Number of orders: default 1,000. Live mode:
+default off. Every other setting has a default named in the README.
+
+Safety:
+- Start in dry-run mode. A dry run sends no request to a private REST
+  endpoint and no WebSocket request other than ping, and prints each
+  order request with no key, secret, signature or token.
+- Live mode starts only with the live setting on and a typed
+  confirmation of the market name, after a summary of the market,
+  order type, amount, price and number of orders.
+- Read the API key and secret from environment variables only. Never
+  write the key, the secret, a signature or a WebSocket token to code,
+  logs, error messages or output files. Strip both values, and refuse
+  to start while either holds a space or a control character.
+- Before the first order of a live run, read the active orders on the
+  tested market and, on a margin or futures market, the open positions.
+  Refuse to start while any open order or open position exists there.
+- Use the smallest amount the market accepts at the set price.
+- Apply every stop event and the cleanup of Test stop and cleanup, also
+  after an error, an interrupt or a termination signal. Report open
+  positions; never close a position. Offer a cleanup-only run for a
+  client stopped before the cleanup: with the live setting on, the run
+  lists the active orders and open positions on the tested market and
+  cancels the listed orders only after a typed confirmation of the
+  market name.
+- Read the response to every request, keep-alive pings, token and
+  setup requests included: a rate-limit response to any request is
+  the rate-limit stop event of Test stop and cleanup.
+- A request with no response, because the timeout passed or the
+  connection closed while the request waited, is a sample-file row
+  with the status no_response; a lost connection never drops a row.
+  Read a late response too: the stop events apply to every response.
+- While building the client, never start the client in live mode and
+  never ask for the API key.
+
+Output: the sample file, the summary table and the test conditions as
+Report contents defines, with exactly the listed columns and values.
+Leave the requirement, and the conditions only the person running the
+test knows, as empty fields: account ID, client location, connection,
+clock method and offset. Never subtract the network check from a round
+trip, and never describe any value as time spent inside WhiteBIT.
+
+Deliver one program and a README: dependencies, how to set the key, a
+dry run, how to switch live mode on, every setting with the default,
+the open points, and a request to review the code before the first
+live run.
+```
+
+</Accordion>
+
+A tool built from the prompt places real orders. Review the generated code before the first run. Responsibility for the tool rests with the client running the tool.
+
 ## Measured intervals
 
 A report covers one or more of three intervals.
@@ -122,7 +213,7 @@ Samples collected before the stop stay in the report, and the test conditions st
 
 After the last sample, and after any stop or interruption:
 
-1. Read the active orders on the tested market (`POST /api/v4/orders`) and cancel every remaining order. The cancellations are not samples.
+1. Read the active orders on the tested market (`POST /api/v4/orders`) and cancel every remaining order. The cancellations are not samples. `POST /api/v4/orders` returns at most 100 orders per request. Read the next page with `offset` until a page returns fewer orders than `limit`, and read every page before the first cancel.
 2. On a margin or futures market, read the open positions (`POST /api/v4/collateral-account/positions/open`). An executed test order opened or changed a position; closing the position is the client's decision.
 
 ## Order creation and cancellation
@@ -314,6 +405,1929 @@ Use the nearest-rank method on the raw samples:
 Report p50, p90, p99, and `n` for every row. With 1,000 samples, p99 is the value at position 990. Do not remove, clamp, or adjust samples, and do not average percentiles across tests.
 
 With fewer than 100 samples, p99 is the largest sample.
+
+## Test script
+
+The page carries a minimal reference script, `wb_order_latency.py`. The script runs one test on one spot market. The script places the smallest limit order the market accepts, priced away from the best bid or the best ask, and times the create and cancel round trips over REST or WebSocket, the interval from a cancel request to the `ordersPending` event, and a network check before and after the test. The script stops at a reported rate limit, at an execution seen in a response or on the stream, after 10 failed requests of one operation in a row on one order slot, and when a worker connection fails. A Create test also stops when the request that removes a round of test orders fails, or when the balance is not enough for a single test order. At the end, the script cancels the open test orders and writes a sample file and a summary file.
+
+The script leaves the following to the test operator:
+
+- Margin and futures markets, bulk requests, and order types other than a resting limit order: see [Order variants](#order-variants).
+- The request-to-engine interval: the summary has no request-to-engine row, and the sample file holds `sent_at` and `server_time` for each timed request (see [Request-to-engine interval](#request-to-engine-interval)).
+- An execution after the first stop reason: the summary names the first reason only.
+- A Ctrl-C or a `kill` command once the test has stopped and the requests in flight have finished, a second Ctrl-C, a closed terminal, `kill -9`, or a stopped machine: the cleanup does not run or does not finish (see [Test rules in the script](#test-rules-in-the-script)).
+- Failed cancels that do not come 10 in a row: the orders rest until the cleanup.
+- A dropped stream connection: the test goes on.
+- A stream event later than the response timeout: the script counts the event as received, and keeps the stream open for 1 second after the last cancel, not for one response timeout as [Cancellation on the account stream](#cancellation-on-the-account-stream) requires.
+- The cancel mode: Create + cancel sends each cancel right after the create response, as in an immediate-cancel test. In a Cancel test, the time from a create response to the cancel depends on the place of the order in the batch, so a Cancel test meets neither cancel mode of [Test rules](#test-rules).
+- More than 100 open orders on the tested market: the final check of the script reads one page of active orders on the tested market, up to 100 orders. Orders past the first page stay unchecked, and the `verified` line covers the first page only. Run the script on a market with no other open orders of the account, as in [Test setup](#test-setup).
+- Other open orders of the account on the tested market: `order_cancel_all` cancels every open spot order of the account there, and the script does not check for other orders before the start.
+- An unreadable balance, a market that moved after the market question, a second test on the same API key, and time spent by the test client in switching between threads: see [Script questions](#script-questions) and [Result tables](#result-tables).
+- The network-check rows of the sample file and the minimum test size: see [Result files](#result-files).
+
+Comments at the top of the script refer to a README file. The README is not published; this page carries the setup, the questions, and the reading of the results.
+
+Script version: 2026-12-07, SHA-256 e058c0a31ab6.
+
+### Run the script
+
+The script needs Python 3.8 or later and the packages `pycurl` and `websocket-client`; the optional `certifi` package supplies current CA certificates. Install the three with `pip install pycurl websocket-client certifi`. Copy the script from the block below into a file named `wb_order_latency.py`.
+
+<Accordion title="Full test script">
+
+```python wb_order_latency.py
+#!/usr/bin/env python3
+"""
+WhiteBIT order latency test
+===========================
+
+Measures how long WhiteBIT takes to accept and to cancel a limit order, as
+seen from the machine the test runs on, over REST or over WebSocket.
+
+The full guide is in README.md. In short:
+
+What the test does
+    It reads the trading rules of the chosen market, builds the smallest
+    limit order that market accepts, priced 2.5% away from the best bid / ask,
+    then places and cancels such orders and times every request.
+
+    Operation   create-cancel   place an order, cancel it, repeat (both timed)
+                create          placement only
+                cancel          cancellation only
+    Transport   rest            signed HTTPS requests
+                ws              frames on an authorized WebSocket connection
+
+Before running the test
+    * The orders are real orders on a live market. They rest in the order book
+      only because the market is 2.5% away; if the price moves that far while
+      they are open, they execute. The test stops when it sees an execution.
+    * Open test orders are removed with order_cancel_all on the tested market.
+      That request cancels every open order of the account on that market.
+      Use an account or sub-account with no other orders on the market.
+    * The test needs real funds on the trade (spot) balance: the quote
+      currency of the market for a buy (USDT on BTC_USDT), the base currency
+      for a sell (BTC on BTC_USDT). Open orders freeze them until they are
+      cancelled; one minimum order per worker is the least the test needs. To
+      practice without real funds, use the Demo Tokens market DBTC_DUSDT.
+
+Setup
+    Python 3.8+
+    pip install pycurl websocket-client certifi
+    Set the environment variables WHITEBIT_API_KEY and WHITEBIT_API_SECRET, or
+    put the API key into the SETTINGS block below.
+
+Run
+    python3 wb_order_latency.py
+    The test asks a few questions (press Enter to accept a default), shows the
+    order it will place and the funds it will freeze, and asks for confirmation.
+
+Output
+    A summary on screen, the same summary in <label>.txt, and one row per timed
+    request in <label>.csv. Neither file contains the API key, the secret, a
+    signature or the WebSocket token.
+"""
+import base64
+import collections
+import csv
+import datetime
+import decimal
+import email.utils
+import getpass
+import hashlib
+import hmac
+import itertools
+import json
+import math
+import os
+import re
+import signal
+import socket
+import ssl
+import statistics
+import sys
+import textwrap
+import threading
+import time
+import urllib.parse
+import uuid
+from dataclasses import dataclass, field
+from decimal import Decimal
+from io import BytesIO
+from types import SimpleNamespace
+from typing import Any, Dict, List, Optional, Tuple
+
+# ══ SETTINGS ═════════════════════════════════════════════════════════
+#
+# API KEY
+#   Set the environment variables WHITEBIT_API_KEY and WHITEBIT_API_SECRET, or
+#   paste the key and the secret of the WhiteBIT API key between the quotes:
+#
+#       API_KEY = "paste the API key here"
+#       API_SECRET = "paste the API secret here"
+#
+#   Create the key at https://whitebit.com/settings/api and use it for this
+#   test only. Give it access to these endpoints, and no others:
+#       /api/v4/order/new
+#       /api/v4/order/cancel
+#       /api/v4/orders
+#       /api/v4/trade-account/balance
+#       /api/v4/profile/websocket_token
+#   The same key serves both transports: a WebSocket test uses it to obtain the
+#   WebSocket token.
+#
+#   A file with the key in it is a secret: do not send it to anyone, and delete
+#   the key at https://whitebit.com/settings/api when the testing is over.
+#
+#   The environment variables come first. For a variable that is unset or
+#   empty, the script takes the value below; when both are empty, the script
+#   asks at start.
+API_KEY = ""
+API_SECRET = ""
+
+# ORDER PRICE
+#   How far from the market the test orders are placed, in percent: a buy this
+#   far below the best bid, a sell this far above the best ask. The distance is
+#   the only thing that keeps a test order from executing. Raise it on a
+#   volatile market.
+PRICE_OFFSET_PERCENT = 2.5
+
+# TLS
+#   https:// and wss:// addresses are verified. Keep True.
+#   Set False only for an address whose certificate cannot be verified, such as
+#   a colocation IP address: the connection is then not protected against
+#   interception. http:// and ws:// addresses are not affected.
+VERIFY_SSL = True
+
+# ══ END OF SETTINGS ══════════════════════════════════════════════════
+
+try:
+    import pycurl
+    import websocket
+except ImportError as exc:  # pragma: no cover
+    sys.exit(f"Missing dependency: {exc.name}. Install with:  pip install pycurl websocket-client certifi")
+try:
+    import certifi                   # current CA certificates; optional but recommended
+    CA_BUNDLE: Optional[str] = certifi.where()
+except ImportError:
+    CA_BUNDLE = None
+
+REST_URL = "https://whitebit.com"
+WS_URL = "wss://wss.whitebit.com/ws"
+TIMEOUT = 10.0                      # seconds to wait for any single response
+DEFAULT_BATCH = 50
+FUNDS_SHARE = Decimal("0.98")       # share of the free balance the test may freeze
+MAX_RESTING = 10                    # most test orders resting at one price at once (Create, Cancel)
+
+OPERATIONS = ("create", "create-cancel", "cancel")
+WS_RATE_LIMIT_CODES = (10000, 10001)
+WS_NO_FUNDS_CODES = (10, 15, 16, 17)
+WS_ORDER_NOT_FOUND = 6
+
+
+def ws_ssl_options() -> Optional[dict]:
+    if not VERIFY_SSL:
+        return {"cert_reqs": ssl.CERT_NONE, "check_hostname": False}
+    return {"ca_certs": CA_BUNDLE} if CA_BUNDLE else None
+
+
+# One anchor so that monotonic timestamps can be expressed as UTC wall time.
+_WALL0 = time.time()
+_PERF0 = time.perf_counter()
+
+
+def wall(t: float) -> float:
+    """Monotonic timestamp -> UTC Unix seconds."""
+    return _WALL0 + (t - _PERF0)
+
+
+_print_lock = threading.Lock()
+
+
+def vprint(who: str, direction: str, text: str) -> None:
+    with _print_lock:
+        print(f"  [{who} {direction}] {text}")
+
+
+def pct(values: List[float], p: float) -> float:
+    """Nearest-rank percentile on a sorted list: position ceil(p/100 * n)."""
+    if not values:
+        return float("nan")
+    return values[max(1, math.ceil(p / 100.0 * len(values))) - 1]
+
+
+# ── pacing ───────────────────────────────────────────────────────────
+
+class Throttle:
+    """Token bucket shared by every chain. rate <= 0 disables it."""
+
+    def __init__(self, rate: float):
+        self.rate = rate
+        self.lock = threading.Lock()
+        self.allowance = 0.0
+        self.last = time.perf_counter()
+
+    def acquire(self, stop: threading.Event) -> bool:
+        if self.rate <= 0:
+            return True
+        while not stop.is_set():
+            with self.lock:
+                now = time.perf_counter()
+                self.allowance = min(max(self.rate, 1.0), self.allowance + (now - self.last) * self.rate)
+                self.last = now
+                if self.allowance >= 1.0:
+                    self.allowance -= 1.0
+                    return True
+                wait = (1.0 - self.allowance) / self.rate
+            time.sleep(min(wait, 0.05))
+        return False                         # stopped while waiting: send nothing
+
+
+# ── REST ─────────────────────────────────────────────────────────────
+
+class ClockSync:
+    """Server-vs-local clock skew learned from the HTTP Date header, so that
+    nonces stay inside the +-5 s nonceWindow even on a drifting local clock."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.offset_ms = 0.0
+
+    def update(self, http_date: str) -> None:
+        try:
+            server_ms = email.utils.parsedate_to_datetime(http_date).timestamp() * 1000
+        except (TypeError, ValueError):
+            return
+        with self.lock:
+            self.offset_ms = server_ms - time.time() * 1000
+
+    def now_ms(self) -> int:
+        with self.lock:
+            return int(time.time() * 1000 + self.offset_ms)
+
+
+class NonceCounter:
+    """Strictly increasing nonce shared by every thread (nonceWindow forbids reuse)."""
+
+    def __init__(self, clock: ClockSync):
+        self.lock = threading.Lock()
+        self.last = 0
+        self.clock = clock
+
+    def next(self) -> int:
+        with self.lock:
+            now = self.clock.now_ms()
+            self.last = now if now > self.last else self.last + 1
+            return self.last
+
+
+@dataclass
+class HttpReply:
+    status: Optional[int]          # None: no response (timeout / connection error)
+    data: Any
+    sent: float
+    recv: Optional[float]
+    error: str = ""
+
+
+class RestClient:
+    """One persistent libcurl handle = one keep-alive HTTPS connection."""
+
+    def __init__(self, base_url: str, name: str, auth: "Auth", timeout: float, verbose: bool):
+        self.base_url = base_url
+        self.name = name
+        self.auth = auth
+        self.verbose = verbose
+        self.connects = 0
+        self.curl = pycurl.Curl()
+        c = self.curl
+        c.setopt(pycurl.TCP_NODELAY, 1)
+        c.setopt(pycurl.FOLLOWLOCATION, False)
+        c.setopt(pycurl.TIMEOUT_MS, int(timeout * 1000))
+        c.setopt(pycurl.NOSIGNAL, 1)
+        c.setopt(pycurl.USERAGENT, "wb-order-latency")
+        c.setopt(pycurl.HEADERFUNCTION, self._on_header)
+        if not VERIFY_SSL:
+            c.setopt(pycurl.SSL_VERIFYPEER, 0)
+            c.setopt(pycurl.SSL_VERIFYHOST, 0)
+        elif CA_BUNDLE:
+            c.setopt(pycurl.CAINFO, CA_BUNDLE)
+
+    def _on_header(self, line: bytes) -> None:
+        if line[:5].lower() == b"date:":
+            self.auth.clock.update(line[5:].decode("iso-8859-1", "replace").strip())
+
+    def _perform(self, url: str) -> HttpReply:
+        buf = BytesIO()
+        c = self.curl
+        c.setopt(pycurl.URL, url)
+        c.setopt(pycurl.WRITEDATA, buf)
+        sent = time.perf_counter()
+        try:
+            c.perform()
+        except pycurl.error as e:
+            return HttpReply(None, {}, sent, None, f"{e.args[0]} {e.args[1] if len(e.args) > 1 else ''}".strip())
+        recv = time.perf_counter()
+        self.connects += c.getinfo(pycurl.NUM_CONNECTS)
+        text = buf.getvalue().decode("utf-8", "replace")
+        try:
+            data = json.loads(text)
+        except ValueError:
+            data = {"message": text[:200]}
+        return HttpReply(c.getinfo(pycurl.RESPONSE_CODE), data, sent, recv)
+
+    def get(self, path: str) -> HttpReply:
+        self.curl.setopt(pycurl.HTTPGET, 1)
+        self.curl.setopt(pycurl.HTTPHEADER, ["Accept: application/json"])
+        return self._perform(self.base_url + path)
+
+    def post(self, path: str, body: Dict[str, Any]) -> HttpReply:
+        body = dict(body)
+        body["request"] = path
+        body["nonce"] = self.auth.nonce.next()
+        body["nonceWindow"] = True
+        payload = json.dumps(body, separators=(",", ":"))
+        b64 = base64.b64encode(payload.encode())
+        signature = hmac.new(self.auth.secret, b64, hashlib.sha512).hexdigest()
+        c = self.curl
+        c.setopt(pycurl.POST, 1)
+        c.setopt(pycurl.POSTFIELDS, payload)
+        c.setopt(pycurl.HTTPHEADER, [
+            "Content-Type: application/json",
+            f"X-TXC-APIKEY: {self.auth.key}",
+            f"X-TXC-PAYLOAD: {b64.decode()}",
+            f"X-TXC-SIGNATURE: {signature}",
+        ])
+        if self.verbose:
+            vprint(self.name, ">", f"POST {path} {payload}")
+        reply = self._perform(self.base_url + path)
+        if self.verbose:
+            vprint(self.name, "<", f"{reply.status} {json.dumps(reply.data)[:500]} {reply.error}")
+        return reply
+
+    def close(self) -> None:
+        self.curl.close()
+
+
+class PrivateApi:
+    """Signed helper calls (balance, WebSocket token, cleanup). They go to the
+    REST URL under test; when that host does not serve them — a colocation
+    address may expose the order endpoints only — to the public one."""
+
+    def __init__(self, primary: "RestClient", public: "RestClient"):
+        self.primary = primary
+        self.public = public
+
+    def post(self, path: str, body: Dict[str, Any]) -> HttpReply:
+        reply = self.primary.post(path, body)
+        if (reply.status is None or reply.status == 404) and self.public is not self.primary:
+            reply = self.public.post(path, body)
+        return reply
+
+    def close(self) -> None:
+        self.primary.close()
+        if self.public is not self.primary:
+            self.public.close()
+
+
+@dataclass
+class Auth:
+    key: str
+    secret: bytes
+    clock: ClockSync = field(default_factory=ClockSync)
+    nonce: NonceCounter = field(init=False)
+
+    def __post_init__(self):
+        self.nonce = NonceCounter(self.clock)
+
+
+# ── WebSocket ────────────────────────────────────────────────────────
+
+class _Slot:
+    __slots__ = ("event", "recv", "msg")
+
+    def __init__(self):
+        self.event = threading.Event()
+        self.recv = None
+        self.msg = None
+
+
+class WSConn:
+    """Authorized WebSocket connection. A reader thread timestamps every frame
+    the moment it is read and hands responses to callers by JSON-RPC id."""
+
+    def __init__(self, url: str, name: str, verbose: bool, on_push=None):
+        self.url = url
+        self.name = name
+        self.verbose = verbose
+        self.on_push = on_push
+        self.ws = None
+        self.dead: Optional[str] = None
+        self.closing = False
+        self.send_lock = threading.Lock()
+        self.pending: Dict[int, _Slot] = {}
+        self.ids = itertools.count(1)
+
+    def open(self, token: str) -> None:
+        self.ws = websocket.create_connection(self.url, timeout=20, sslopt=ws_ssl_options(),
+                                              sockopt=((socket.IPPROTO_TCP, socket.TCP_NODELAY, 1),))
+        self.ws.settimeout(None)
+        threading.Thread(target=self._read_loop, daemon=True, name=f"{self.name}-rd").start()
+        threading.Thread(target=self._ping_loop, daemon=True, name=f"{self.name}-ping").start()
+        _, _, msg = self.call("authorize", [token, "public"], 20, mask=True)
+        if not msg or msg.get("error") or (msg.get("result") or {}).get("status") != "success":
+            raise RuntimeError(f"authorize failed: {msg}")
+
+    def call(self, method: str, params: list, timeout: float,
+             mask: bool = False) -> Tuple[float, Optional[float], Optional[dict]]:
+        """Returns (sent, received, message); received/message are None on timeout."""
+        if self.dead:
+            raise ConnectionError(self.dead)
+        rid = next(self.ids)
+        slot = _Slot()
+        self.pending[rid] = slot
+        payload = json.dumps({"id": rid, "method": method, "params": params})
+        if self.verbose:
+            vprint(self.name, ">", f'{{"id": {rid}, "method": "{method}", "params": ["***"]}}' if mask else payload)
+        try:
+            with self.send_lock:
+                sent = time.perf_counter()
+                self.ws.send(payload)
+        except Exception as e:
+            self.pending.pop(rid, None)
+            raise ConnectionError(f"send failed: {e}")
+        if not slot.event.wait(timeout):
+            self.pending.pop(rid, None)
+            return sent, None, None
+        if slot.msg is None:
+            raise ConnectionError(self.dead or "connection closed")
+        return sent, slot.recv, slot.msg
+
+    def _read_loop(self) -> None:
+        try:
+            while True:
+                raw = self.ws.recv()
+                recv = time.perf_counter()
+                if not raw:
+                    raise ConnectionError("closed by server")
+                if self.verbose:
+                    vprint(self.name, "<", raw if len(raw) < 700 else raw[:700] + "…")
+                msg = json.loads(raw)
+                rid = msg.get("id")
+                slot = self.pending.pop(rid, None) if rid is not None else None
+                if slot is not None:
+                    slot.recv, slot.msg = recv, msg
+                    slot.event.set()
+                elif self.on_push is not None and msg.get("method"):
+                    self.on_push(msg, recv)
+        except Exception as e:
+            self.dead = "closed" if self.closing else f"{type(e).__name__}: {e}"
+        finally:
+            for slot in list(self.pending.values()):
+                slot.event.set()
+
+    def _ping_loop(self) -> None:
+        while not self.dead:
+            time.sleep(25)
+            try:
+                self.call("ping", [], 10)
+            except Exception:
+                return
+
+    def close(self) -> None:
+        self.closing = True
+        try:
+            self.ws.close()
+        except Exception:
+            pass
+
+
+# ── samples ──────────────────────────────────────────────────────────
+
+@dataclass
+class OpResult:
+    sent: float
+    recv: Optional[float]
+    status: str                      # ok | rejected | rate_limited | no_response
+    order_id: Optional[int] = None
+    server_time: Any = None          # order timestamp from the response, unchanged
+    code: Any = None
+    message: str = ""
+    filled: bool = False             # the order executed in whole or in part
+    finished: bool = False           # cancel rejected: the order is already finished
+    no_funds: bool = False           # create rejected: balance not enough
+    request: str = ""
+    response: str = ""
+
+
+@dataclass
+class Record:
+    """One test order: its create and cancel requests and its stream events."""
+    coid: str
+    create: Optional[OpResult] = None
+    cancel: Optional[OpResult] = None
+    create_sampled: bool = False
+    cancel_sampled: bool = False
+    ev_fin: Optional[float] = None   # ordersPending_update event 3 received
+    swept: bool = False              # removed by an order_cancel_all between rounds
+
+
+def _positive(value: Any) -> bool:
+    try:
+        return float(value or 0) > 0
+    except (TypeError, ValueError):
+        return False
+
+
+# ── transports ───────────────────────────────────────────────────────
+
+class RestTransport:
+    name = "REST"
+
+    def __init__(self, cfg, client: RestClient):
+        self.cfg = cfg
+        self.http = client
+        self.create_path = "/api/v4/order/new"
+        self.cancel_path = "/api/v4/order/cancel"
+
+    def create(self, coid: str) -> OpResult:
+        body = {"market": self.cfg.market, "side": self.cfg.side, "amount": self.cfg.amount,
+                "price": self.cfg.price, "clientOrderId": coid}
+        return self._result(self.http.post(self.create_path, body), body, "timestamp", True)
+
+    def cancel(self, order_id: int) -> OpResult:
+        body = {"market": self.cfg.market, "orderId": order_id}
+        return self._result(self.http.post(self.cancel_path, body), body, "mtime", False)
+
+    @staticmethod
+    def _result(r: HttpReply, body: dict, time_field: str, is_create: bool) -> OpResult:
+        request = json.dumps(body)
+        if r.status is None:
+            return OpResult(r.sent, None, "no_response", code="no_response", message=r.error, request=request)
+        data = r.data if isinstance(r.data, dict) else {}
+        response = json.dumps(r.data)[:400]
+        if r.status == 200 and ("orderId" in data or not is_create):
+            return OpResult(r.sent, r.recv, "ok", order_id=data.get("orderId"),
+                            server_time=data.get(time_field), filled=_positive(data.get("dealStock")),
+                            request=request, response=response)
+        message = str(data.get("message", ""))
+        detail = message + " " + json.dumps(data.get("errors", ""))
+        limited = r.status == 429 and "nonce" not in detail.lower()
+        finished = (not is_create) and ((r.status, data.get("code")) in ((400, 2), (422, 7))
+                                        or bool(re.search(r"not found|finished|unexecuted", detail, re.I)))
+        return OpResult(r.sent, r.recv, "rate_limited" if limited else "rejected",
+                        code=f"HTTP {r.status}/{data.get('code', '-')}", message=detail.strip()[:160],
+                        finished=finished, request=request, response=response,
+                        no_funds=is_create and bool(re.search(r"balance|not enough|insufficient", detail, re.I)))
+
+    def close(self) -> None:
+        self.http.close()
+
+
+class WsTransport:
+    name = "WebSocket"
+
+    def __init__(self, cfg, conn: WSConn):
+        self.cfg = cfg
+        self.conn = conn
+        self.create_method = "order_limit_place"
+        self.cancel_method = "order_cancel"
+
+    def create(self, coid: str) -> OpResult:
+        params = {"market": self.cfg.market, "side": self.cfg.side, "amount": self.cfg.amount,
+                  "price": self.cfg.price, "client_order_id": coid}
+        return self._call(self.create_method, params, "ctime", True)
+
+    def cancel(self, order_id: int) -> OpResult:
+        return self._call(self.cancel_method, {"market": self.cfg.market, "order_id": order_id}, "mtime", False)
+
+    def _call(self, method: str, params: dict, time_field: str, is_create: bool) -> OpResult:
+        request = json.dumps(params)
+        sent, recv, msg = self.conn.call(method, [params], TIMEOUT)
+        if msg is None:
+            return OpResult(sent, None, "no_response", code="no_response",
+                            message=f"no response within {TIMEOUT:g}s", request=request)
+        response = json.dumps(msg)[:400]
+        error = msg.get("error")
+        result = msg.get("result") or {}
+        if not error and "id" in result:
+            return OpResult(sent, recv, "ok", order_id=result["id"], server_time=result.get(time_field),
+                            filled=_positive(result.get("deal_stock")), request=request, response=response)
+        error = error or {}
+        code = error.get("code")
+        return OpResult(sent, recv, "rate_limited" if code in WS_RATE_LIMIT_CODES else "rejected",
+                        code=code, message=str(error.get("message", ""))[:160],
+                        finished=(not is_create) and code == WS_ORDER_NOT_FOUND,
+                        no_funds=is_create and code in WS_NO_FUNDS_CODES,
+                        request=request, response=response)
+
+    def close(self) -> None:
+        pass
+
+
+# ── run state ────────────────────────────────────────────────────────
+
+class Run:
+    def __init__(self, cfg):
+        self.cfg = cfg
+        self.stop = threading.Event()
+        self.stop_reason: Optional[str] = None
+        self.lock = threading.Lock()
+        self.throttle = Throttle(cfg.rate)
+        self.prefix = "lt" + uuid.uuid4().hex[:8]
+        self.registry: Dict[str, Record] = {}
+        self.records: List[Record] = []
+        self.live: List[Tuple[str, float]] = []      # (operation, round trip s) of sampled ok requests
+        self.errors = collections.Counter()
+        self.error_samples: Dict[tuple, Tuple[str, str]] = {}
+        self.shrunk_to: Optional[int] = None          # cancel test: batch size after the balance ran out
+        self.orders_taken = 0
+        self.orders_done = 0
+        # create test: orders pile up to MAX_RESTING or until the balance is frozen, then one
+        # order_cancel_all (a "sweep", not measured) frees it for the next round
+        self.cond = threading.Condition(self.lock)
+        self.round_size = 0              # Create test: orders per round, at most MAX_RESTING
+        self.round_used = 0
+        self.round_ok = 0
+        self.round_records: List[Record] = []
+        self.inflight = 0
+        self.sweeping = False
+        self.need_sweep = False
+        self.sweeps = 0
+        self.empty_rounds = 0
+        self.sweep_fn = None
+
+    def halt(self, reason: str) -> None:
+        with self.lock:
+            if self.stop_reason is None:
+                self.stop_reason = reason
+        self.stop.set()
+
+    def take_order(self) -> bool:
+        """Reserve one test order; False once the test is stopping."""
+        with self.lock:
+            if self.stop.is_set():
+                return False
+            self.orders_taken += 1
+            return True
+
+    def take_slot(self) -> bool:
+        """Create test: reserve one order. When the round is full (MAX_RESTING or the balance
+        is frozen), wait for the requests in flight, sweep, start a new round."""
+        with self.cond:
+            while True:
+                if self.stop.is_set():
+                    return False
+                if self.sweeping:
+                    self.cond.wait(0.2)
+                    continue
+                full = self.need_sweep or (self.round_size and self.round_used >= self.round_size)
+                if not full:
+                    self.round_used += 1
+                    self.orders_taken += 1
+                    self.inflight += 1
+                    return True
+                if self.inflight:
+                    self.cond.wait(0.2)
+                    continue
+                self.sweeping = True
+                break
+        ok, why = self.sweep_fn()
+        with self.cond:
+            empty = self.round_ok == 0
+            if self.need_sweep and self.round_ok:
+                self.round_size = self.round_ok      # the balance holds fewer orders than planned: learn it
+            if ok:
+                for rec in self.round_records:
+                    rec.swept = True
+                self.round_records = []
+                self.sweeps += 1
+            self.round_used = self.round_ok = 0
+            self.need_sweep = False
+            self.sweeping = False
+            self.empty_rounds = self.empty_rounds + 1 if empty else 0
+            give_up = self.empty_rounds >= 3
+            self.cond.notify_all()
+        if not ok:
+            self.halt(f"order_cancel_all failed between rounds: {why}")
+            return False
+        if give_up:
+            self.halt("the balance is not enough for a single test order")
+            return False
+        if empty:
+            time.sleep(0.3)
+        return self.take_slot()
+
+    def slot_done(self, rec: Optional[Record], ok: bool, no_funds: bool) -> None:
+        with self.cond:
+            self.inflight -= 1
+            if ok:
+                self.round_ok += 1
+                self.round_records.append(rec)
+            elif no_funds:
+                self.need_sweep = True       # the balance is frozen earlier than planned
+            self.cond.notify_all()
+
+    def new_record(self, chain: int, seq: int) -> Record:
+        rec = Record(f"{self.prefix}-{chain}-{seq}")
+        with self.lock:
+            self.registry[rec.coid] = rec
+            self.records.append(rec)
+        return rec
+
+    def note(self, op: str, res: OpResult, sampled: bool) -> None:
+        with self.lock:
+            if res.status == "ok":
+                if sampled:
+                    self.live.append((op, res.recv - res.sent))
+            else:
+                key = (op if sampled else f"{op} (not measured)", res.code, res.message)
+                self.errors[key] += 1
+                self.error_samples.setdefault(key, (res.request, res.response))
+        if res.status == "rate_limited":
+            self.halt(f"rate limit reported on {op}: {res.code} {res.message}")
+        elif res.filled:
+            self.halt(f"a test order executed (seen in the {op} response)")
+        elif res.finished:
+            self.halt("a cancel was rejected because the order is already finished (executed?)")
+
+
+class Observer:
+    """Separate private connection subscribed to ordersPending: timestamps the
+    moment each cancelled test order leaves the list of active orders (event 3).
+    Used in every operation: it also stops a Create test at an execution of a resting order."""
+
+    def __init__(self, run: Run, url: str, verbose: bool):
+        self.run = run
+        self.conn = WSConn(url, "stream", verbose, on_push=self._on_push)
+
+    def open(self, token: str) -> None:
+        self.conn.open(token)
+        _, _, msg = self.conn.call("ordersPending_subscribe", [self.run.cfg.market], 20)
+        if not msg or msg.get("error"):
+            raise RuntimeError(f"ordersPending_subscribe failed: {msg}")
+
+    def _on_push(self, msg: dict, recv: float) -> None:
+        if msg.get("method") != "ordersPending_update":
+            return
+        params = msg.get("params") or []
+        if len(params) < 2 or not isinstance(params[1], dict):
+            return
+        event, order = params[0], params[1]
+        rec = self.run.registry.get(order.get("client_order_id") or "")
+        if rec is None:
+            return
+        if event == 3 and rec.ev_fin is None:
+            rec.ev_fin = recv
+        if event == 2 or _positive(order.get("deal_stock")):
+            self.run.halt("a test order executed (seen on the ordersPending stream)")
+
+    def close(self) -> None:
+        self.conn.close()
+
+
+class Chain(threading.Thread):
+    """One sequential stream of test orders on one transport."""
+
+    def __init__(self, idx: int, run: Run, transport):
+        super().__init__(daemon=True, name=f"c{idx:02d}")
+        self.idx = idx
+        self.r = run
+        self.t = transport
+        self.seq = 0
+        self.fatal: Optional[str] = None
+        self.consecutive_failures = collections.Counter()   # per operation
+
+    def _new(self) -> Record:
+        self.seq += 1
+        return self.r.new_record(self.idx, self.seq)
+
+    def _do(self, rec: Record, op: str, sampled: bool) -> bool:
+        if op == "create":
+            res = self.t.create(rec.coid)
+            rec.create, rec.create_sampled = res, sampled
+        else:
+            res = self.t.cancel(rec.create.order_id)
+            rec.cancel, rec.cancel_sampled = res, sampled
+        self.r.note(op, res, sampled)
+        if res.status == "ok":
+            self.consecutive_failures[op] = 0
+        else:
+            self.consecutive_failures[op] += 1
+            if self.consecutive_failures[op] >= 10:
+                why = ("the balance is not enough for a test order" if res.no_funds
+                       else f"last: {res.code} {res.message}")
+                self.r.halt(f"10 consecutive failed {op} requests — {why}")
+        return res.status == "ok"
+
+    def _done(self) -> None:
+        with self.r.lock:
+            self.r.orders_done += 1
+
+    def run(self) -> None:
+        cfg, r = self.r.cfg, self.r
+        try:
+            if cfg.operation == "create-cancel":
+                while r.take_order():
+                    if not r.throttle.acquire(r.stop):
+                        break                        # no order after a stop
+                    rec = self._new()
+                    if self._do(rec, "create", True):
+                        self._do(rec, "cancel", True)
+                    self._done()
+                return
+            if cfg.operation == "create":
+                # only placements are sent; Run.take_slot sweeps the book between rounds
+                while r.take_slot():
+                    rec, ok, no_funds = None, False, False
+                    try:
+                        if not r.throttle.acquire(r.stop):
+                            break                    # no order after a stop
+                        rec = self._new()
+                        ok = self._do(rec, "create", True)
+                        no_funds = (not ok) and rec.create.no_funds
+                        self._done()
+                    finally:
+                        r.slot_done(rec, ok, no_funds)
+                return
+            # cancel test: place a batch (not measured), then cancel it order by order (measured)
+            size = cfg.batch
+            while not r.stop.is_set():
+                batch: List[Record] = []
+                out_of_funds = False
+                while len(batch) < size and r.take_order():
+                    if not r.throttle.acquire(r.stop):
+                        break
+                    rec = self._new()
+                    if self._do(rec, "create", False):
+                        batch.append(rec)
+                    elif rec.create.no_funds:
+                        out_of_funds = True      # the balance is fully frozen: work with what is placed
+                        break
+                if not batch:
+                    if out_of_funds and not r.stop.is_set():
+                        r.stop.wait(0.2)         # other workers hold the funds; retry
+                        continue
+                    break
+                if out_of_funds and len(batch) < size:
+                    size = len(batch)
+                    r.shrunk_to = size
+                # always runs to the end, so that nothing is left resting
+                for rec in batch:
+                    sampled = not r.stop.is_set()
+                    if sampled:
+                        r.throttle.acquire(r.stop)
+                    self._do(rec, "cancel", sampled)
+                    self._done()
+        except Exception as e:
+            self.fatal = f"{type(e).__name__}: {e}"
+            self.r.halt(f"worker {self.name} stopped: {self.fatal}")
+
+
+# ── market setup ─────────────────────────────────────────────────────
+
+def _dec(value: Any) -> Decimal:
+    return Decimal(str(value))
+
+
+def _fmt(value: Decimal) -> str:
+    text = format(value, "f")
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
+def _round_to(value: Decimal, prec: int, step: Optional[Decimal], rounding) -> Decimal:
+    value = value.quantize(Decimal(1).scaleb(-prec), rounding=rounding)
+    if step and step > 0:
+        value = (value / step).to_integral_value(rounding=rounding) * step
+    return value
+
+
+def load_market(cfg, http: RestClient) -> None:
+    """Read the market's trading rules and the current best bid / ask."""
+    reply = http.get("/api/v4/public/markets")
+    if reply.status != 200 or not isinstance(reply.data, list):
+        raise RuntimeError(f"cannot read /api/v4/public/markets: {reply.status} {reply.error or reply.data}")
+    info = next((m for m in reply.data if m.get("name") == cfg.market), None)
+    if info is None:
+        raise RuntimeError(f"market {cfg.market} does not exist on {http.base_url}")
+    if info.get("type") != "spot":
+        raise RuntimeError(f"{cfg.market} is not a spot market (type: {info.get('type')}); the test works on spot markets only")
+    if info.get("tradesEnabled") is False:
+        raise RuntimeError(f"trading is disabled on {cfg.market}")
+    cfg.info = info
+    cfg.stock, cfg.money = info.get("stock", "base"), info.get("money", "quote")
+    book = http.get(f"/api/v4/public/orderbook/{cfg.market}?limit=1&level=0")
+    data = book.data if (book.status == 200 and isinstance(book.data, dict)) else {}
+    cfg.bid = _dec(data["bids"][0][0]) if data.get("bids") else None
+    cfg.ask = _dec(data["asks"][0][0]) if data.get("asks") else None
+
+
+def quote(cfg, side: str) -> Tuple[Decimal, Decimal]:
+    """Resting price and the smallest amount the market accepts, for one side.
+    The minimum order value is met at that side's own price, so buy and sell
+    amounts differ."""
+    info = cfg.info
+    money_prec, stock_prec = int(info.get("moneyPrec", 8)), int(info.get("stockPrec", 8))
+    tick = _dec(info["tickSize"]) if info.get("tickSize") else None
+    step = _dec(info["stepSize"]) if info.get("stepSize") else None
+    best = cfg.bid if side == "buy" else cfg.ask
+    if best is None:
+        raise RuntimeError(f"there is no {'bid' if side == 'buy' else 'ask'} in the {cfg.market} order book, "
+                           f"so a {side} test order cannot be priced")
+    shift = _dec(PRICE_OFFSET_PERCENT) / 100
+    if side == "buy":
+        price = _round_to(best * (1 - shift), money_prec, tick, decimal.ROUND_DOWN)
+    else:
+        price = _round_to(best * (1 + shift), money_prec, tick, decimal.ROUND_UP)
+    if price <= 0:
+        raise RuntimeError(f"the test order price for {cfg.market} is not positive; "
+                           f"lower PRICE_OFFSET_PERCENT in the SETTINGS block")
+    amount = max(_dec(info.get("minAmount", "0")), _dec(info.get("minTotal", "0")) / price)
+    amount = _round_to(amount, stock_prec, step, decimal.ROUND_UP)
+    return price, amount
+
+
+def describe_market(cfg) -> List[str]:
+    info = cfg.info
+    lines = [f"  {cfg.market}: min amount {info.get('minAmount')} {cfg.stock}, "
+             f"min order value {info.get('minTotal')} {cfg.money}, "
+             f"best bid {_fmt(cfg.bid) if cfg.bid else '—'} / ask {_fmt(cfg.ask) if cfg.ask else '—'}"]
+    for side in ("buy", "sell"):
+        try:
+            price, amount = quote(cfg, side)
+        except RuntimeError as e:
+            lines.append(f"  {side:<5}— {e}")
+            continue
+        frozen = f"{_fmt(price * amount)} {cfg.money}" if side == "buy" else f"{_fmt(amount)} {cfg.stock}"
+        lines.append(f"  {side:<5}test order: {_fmt(amount)} {cfg.stock} at {_fmt(price)} "
+                     f"= {_fmt(price * amount)} {cfg.money}; freezes {frozen} while open")
+    return lines
+
+
+def finalize_market(cfg) -> None:
+    """Fix the price and the amount for the chosen side."""
+    price, amount = quote(cfg, cfg.side)
+    cfg.price, cfg.amount = _fmt(price), _fmt(amount)
+    cfg.notional = price * amount
+    # what one resting order freezes
+    cfg.need, cfg.need_asset = (cfg.notional, cfg.money) if cfg.side == "buy" else (amount, cfg.stock)
+
+
+def free_balance(cfg, http: RestClient) -> Optional[Decimal]:
+    """Free spot balance of the asset the test orders freeze; None when unknown."""
+    reply = http.post("/api/v4/trade-account/balance", {"ticker": cfg.need_asset})
+    try:
+        data = reply.data.get(cfg.need_asset, reply.data)    # keyed by ticker (documented) or flat
+        return _dec(data["available"]) if reply.status == 200 else None
+    except (AttributeError, KeyError, TypeError, decimal.InvalidOperation):
+        return None
+
+
+def plan_funds(cfg, free: Optional[Decimal], chains: int) -> List[str]:
+    """Fit the number of simultaneously open orders to the balance and explain it."""
+    one = f"{_fmt(cfg.need)} {cfg.need_asset}"
+    affordable = None
+    cfg.round_size = 0
+    if cfg.operation in ("create", "cancel") and chains > MAX_RESTING:
+        raise RuntimeError(f"a {cfg.operation} test rests at most {MAX_RESTING} test orders at once: "
+                           f"use at most {MAX_RESTING} for workers x depth")
+    if cfg.operation == "cancel":
+        cfg.batch = min(cfg.batch, MAX_RESTING // chains)
+    lines = [f"every open test order freezes {one} until it is cancelled"]
+    if free is not None:
+        affordable = int(free * FUNDS_SHARE / cfg.need)
+        lines.append(f"free balance {_fmt(free)} {cfg.need_asset} = enough for {affordable} test order(s)")
+        if affordable < chains:
+            raise RuntimeError(
+                f"balance not enough: {_fmt(free)} {cfg.need_asset} free, but {chains} order(s) open at a time "
+                f"need {_fmt(cfg.need * chains)} {cfg.need_asset}, and the test uses at most "
+                f"{_fmt(FUNDS_SHARE * 100)}% of the free balance. Top up the balance"
+                + (", or use fewer workers / a lower depth." if chains > 1 else "."))
+        if cfg.operation == "cancel" and cfg.batch > affordable // chains:
+            cfg.batch = affordable // chains
+            lines.append(f"batch reduced to {cfg.batch} order(s) per worker to fit the balance")
+    else:
+        lines.append("balance could not be read (the key has no access to trade-account/balance?) — "
+                     "if it is too small, orders are rejected with 'balance not enough'")
+
+    if cfg.operation == "create-cancel":
+        lines.append(f"create-cancel: each order is cancelled right after it is placed — at most {chains} open, "
+                     f"{_fmt(cfg.need * chains)} {cfg.need_asset} frozen, for any test length")
+    elif cfg.operation == "create":
+        cfg.round_size = min(affordable or MAX_RESTING, MAX_RESTING)
+        when = f"after at most {cfg.round_size} order(s)"
+        lines.append("create: only placements are sent, so open orders pile up and freeze the balance")
+        lines.append(f"{when} the script sends ONE order_cancel_all (not measured) to free the balance, "
+                     f"then goes on placing until the time is up")
+        lines.append(f"order_cancel_all removes ALL open spot orders of the account on {cfg.market}, "
+                     f"not only the test orders")
+        if affordable is not None and affordable < MAX_RESTING:
+            lines.append(f"note: the balance covers only {affordable} order(s) per round, so the test pauses "
+                         f"for a sweep very often; a larger balance gives longer uninterrupted runs")
+    else:
+        peak = chains * cfg.batch
+        lines.append(f"cancel: {cfg.batch} order(s) per worker are placed first (not measured), then "
+                     f"cancelled one by one — at most {peak} open, {_fmt(cfg.need * peak)} {cfg.need_asset} frozen")
+    return lines
+
+
+# ── cleanup ──────────────────────────────────────────────────────────
+
+def cleanup(run: Run, http: RestClient, token: Optional[str]) -> List[str]:
+    """Remove whatever the test left resting. Not measured.
+
+    When test orders are still open they are removed with ONE order_cancel_all
+    request for the tested market — this cancels every open order of that
+    market type on the market, not only the test orders. If that request
+    fails, the test orders are cancelled one by one instead."""
+    cfg = run.cfg
+
+    def cancel(order_id) -> bool:
+        return http.post("/api/v4/order/cancel", {"market": cfg.market, "orderId": order_id}).status == 200
+
+    lines = []
+    open_recs = [rec for rec in list(run.records)
+                 if rec.create is not None and rec.create.status == "ok" and not rec.swept
+                 and not (rec.cancel is not None and (rec.cancel.status == "ok" or rec.cancel.finished))]
+    if not open_recs:
+        lines.append("cleanup: no test orders were left open")
+    else:
+        swept, why = False, ""
+        try:
+            if token is None:
+                reply = http.post("/api/v4/profile/websocket_token", {})
+                token = reply.data.get("websocket_token") if isinstance(reply.data, dict) else None
+            if not token:
+                raise RuntimeError("no WebSocket token")
+            conn = WSConn(cfg.ws_url, "cleanup", cfg.verbose)
+            conn.open(token)
+            _, _, msg = conn.call("order_cancel_all", [{"market": cfg.market, "type": ["spot"]}], 30)
+            conn.close()
+            swept = msg is not None and not msg.get("error")
+            why = "no response" if msg is None else str(msg.get("error"))
+        except Exception as e:
+            why = f"{type(e).__name__}: {e}"
+        if swept:
+            lines.append(f"cleanup: order_cancel_all on {cfg.market} — "
+                         f"{len(open_recs)} test order(s) were open")
+        else:
+            done = sum(1 for rec in open_recs if cancel(rec.create.order_id))
+            lines.append(f"cleanup: order_cancel_all failed ({why}); cancelled {done} of {len(open_recs)} "
+                         f"test order(s) one by one")
+
+    # verify: nothing of this run may still rest
+    reply = http.post("/api/v4/orders", {"market": cfg.market, "limit": 100})
+    if reply.status == 200 and isinstance(reply.data, list):
+        mine = [o for o in reply.data if str(o.get("clientOrderId") or "").startswith(run.prefix)]
+        left = sum(1 for o in mine if not cancel(o.get("orderId")))
+        if left:
+            lines.append(f"cleanup: {left} test order(s) could NOT be cancelled — check {cfg.market} manually")
+        elif open_recs:
+            lines.append("cleanup: verified — no test orders remain open")
+    else:
+        lines.append(f"cleanup: could not verify open orders ({reply.status} {reply.error}) — "
+                     f"check {cfg.market} manually")
+    return lines
+
+
+# ── network baseline ─────────────────────────────────────────────────
+
+def probe_network(cfg, transport, count: int = 15) -> List[float]:
+    """Round trips, in ms, of the lightest exchange the connection can carry.
+    The requests carry no order and form the NETWORK table of the summary.
+
+        WebSocket                 the JSON-RPC `ping` request on the trading connection
+        REST, public API served   GET /api/v4/public/time on the trading connection
+        REST, no public/time      a name lookup and a TCP handshake to that host
+    """
+    samples: List[float] = []
+    for _ in range(count):
+        try:
+            if isinstance(transport, WsTransport):
+                sent, recv, msg = transport.conn.call("ping", [], TIMEOUT)
+                if msg is not None:
+                    samples.append((recv - sent) * 1000)
+            elif cfg.probe == "http":
+                reply = transport.http.get("/api/v4/public/time")
+                if reply.status == 200:
+                    samples.append((reply.recv - reply.sent) * 1000)
+            else:
+                url = urllib.parse.urlsplit(cfg.rest_url)
+                port = url.port or (443 if url.scheme == "https" else 80)
+                t = time.perf_counter()
+                socket.create_connection((url.hostname, port), timeout=5).close()
+                samples.append((time.perf_counter() - t) * 1000)
+        except Exception:
+            break
+    return samples
+
+
+# ── report ───────────────────────────────────────────────────────────
+
+BOX_WIDTH = 88
+
+
+def render_box(sections: List[Tuple[str, List[str]]]) -> List[str]:
+    """Draw titled sections in one frame. Lines longer than the frame are wrapped."""
+    rule = "─" * (BOX_WIDTH + 2)
+    out = ["┌" + rule + "┐"]
+    for i, (title, lines) in enumerate(sections):
+        if i:
+            out.append("├" + rule + "┤")
+        body = ([title] if title else []) + lines
+        for line in body:
+            indent = " " * (len(line) - len(line.lstrip()) + 2)
+            parts = textwrap.wrap(line, BOX_WIDTH, subsequent_indent=indent,
+                                  break_long_words=True, replace_whitespace=False) or [""]
+            if len(line) <= BOX_WIDTH:
+                parts = [line]
+            for part in parts:
+                out.append("│ " + part.ljust(BOX_WIDTH) + " │")
+    out.append("└" + rule + "┘")
+    return out
+
+
+CSV_FIELDS = ["order_id", "client_order_id", "operation", "sent_at", "received_at", "round_trip_ms",
+              "server_time", "status", "stream_received_at", "request_to_stream_ms"]
+
+
+def build_report(run: Run, transports, chains, t_start: float, t_end: float,
+                 extra: List[str], pings: List[float]) -> Tuple[List[str], List[dict]]:
+    cfg = run.cfg
+    is_ws = cfg.transport == "ws"
+    names = {
+        "create": (transports[0].create_method if is_ws else "POST " + transports[0].create_path),
+        "cancel": (transports[0].cancel_method if is_ws else "POST " + transports[0].cancel_path),
+    }
+    stats: Dict[str, Dict[str, List[float]]] = {
+        op: {"round": [], "stream": []} for op in ("create", "cancel")}
+    missing_stream = collections.Counter()
+    rows: List[dict] = []
+
+    for rec in run.records:
+        for op, res, sampled, event in (("create", rec.create, rec.create_sampled, None),
+                                        ("cancel", rec.cancel, rec.cancel_sampled, rec.ev_fin)):
+            if res is None or not sampled:
+                continue
+            ok = res.status == "ok"
+            stream_ms = (event - res.sent) * 1000 if (ok and event is not None) else None
+            rows.append({
+                "order_id": (rec.create.order_id if rec.create and rec.create.order_id else ""),
+                "client_order_id": rec.coid,
+                "operation": op,
+                "sent_at": f"{wall(res.sent):.6f}",
+                "received_at": f"{wall(res.recv):.6f}" if res.recv is not None else "",
+                "round_trip_ms": f"{(res.recv - res.sent) * 1000:.3f}" if res.recv is not None else "",
+                "server_time": "" if res.server_time is None else repr(res.server_time),
+                "status": res.status,
+                "stream_received_at": f"{wall(event):.6f}" if (ok and event is not None) else "",
+                "request_to_stream_ms": f"{stream_ms:.3f}" if stream_ms is not None else "",
+            })
+            if not ok:
+                continue
+            stats[op]["round"].append((res.recv - res.sent) * 1000)
+            if cfg.stream and op == "cancel":
+                if stream_ms is not None:
+                    stats[op]["stream"].append(stream_ms)
+                else:
+                    missing_stream[op] += 1
+    rows.sort(key=lambda r: r["sent_at"])
+
+    measured = ["create"] if cfg.operation == "create" else (
+        ["cancel"] if cfg.operation == "cancel" else ["create", "cancel"])
+    labels = {"create": "place", "cancel": "cancel"}
+    elapsed = max(t_end - t_start, 1e-9)
+    t0 = datetime.datetime.fromtimestamp(wall(t_start), datetime.timezone.utc)
+    t1 = datetime.datetime.fromtimestamp(wall(t_end), datetime.timezone.utc)
+    end = f"{t1:%H:%M:%S}" if t0.date() == t1.date() else f"{t1:%d.%m.%Y %H:%M:%S}"
+    counts = {op: len(stats[op]["round"]) for op in measured}
+    requests_done = sum(counts.values())
+    header = f"  {'':<8} {'count':>9} {'mean':>9} {'p50':>9} {'p90':>9} {'p99':>9} {'max':>9}   ms"
+
+    def table(rows_: List[Tuple[str, List[float]]]) -> List[str]:
+        lines_ = [header]
+        for label, values in rows_:
+            if not values:
+                lines_.append(f"  {label:<8} {'0':>9} {'—':>9} {'—':>9} {'—':>9} {'—':>9} {'—':>9}")
+                continue
+            s = sorted(values)
+            lines_.append(f"  {label:<8} {len(s):>9} {statistics.fmean(s):>9.2f} {pct(s, 50):>9.2f} "
+                          f"{pct(s, 90):>9.2f} {pct(s, 99):>9.2f} {s[-1]:>9.2f}")
+        return lines_
+
+    def kv(key: str, value: str) -> str:
+        return f"  {key:<16} {value}"
+
+    sections: List[Tuple[str, List[str]]] = []
+    sections.append(("WHITEBIT ORDER LATENCY TEST", [cfg.label]))
+
+    plural = "connection" if cfg.workers == 1 else "connections"
+    test = [
+        kv("method", f"{' + '.join(names[op] for op in measured)}   ({'WebSocket' if is_ws else 'REST'})"),
+        kv("market", f"{cfg.market}   {cfg.side}   price {cfg.price}   amount {cfg.amount}"),
+        kv("concurrency", f"{cfg.workers} {plural} x {cfg.depth} in flight = {len(chains)} outstanding"
+                          + (f"   rate cap {cfg.rate:g}/s" if cfg.rate > 0 else "")),
+        kv("time", f"{t0:%d.%m.%Y %H:%M:%S} — {end} UTC   ({elapsed:.1f} s)"),
+        kv("REST URL", cfg.rest_url + ("   <-- orders" if not is_ws else "")),
+        kv("WS URL", cfg.ws_url + ("   <-- orders" if is_ws else "")),
+        kv("requests", f"{requests_done} measured"
+                       + (f" ({', '.join(f'{counts[op]} {labels[op]}' for op in measured)})"
+                          if len(measured) == 2 else "")
+                       + f"   {requests_done / elapsed:,.0f} req/s"),
+    ]
+    if not is_ws:
+        new_conns = sum(t.http.connects for t in transports)
+        test.append(kv("reconnects", f"{new_conns}"
+                       + ("   <-- keep-alive is NOT holding: samples include handshakes" if new_conns else "")))
+    sections.append(("TEST", test))
+
+    sections.append(("ROUND TRIP — request sent -> response received (includes the network both ways)",
+                     table([(labels[op], stats[op]["round"]) for op in measured])))
+
+    if pings:
+        base = statistics.median(pings)
+        how = {"ws": "WebSocket ping on the trading connection",
+               "http": "GET /api/v4/public/time on the trading connection",
+               "tcp": "name lookup and TCP handshake to the REST host"}[cfg.probe]
+        sections.append((f"NETWORK — {how}, before and after the test", table([("ping", pings)])))
+        sections.append((f"ROUND TRIP MINUS THE NETWORK (estimate) ({base:.2f} ms, median ping)",
+                         table([(labels[op], [v - base for v in stats[op]["round"]]) for op in measured])
+                         + ["  An estimate only, not a time inside WhiteBIT. Judge the latency by the ROUND TRIP and NETWORK tables."]))
+
+    if cfg.stream and "cancel" in measured:
+        lines_ = table([("cancel", stats["cancel"]["stream"])])
+        if missing_stream["cancel"]:
+            lines_.append(f"  {missing_stream['cancel']} successful cancel request(s) had no stream event")
+        sections.append(("CANCEL ON THE STREAM — cancel request sent -> ordersPending_update received", lines_))
+
+    total_err = sum(run.errors.values())
+    failures = [f"  connection failure  {c.name}: {c.fatal}" for c in chains if c.fatal]
+    if not total_err:
+        sections.append(("ERRORS", failures or ["  none"]))
+    else:
+        lines_ = [f"  {total_err} failed request(s) — {total_err / (requests_done + total_err) * 100:.2f}% of requests"]
+        for (op, code, message), count in run.errors.most_common():
+            lines_.append(f"  {count:>6} x  {op}: {code} {message}")
+            sent, received = run.error_samples[(op, code, message)]
+            lines_.append(f"            sent:     {sent}")
+            lines_.append(f"            received: {received}")
+        lines_ += failures
+        sections.append(("ERRORS", lines_))
+
+    notes = []
+    if cfg.operation == "create":
+        notes.append(kv("open orders", f"removed with order_cancel_all, not measured: {run.sweeps} time(s) during "
+                                       f"the test"
+                        + (f" (after at most {run.round_size} orders)" if run.round_size else "")
+                        + ", and once after it"))
+    elif cfg.operation == "cancel":
+        shrunk = run.shrunk_to
+        notes.append(kv("batch", f"{cfg.batch} order(s) per worker placed before each round of cancellations"
+                        + (f" (reduced to {shrunk} during the test: the balance ran out)" if shrunk else "")))
+    notes.append(kv("stop reason", run.stop_reason or "completed"))
+    for line in extra:
+        key, _, value = line.partition(": ")
+        notes.append(kv(key, value) if value else "  " + line)
+    notes.append(kv("client location", "<fill in: cloud provider and region, or data center and city>"))
+    sections.append(("RUN", notes))
+
+    out = render_box(sections)
+    return out, rows
+
+
+# ── interactive setup ────────────────────────────────────────────────
+
+def clean_url(value: str, scheme: str) -> str:
+    """Accept a full URL, or a bare host / IP (the default scheme is added)."""
+    value = value.strip().rstrip("/") if scheme.startswith("http") else value.strip()
+    if "://" not in value:
+        value = f"{scheme}://{value}"
+    return value
+
+
+def ask(text: str, default: Any) -> str:
+    raw = input(f"{text} (default {default}, press Enter to keep): ").strip()
+    return raw if raw else str(default)
+
+
+def ask_choice(title: str, options: List[Tuple[str, str]], default: int = 1) -> int:
+    print(title)
+    for i, (label, hint) in enumerate(options, 1):
+        print(f"  {i}) {label:<16} {hint}" + ("  (default)" if i == default else ""))
+    raw = input(f"> (default {default}, press Enter to keep): ").strip()
+    idx = int(raw) if raw else default
+    if not 1 <= idx <= len(options):
+        raise ValueError(f"choose 1-{len(options)}")
+    return idx
+
+
+def interactive(cfg, http: RestClient) -> None:
+    print("── WhiteBIT order latency test ────────────────────────────────────────")
+    print("  Measures how long WhiteBIT takes to accept and to cancel a limit order,")
+    print("  as seen from this machine, over REST or WebSocket.\n")
+    print("  1. The test places real orders on a live market: the smallest the market")
+    off = f"{PRICE_OFFSET_PERCENT:g}%"
+    print(f"     accepts, a buy {off} below the best bid, a sell {off} above the best ask.")
+    print(f"     They rest in the order book only because the market is {off} away. If")
+    print("     the price moves that far while they are open, they execute — a real")
+    print("     trade for the minimum amount. The test stops when it sees an execution.\n")
+    print("  2. Open test orders are removed with order_cancel_all on the tested market:")
+    print("     during a Create test, and at the end of any test that left some. That")
+    print("     request cancels EVERY open order of the account on that market. Use an")
+    print("     account or sub-account with no other orders on the market.\n")
+    print("  3. The test needs REAL funds on the trade (spot) balance: the quote currency")
+    print("     of the market for a buy (USDT on BTC_USDT), the base currency for a sell")
+    print("     (BTC on BTC_USDT). Open orders freeze them until they are cancelled. The")
+    print("     sum needed is shown before the start. To practice without real funds, use")
+    print("     the Demo Tokens market DBTC_DUSDT (it needs DUSDT or DBTC instead).\n")
+
+    print("Endpoints — where the requests go. Press Enter for the public WhiteBIT")
+    print("  endpoints. In colocation, enter the colocation address as the REST URL only.")
+    print("  Both are needed for any test: REST also serves the balance and the")
+    print("  WebSocket token; WebSocket also confirms cancellations.")
+    cfg.rest_url = clean_url(ask("  REST URL", cfg.rest_url), "https")
+    cfg.ws_url = clean_url(ask("  WebSocket URL", cfg.ws_url), "wss")
+    if cfg.rest_url != REST_URL:
+        print(f"  (market rules and prices are always read from {REST_URL})")
+    print()
+
+    cfg.market = ask("Spot market (for example BTC_USDT, ETH_USDT; DBTC_DUSDT for demo tokens)", "BTC_USDT").upper()
+    load_market(cfg, http)
+    print("\n".join(describe_market(cfg)))
+
+    cfg.side = ("buy", "sell")[ask_choice("\nSide:", [
+        ("buy", f"open orders freeze {cfg.money}"),
+        ("sell", f"open orders freeze {cfg.stock}")]) - 1]
+
+    cfg.transport = ("rest", "ws")[ask_choice("\nTransport — how the orders are sent:", [
+        ("REST API", "signed HTTPS requests"),
+        ("WebSocket", "frames on an authorized WebSocket connection")]) - 1]
+
+    cfg.operation = OPERATIONS[ask_choice("\nOperation — what is measured:", [
+        ("Create", f"placement only. At most {MAX_RESTING} orders rest at once; then one "
+                   "order_cancel_all (not measured) removes the open orders and the test goes on"),
+        ("Create + cancel", "place an order, cancel it, repeat; both measured. "
+                            "Needs funds for one order per worker"),
+        ("Cancel", "cancellation only. A batch of orders is placed first (not measured); "
+                   "the balance must cover the batch")], 2) - 1]
+
+    print("\nDuration — how long the test runs.")
+    cfg.duration = float(ask("  Duration, seconds", 60))
+
+    print("\nWorkers = parallel connections, each placing orders one after another.")
+    print("  1 measures the latency of a single order; more workers add load.")
+    cfg.workers = int(ask("  Workers", 1))
+    if cfg.transport == "ws":
+        print("Depth = orders in progress at the same time on ONE WebSocket connection.")
+        print("  1 = wait for each response before the next request.")
+        cfg.depth = int(ask("  Depth", 1))
+
+    print("\nRate cap = the most new test orders per second, summed over all workers.")
+    print("  Use it to stay inside the rate limits; 0 = as fast as responses come back.")
+    cfg.rate = float(ask("  Rate cap, orders/s", 0))
+
+    cfg.verbose = cfg.verbose or ask(
+        "\nVerbose — print every request and response (y/n)", "n").lower().startswith("y")
+    print()
+
+
+# ── main ─────────────────────────────────────────────────────────────
+
+def _raise_interrupt(signum, frame):
+    raise KeyboardInterrupt
+
+
+def main() -> int:
+    try:                                         # "kill" behaves like Ctrl-C: the test still cleans up
+        signal.signal(signal.SIGTERM, _raise_interrupt)
+    except (ValueError, AttributeError, OSError):
+        pass
+    for stream in (sys.stdout, sys.stderr):      # the summary uses box-drawing characters
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
+    if len(sys.argv) > 1:
+        print("Note: the test takes no command-line arguments; everything is asked below.\n")
+    cfg = SimpleNamespace(rest_url=REST_URL, ws_url=WS_URL, market=None, side="buy", transport="rest",
+                          operation="create-cancel", duration=60.0, workers=1, depth=1, rate=0.0,
+                          batch=DEFAULT_BATCH, stream=True, verbose=False)
+    auth = Auth("", b"")
+    # Market rules and prices are public data: always read from the public API,
+    # because a colocation REST address may serve orders only.
+    public = RestClient(REST_URL, "public", auth, 15, False)
+    try:
+        interactive(cfg, public)
+        if cfg.transport == "rest":
+            cfg.depth = 1
+        if cfg.workers < 1 or cfg.depth < 1:
+            raise ValueError("workers and depth must be 1 or more")
+        if cfg.duration <= 0:
+            raise ValueError("the duration must be more than 0 seconds")
+        if cfg.rate < 0:
+            raise ValueError("the rate cap cannot be negative")
+        finalize_market(cfg)
+    except (ValueError, EOFError) as e:
+        print(f"\nBad input: {e}", file=sys.stderr)
+        return 2
+    except (RuntimeError, decimal.InvalidOperation, KeyError, IndexError) as e:
+        print(f"Setup failed: {e}", file=sys.stderr)
+        return 1
+
+    # The API key is used for both transports: REST requests are signed with it,
+    # and in WebSocket mode it obtains the WebSocket token and runs the cleanup.
+    # Order of precedence: the environment variables, then API_KEY / API_SECRET at
+    # the top of this file, then a prompt that hides the input.
+    try:
+        auth.key = (os.environ.get("WHITEBIT_API_KEY") or API_KEY or getpass.getpass("API key (hidden): ")).strip()
+        auth.secret = (os.environ.get("WHITEBIT_API_SECRET") or API_SECRET
+                       or getpass.getpass("API secret (hidden): ")).strip().encode()
+    except EOFError:
+        auth.key, auth.secret = "", b""
+    if not auth.key or not auth.secret:
+        print("\nAn API key and its secret are required. Paste them into API_KEY and API_SECRET in the\n"
+              "SETTINGS block at the top of the script, or set the environment variables\n"
+              "WHITEBIT_API_KEY and WHITEBIT_API_SECRET.", file=sys.stderr)
+        return 2
+
+    admin = PrivateApi(public if cfg.rest_url == REST_URL
+                       else RestClient(cfg.rest_url, "setup", auth, 15, False), public)
+    cfg.probe = "ws" if cfg.transport == "ws" else "http"
+    run = Run(cfg)
+    n_chains = cfg.workers * cfg.depth
+    try:
+        funds = plan_funds(cfg, free_balance(cfg, admin), n_chains)
+    except RuntimeError as e:
+        print(f"Cannot start: {e}", file=sys.stderr)
+        return 1
+    stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+    cfg.label = f"wb_{cfg.transport}_{cfg.market}_{cfg.operation}_{stamp}"
+    best = cfg.bid if cfg.side == "buy" else cfg.ask
+
+    print(f"── {cfg.label} ──")
+    print(f"  REST URL     {cfg.rest_url}" + ("   <-- orders go here" if cfg.transport == "rest" else ""))
+    print(f"  WS URL       {cfg.ws_url}" + ("   <-- orders go here" if cfg.transport == "ws" else ""))
+    if not VERIFY_SSL:
+        print("  TLS          certificate verification is OFF")
+    print(f"  market       {cfg.market} (spot)   {cfg.side}   limit")
+    print(f"  order        {cfg.amount} {cfg.stock} at {cfg.price}"
+          + (f" (best {'bid' if cfg.side == 'buy' else 'ask'} {_fmt(best)})" if best else "")
+          + f" = {_fmt(cfg.notional)} {cfg.money}")
+    print(f"  operation    {cfg.operation}   {cfg.workers} connection(s) x {cfg.depth}"
+          + (f"   rate cap {cfg.rate:g}/s" if cfg.rate > 0 else ""))
+    print(f"  length       {cfg.duration:g}s")
+    print("  funds        " + "\n               ".join(funds))
+    try:
+        if not input("\nPlace real orders on this market now? (y/n) [n]: ").strip().lower().startswith("y"):
+            print("Cancelled.")
+            return 0
+    except EOFError:
+        print("\nNo confirmation given — nothing was placed.", file=sys.stderr)
+        return 2
+    print()
+
+    observer: Optional[Observer] = None
+    conns: List[WSConn] = []
+    transports: list = []
+    pings: List[float] = []
+    token: Optional[str] = None
+    try:
+        if cfg.transport == "ws" or cfg.stream or cfg.operation == "create":
+            reply = admin.post("/api/v4/profile/websocket_token", {})
+            token = reply.data.get("websocket_token") if isinstance(reply.data, dict) else None
+            if not token:
+                raise RuntimeError(f"cannot get a WebSocket token: {reply.status} {reply.error or reply.data}")
+        if cfg.stream:
+            observer = Observer(run, cfg.ws_url, cfg.verbose)
+            observer.open(token)
+        if cfg.operation == "create":
+            # a dedicated connection that frees the balance between rounds
+            sweeper = WSConn(cfg.ws_url, "sweep", cfg.verbose)
+            sweeper.open(token)
+            conns.append(sweeper)
+            run.round_size = cfg.round_size
+
+            def sweep() -> Tuple[bool, str]:
+                try:
+                    _, _, msg = sweeper.call(
+                        "order_cancel_all", [{"market": cfg.market, "type": ["spot"]}], 30)
+                except Exception as e:
+                    return False, f"{type(e).__name__}: {e}"
+                if msg is None:
+                    return False, "no response"
+                return (False, str(msg["error"])) if msg.get("error") else (True, "")
+
+            run.sweep_fn = sweep
+        if cfg.transport == "ws":
+            for i in range(cfg.workers):
+                conn = WSConn(cfg.ws_url, f"ws{i:02d}", cfg.verbose)
+                conn.open(token)
+                conns.append(conn)
+                transports.extend(WsTransport(cfg, conn) for _ in range(cfg.depth))
+        else:
+            for i in range(cfg.workers):
+                client = RestClient(cfg.rest_url, f"rest{i:02d}", auth, TIMEOUT, cfg.verbose)
+                # open the connection before the first sample
+                warm = client.get("/api/v4/public/time") if cfg.probe == "http" else None
+                if warm is None or warm.status != 200:
+                    # the host did not answer GET /api/v4/public/time with HTTP 200:
+                    # open the connection with a signed request, measure the network by TCP handshake
+                    cfg.probe = "tcp"
+                    warm = client.post("/api/v4/orders", {"market": cfg.market, "limit": 1})
+                    if warm.status is None:
+                        raise RuntimeError(f"cannot connect to {cfg.rest_url}: {warm.error}")
+                client.connects = 0
+                transports.append(RestTransport(cfg, client))
+
+        # preflight: one unmeasured order proves the key, balance and price work
+        probe = Chain(99, run, transports[0])
+        rec = probe._new()
+        if not probe._do(rec, "create", False):
+            res = rec.create
+            hint = (f"\n    One test order needs {_fmt(cfg.need)} {cfg.need_asset} free on the "
+                    f"trade (spot) balance." if res.no_funds else "")
+            raise RuntimeError(f"test order rejected: {res.code} {res.message}{hint}\n"
+                               f"    sent:     {res.request}\n    received: {res.response}")
+        cancelled = probe._do(rec, "cancel", False)
+        if cfg.stream and cancelled:
+            deadline = time.time() + 3
+            while rec.ev_fin is None and time.time() < deadline:
+                time.sleep(0.01)
+            if rec.ev_fin is None:
+                print("  warning: no ordersPending event for the preflight cancel within 3s — "
+                      "the 'request to stream' row may stay empty")
+        if run.stop.is_set():
+            raise RuntimeError(f"preflight stopped the test: {run.stop_reason}")
+        if not cancelled:
+            res = rec.cancel
+            raise RuntimeError(f"preflight cancel failed: {res.code} {res.message}\n"
+                               f"    sent:     {res.request}\n    received: {res.response}")
+        with run.lock:
+            run.errors.clear()
+            run.error_samples.clear()
+        pings = probe_network(cfg, transports[0])
+        print("  preflight order placed and cancelled — starting\n")
+    except (RuntimeError, ConnectionError, websocket.WebSocketException, OSError) as e:
+        print(f"Start failed: {e}", file=sys.stderr)
+        if "CERTIFICATE_VERIFY_FAILED" in str(e) or "certificate" in str(e).lower():
+            print("  The TLS certificate of the address could not be verified.\n"
+                  "  1) Install current CA certificates:  pip install certifi   (then run again)\n"
+                  "  2) If the address is an IP or uses a private certificate, set VERIFY_SSL = False\n"
+                  "     in the SETTINGS block at the top of the script.", file=sys.stderr)
+        if run.records:
+            for line in cleanup(run, admin, token):
+                print("  " + line)
+        return 1
+    except KeyboardInterrupt:
+        print("\n  interrupted while starting", file=sys.stderr)
+        if run.records:
+            for line in cleanup(run, admin, token):
+                print("  " + line)
+        return 130
+
+    chains = [Chain(i, run, t) for i, t in enumerate(transports)]
+    t_start = time.perf_counter()
+    for c in chains:
+        c.start()
+
+    last_tick, seen = t_start, 0
+    try:
+        while any(c.is_alive() for c in chains):
+            time.sleep(0.2)
+            now = time.perf_counter()
+            if cfg.duration > 0 and now - t_start >= cfg.duration and not run.stop.is_set():
+                run.stop.set()
+            if now - last_tick >= 1.0 and not cfg.verbose:
+                window = run.live[seen:]
+                seen += len(window)
+                parts = []
+                for op in ("create", "cancel"):
+                    vals = sorted(v * 1000 for o, v in window if o == op)
+                    if vals:
+                        parts.append(f"{op} p50 {pct(vals, 50):8.2f} ms  p99 {pct(vals, 99):8.2f} ms")
+                print(f"  [{now - t_start:6.1f}s] orders {run.orders_done:>7}   "
+                      + "   ".join(parts) + f"   failed {sum(run.errors.values())}")
+                last_tick = now
+    except KeyboardInterrupt:
+        print("\n  interrupted — finishing in-flight orders and cleaning up")
+        run.halt("interrupted by the operator")
+        for c in chains:
+            c.join(timeout=TIMEOUT * 2 + 5)
+    t_end = time.perf_counter()
+
+    if cfg.stream:
+        time.sleep(1.0)                      # let trailing stream events arrive
+    still_open = sum(1 for rec in run.records if rec.create is not None and rec.create.status == "ok"
+                     and not rec.swept and not (rec.cancel is not None and rec.cancel.status == "ok"))
+    if still_open:
+        print(f"\n  removing {still_open} open test order(s) with order_cancel_all — not measured")
+    extra = cleanup(run, admin, token)
+    pings += probe_network(cfg, transports[0])
+    if observer:
+        observer.close()
+    for conn in conns:
+        conn.close()
+
+    lines, rows = build_report(run, transports, chains, t_start, t_end, extra, pings)
+    print()
+    print("\n".join(lines))
+
+    csv_path, txt_path = cfg.label + ".csv", cfg.label + ".txt"
+    with open(csv_path, "w", newline="", encoding="utf-8") as f:
+        writer = csv.DictWriter(f, fieldnames=CSV_FIELDS)
+        writer.writeheader()
+        writer.writerows(rows)
+    with open(txt_path, "w", encoding="utf-8") as f:
+        f.write("\n".join(lines) + "\n")
+    print(f"\n  samples      {csv_path}  ({len(rows)} rows)")
+    print(f"  summary      {txt_path}")
+    print("  Neither file contains the API key, the secret, a signature or the WebSocket token.")
+    for t in transports:
+        t.close()
+    admin.close()
+    return 1 if any(c.fatal for c in chains) else 0
+
+
+if __name__ == "__main__":
+    try:
+        sys.exit(main())
+    except KeyboardInterrupt:
+        print("\nInterrupted.", file=sys.stderr)
+        sys.exit(130)
+```
+
+</Accordion>
+
+The script needs the `websocket-client` package, which Python imports as `websocket`. Another package that installs a module named `websocket`, or a file named `websocket.py` in the folder of the script, takes the place of `websocket-client`. The script then ends with an `AttributeError` traceback at the first WebSocket connection, after the confirmation and before the first test order. Uninstall the other package or rename the file, reinstall `websocket-client`, and start the script again.
+
+Before the start, confirm the account has no open order on the tested market, in the exchange interface or with `POST /api/v4/orders` for the market; the script does not check.
+
+<Warning>
+  The script removes test orders with the WebSocket request `order_cancel_all` on the tested market: at the end of a test that left test orders open, and between the rounds of a Create test. The request cancels every open spot order of the account on the market, test orders or not.
+</Warning>
+
+During the test, place no other order on the market from any program or API key of the account, and run one test at a time per API key.
+
+The script reads the API key from the environment variables `WHITEBIT_API_KEY` and `WHITEBIT_API_SECRET` first. Set both variables in the shell that starts the script:
+
+```bash
+export WHITEBIT_API_KEY="YOUR_API_KEY"
+export WHITEBIT_API_SECRET="YOUR_SECRET"
+python3 wb_order_latency.py
+```
+
+For a variable that is not set or is empty, the script takes the value of `API_KEY` or `API_SECRET` in the SETTINGS block at the top of the file. When both places are empty, the script asks for the value after the setup questions and hides the input. The key and the secret are looked up separately: set both variables or neither. A variable left from another program takes precedence over the SETTINGS block; in a shell where `WHITEBIT_API_KEY` holds another key, run `unset WHITEBIT_API_KEY WHITEBIT_API_SECRET` before the start. In a console that cannot hide input, such as an IDE run window, Python prints `Warning: Password input may be echoed.` and the typed value stays on screen; set the environment variables in such a console instead.
+
+Create an API key for the test only, with access to the five endpoints the SETTINGS block lists: `/api/v4/order/new`, `/api/v4/order/cancel`, `/api/v4/orders`, `/api/v4/trade-account/balance`, and `/api/v4/profile/websocket_token`.
+
+<Warning>
+  A script file or a shell history with the API key in it is a secret: do not send the script file with the report. Delete the test API key when the testing is over. See [Security Best Practices](/best-practices/security).
+</Warning>
+
+### Script questions
+
+The script asks the setup questions one after another, and Enter keeps the default shown with each question. The diagram shows the start of a test, from the first question to the first test order.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant O as Operator
+    participant S as Script
+    participant R as REST API
+    participant W as WebSocket API
+    O->>S: Endpoints
+    O->>S: Market name
+    S->>R: Market rules and<br/>order book
+    R-->>S: Best bid and ask
+    Note over S: Price fixed from<br/>this reading
+    O->>S: Side, transport,<br/>operation, duration,<br/>workers, rate cap
+    Note over S: Key from env,<br/>file or prompt
+    S->>R: Balance
+    alt Balance read
+        R-->>S: Free balance
+    else Balance not read
+        Note over S: Funds line says so,<br/>orders not fitted
+    end
+    S-->>O: Order line and funds
+    Note over O,S: No read of other<br/>open orders
+    O->>S: Confirmation y
+    S->>W: Connect and authorize<br/>(a REST test too)
+    opt REST test
+        S->>R: Warm-up<br/>GET public/time
+        alt HTTP 200
+            Note over S: Checks use<br/>GET public/time
+        else Other response
+            S->>R: Signed warm-up<br/>POST /api/v4/orders
+            Note over S: Checks use a<br/>TCP handshake,<br/>whole run
+        end
+    end
+    S->>R: Preflight order<br/>and cancel
+    alt Executed, rejected,<br/>or cancel failed
+        S-->>O: Start failed,<br/>cleanup lines
+    else Create and cancel<br/>succeeded
+        Note over S: Network checks,<br/>then the test
+    end
+```
+
+The price stays fixed from message 4 to the end of the test. The script reads no open orders of the account before the confirmation; see **Account** in [Test setup](#test-setup). In a WebSocket test, the preflight order and cancel go over WebSocket.
+
+Each setup question and the price setting work as follows:
+
+- **Endpoints:** press Enter for the public endpoints. In a test from colocation, enter the colocation address as the REST URL and keep the default WebSocket URL: WebSocket order requests and the account stream use the public WebSocket endpoint (see [Colocation](#colocation)). A WebSocket token requested through the colocation REST address authorizes a connection to the public WebSocket endpoint. The script reads the market rules and prices from the public REST API in every test.
+- **Spot market:** a production spot market, for example `BTC_USDT`. The Demo Tokens market `DBTC_DUSDT` serves for practice only: WhiteBIT does not accept results from `DBTC_DUSDT` (see [Test setup](#test-setup)). The script refuses a market that is not a spot market.
+- **Workers and depth:** workers are parallel connections, and depth is the number of orders in progress at the same time on one WebSocket connection, not the depth of the order book. All workers and, over WebSocket, all depth slots run as threads of one Python process. With more than one thread, part of a round trip can be time the test client spends switching between threads, and the script does not measure that share. A test that follows **Pacing** in [Test rules](#test-rules) runs 1 worker with depth 1. The script has no pause setting: with a rate cap of 0, state the pause between orders of such a test as 0 in [Test conditions](#test-conditions). Results with more workers compare runs on the same machine and do not describe the exchange alone. In the sample file, the middle number of `client_order_id` (`lt` and 8 hexadecimal digits, then `-<thread>-<sequence>`) identifies the sending thread: over REST, the thread number is the worker number; over WebSocket, the worker number is the thread number divided by the depth, rounded down; numbering starts at 0. In the funds lines and in the summary, `per worker` counts per order slot, workers multiplied by depth. Create and Cancel tests accept at most 10 order slots.
+- **Rate cap:** the most new test orders per second, all workers together; any value above 0 sets a cap, and 0 sends without a cap. In the Cancel operation, the placements and the measured cancels share the cap. After a stop, the workers start no new test order. A create request already on its way when the stop comes still goes out: the cleanup removes that order in a Create test, and its own cancel request removes it in the other operations. Cancels of test orders already placed still go out, and the cleanup follows.
+- **`PRICE_OFFSET_PERCENT` (SETTINGS block):** the distance of the test orders from the best bid (buy) or the best ask (sell), in percent; default 2.5. The distance keeps the test orders resting. Keep the value above 0: at 0 a test order rests at the best price, and below 0 a test order can execute on arrival. Before answering `y`, check on the confirmation screen that the order price lies below the best bid for a buy, or above the best ask for a sell.
+
+The script uses the API key only after the setup questions. A wrong key ends the start before the first test order. An answer the script cannot use ends the script with `Bad input` and exit code 2; a market that does not exist or is not a spot market ends the script with `Setup failed` and exit code 1, and more than 10 order slots in a Create or Cancel test with `Cannot start` and exit code 1. All three come before the confirmation, so no order exists at that point. Start the script again. The `length` line of the confirmation shows the duration in seconds; a duration that is not a finite number, such as `inf`, gives a test that does not end by time: answer `n` and start again.
+
+Before the confirmation, the script prints what one open test order freezes and how many test orders the free balance holds at once. The script uses at most 98% of the free balance. Every order slot needs one open test order, and a Cancel test also needs the batch placed before each round of cancellations. With too small a balance, the script stops before the first order with `Cannot start: balance not enough`, names the sum the open orders need, and states the 98% share. When the script cannot read the free balance, the funds lines show `balance could not be read` and the number of resting orders is not fitted to the balance: orders the balance cannot cover are rejected and count as failed requests. Answer `n`, give the API key access to `/api/v4/trade-account/balance` (the SETTINGS block lists the five endpoints the key needs), and start again.
+
+The script reads the best bid and the best ask once, when the market name is entered, and prices every test order of the run from that reading. At the first order, the distance from the market is the offset plus or minus the market move since the reading. Answer the questions without a pause. Before answering `y`, compare the `order` line (the test price, and the best bid or ask behind the price) with the order book in the exchange interface. After a pause, or on a fast-moving market, answer `n` and start the script again: a new start reads the order book again. A test order priced across the order book executes on arrival: the preflight order then stops the test before the first sample, and the executed amount stays on the account as a trade.
+
+### Scenario settings
+
+The Operation question selects the timed requests. The Create operation times the create requests, Create + cancel (the default) times the create request and the cancel request of each test order, and Cancel times the cancel requests. Over REST, Create covers scenario 1 of [Measurement scenarios](#measurement-scenarios), Cancel covers scenario 2, and Create + cancel covers both; over WebSocket, Create + cancel covers scenario 3. A Create + cancel or Cancel test adds scenario 4 on the account stream.
+
+**Create:** the script places test orders in rounds of at most 10 and removes each round with one `order_cancel_all` request, which is not timed. The test stops at the first execution the script sees, in a create response or on the `ordersPending` stream. After a Create test, check the trade history of the tested market for executed test orders; an executed test order is a real trade. If the trade history shows an executed test order, the samples after the execution time do not meet [Test stop and cleanup](#test-stop-and-cleanup): run the test again.
+
+**Cancel:** the script places a batch of single test orders (not measured), then cancels the batch one order at a time and times each cancel. The batch is not a bulk request (see [Bulk creation and bulk cancellation](#bulk-creation-and-bulk-cancellation)). At most 10 test orders of one Cancel test rest at once across all order slots, plus every test order whose cancel failed; the confirmation shows the maximum before the start.
+
+### Test rules in the script
+
+The diagram shows a test run and the two ways a run ends.
+
+```mermaid
+sequenceDiagram
+    participant O as Operator
+    participant S as Script
+    participant W as WhiteBIT API
+    loop Test loop
+        S->>W: Timed requests
+        W-->>S: Responses
+        opt A cancel fails
+            Note over S,W: Order open<br/>until the cleanup
+        end
+        opt Stream drops
+            Note over S: Test goes on,<br/>no stream events
+        end
+        opt Create test, 10 placed
+            S->>W: order_cancel_all<br/>(not timed)
+        end
+        opt Create test, resting<br/>order executes
+            Note over S,W: Stream event,<br/>test stops
+        end
+    end
+    alt Stop event
+        Note over S: Duration, rate limit,<br/>execution, 10 failed,<br/>worker lost, round<br/>cancel failed, no<br/>balance, Ctrl-C or<br/>SIGTERM in test
+        S->>S: Wait for requests<br/>in flight
+        S->>W: Cleanup<br/>(diagram below)
+        S-->>O: Summary and two files
+    else Abrupt end
+        Note over S: Ctrl-C after the wait,<br/>second Ctrl-C, closed<br/>terminal, kill -9,<br/>power loss, no files
+        Note over W: Test orders stay open
+        O->>W: Read active orders,<br/>cancel test orders
+    end
+```
+
+The following lines name a failed start or an early stop:
+
+- `Start failed: preflight cancel failed: <code> <message>`: the preflight order was placed and the cancel of the order failed. The test does not start, and the script removes the order. Check the access of the API key to `/api/v4/order/cancel`.
+- `10 consecutive failed create requests — <reason>` and `10 consecutive failed cancel requests — <reason>`: 10 requests of one operation failed in a row on one order slot. The ERRORS block shows the codes and messages.
+- `worker <name> stopped: <error>`: the connection of one worker failed. The script stops every worker, cleans up, and lists the failure in ERRORS as `connection failure`. The request in flight on the failed connection has no row in the sample file. Run the test again.
+- `order_cancel_all failed between rounds: <reason>`: in a Create test, the request that removes a round of test orders failed. The test stops, and the cleanup runs.
+- `the balance is not enough for a single test order`: in a Create test, 3 rounds in a row ended without a placed test order. The test stops, and the cleanup runs.
+
+A cancel request that fails leaves the test order open until the cleanup; the script does not send the cancel again (see **Failed requests** in [Test rules](#test-rules)). Failed cancels that do not come 10 in a row do not stop the test, so more test orders than order slots can rest at once. In a Create + cancel test, such orders add up until the balance is used. The progress line prints the count of failed requests every second; when the count rises, press Ctrl-C once and read ERRORS.
+
+Press Ctrl-C once to stop a test early, and wait for the summary. The script stops placing orders, waits for the requests in flight, cancels the open test orders, runs the closing network checks, prints the summary, and writes the two files. A `kill` command (SIGTERM) has the same effect as one Ctrl-C. The script handles Ctrl-C and `kill` only while the test starts and while the test runs; a stop during the start prints `interrupted while starting` and cancels any test order placed so far. Once the test has stopped, by the duration or by a stop reason, and the requests in flight have finished, a Ctrl-C or a `kill` command ends the script at once, also during the cleanup. Once the test has stopped, wait for the summary without pressing Ctrl-C.
+
+The script does not clean up after such a Ctrl-C or `kill` command, a second Ctrl-C, a closed terminal or SSH session, `kill -9` (SIGKILL), or a machine that stops. The script then ends at once, the cleanup does not run or does not finish, no file is written, and test orders can stay open (up to 10 in a Create or Cancel test, up to one per order slot in a Create + cancel test, plus every test order whose cancel failed and every order of a create left without a response). Read the active orders of the tested market in the exchange interface or with `POST /api/v4/orders`, and cancel the remaining test orders, as in [Test stop and cleanup](#test-stop-and-cleanup). A test order carries a client order ID of the form `lt<8 hexadecimal digits>-<thread>-<sequence>`.
+
+The script does not set the kill-switch timer named in [Test setup](#test-setup). On a remote host, run the script inside a terminal multiplexer such as `tmux`, so that a lost SSH session does not stop the script. After any test, check the trade history of the tested market for executed test orders: the summary names the first stop reason only.
+
+After the cleanup, the script runs up to 15 closing network checks on the trading connection, then prints the summary. On a connection that stops answering, each check waits for the response timeout of 10 seconds, so the summary can take up to 150 seconds. The cleanup has already run at that point. A Ctrl-C or a `kill` command during the closing checks, the first one included, ends the script without the summary and the two files.
+
+The diagram shows the cleanup at the end of a test.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant S as Script
+    participant W as WebSocket API
+    participant R as REST API
+    opt Test orders known open
+        S->>W: order_cancel_all<br/>(market, spot)
+        Note over W: Every open spot order<br/>of the account<br/>on the market
+        alt Response without error
+            W-->>S: Result
+        else Error, no response,<br/>no connection
+            loop Each known order
+                S->>R: Cancel order
+                R-->>S: Response
+            end
+        end
+    end
+    S->>R: POST /api/v4/orders
+    R-->>S: Up to 100<br/>active orders
+    loop Each order with<br/>the run prefix
+        Note over S: Includes orders of<br/>unanswered creates
+        S->>R: Cancel order
+        R-->>S: Response
+    end
+    alt Fewer than 100 orders
+        Note over S: Cleanup lines<br/>in the RUN block
+    else 100 orders returned
+        Note over S,R: Later pages not read,<br/>cancel the rest by hand
+    end
+    Note over S: Closing network checks,<br/>then summary and files
+```
+
+A REST test also needs the WebSocket endpoint: the script opens the account stream there in every test, and one more connection for the `order_cancel_all` requests of a Create test; when the WebSocket endpoint cannot be reached, the start fails before the first order. At the end of a test that left test orders open, the script sends `order_cancel_all` on a new WebSocket connection; when the request fails, gets no response in time, or the connection cannot be opened, the script cancels the known open test orders one by one over REST. The script then reads the active orders on the market and cancels every order whose client order ID starts with the prefix of the run, including an order placed by a create request left without a response; such an order does not count toward the 10 resting orders and adds no separate line to the summary.
+
+The `cleanup` lines in the RUN block of the summary read as follows:
+
+- `no test orders were left open`, `order_cancel_all on <market> — <n> test order(s) were open` and `verified — no test orders remain open`: the final check found no test order left open, or canceled every test order found.
+- `order_cancel_all failed (<reason>); cancelled <a> of <b> test order(s) one by one`: the market-wide cancel did not run, and the script canceled the known test orders one at a time.
+- `<n> test order(s) could NOT be cancelled` or `could not verify open orders`: cancel the remaining test orders in the exchange interface, as in [Test stop and cleanup](#test-stop-and-cleanup).
+
+### Result tables
+
+The script prints the summary on the screen and writes the same summary to the summary file. The block shows the layout of the summary of a REST Create + cancel test with the default endpoints and settings. Placeholders stand in for the measured values and the times; the `reconnects` row shows `0`, the value of a run in which keep-alive held.
+
+```text
+┌──────────────────────────────────────────────────────────────────────────────────────────┐
+│ WHITEBIT ORDER LATENCY TEST                                                              │
+│ wb_rest_BTC_USDT_create-cancel_YYYYMMDDTHHMMSSZ                                          │
+├──────────────────────────────────────────────────────────────────────────────────────────┤
+│ TEST                                                                                     │
+│   method           POST /api/v4/order/new + POST /api/v4/order/cancel   (REST)           │
+│   market           BTC_USDT   buy   price nn.nn   amount nn.nn                           │
+│   concurrency      1 connection x 1 in flight = 1 outstanding                            │
+│   time             DD.MM.YYYY HH:MM:SS — HH:MM:SS UTC   (nn.n s)                         │
+│   REST URL         https://whitebit.com   <-- orders                                     │
+│   WS URL           wss://wss.whitebit.com/ws                                             │
+│   requests         nn measured (nn place, nn cancel)   nn req/s                          │
+│   reconnects       0                                                                     │
+├──────────────────────────────────────────────────────────────────────────────────────────┤
+│ ROUND TRIP — request sent -> response received (includes the network both ways)          │
+│                count      mean       p50       p90       p99       max   ms              │
+│   place           nn     nn.nn     nn.nn     nn.nn     nn.nn     nn.nn                   │
+│   cancel          nn     nn.nn     nn.nn     nn.nn     nn.nn     nn.nn                   │
+├──────────────────────────────────────────────────────────────────────────────────────────┤
+│ NETWORK — GET /api/v4/public/time on the trading connection, before and after the test   │
+│                count      mean       p50       p90       p99       max   ms              │
+│   ping            nn     nn.nn     nn.nn     nn.nn     nn.nn     nn.nn                   │
+├──────────────────────────────────────────────────────────────────────────────────────────┤
+│ ROUND TRIP MINUS THE NETWORK (estimate) (nn.nn ms, median ping)                          │
+│                count      mean       p50       p90       p99       max   ms              │
+│   place           nn     nn.nn     nn.nn     nn.nn     nn.nn     nn.nn                   │
+│   cancel          nn     nn.nn     nn.nn     nn.nn     nn.nn     nn.nn                   │
+│   An estimate only, not a time inside WhiteBIT. Judge the latency by the ROUND TRIP and  │
+│     NETWORK tables.                                                                      │
+├──────────────────────────────────────────────────────────────────────────────────────────┤
+│ CANCEL ON THE STREAM — cancel request sent -> ordersPending_update received              │
+│                count      mean       p50       p90       p99       max   ms              │
+│   cancel          nn     nn.nn     nn.nn     nn.nn     nn.nn     nn.nn                   │
+├──────────────────────────────────────────────────────────────────────────────────────────┤
+│ ERRORS                                                                                   │
+│   none                                                                                   │
+├──────────────────────────────────────────────────────────────────────────────────────────┤
+│ RUN                                                                                      │
+│   stop reason      completed                                                             │
+│   cleanup          no test orders were left open                                         │
+│   client location  <fill in: cloud provider and region, or data center and city>         │
+└──────────────────────────────────────────────────────────────────────────────────────────┘
+```
+
+The NETWORK table times one kind of check, named in the table heading: in a WebSocket test, the `ping` request on the first test connection; in a REST test, `GET /api/v4/public/time` on the first test connection. The table row is labeled `ping` for every kind of check. When the REST host does not answer a warm-up request `GET /api/v4/public/time` with HTTP `200` at the start, the script times a name lookup and a TCP handshake to the REST host instead, on a new connection per check, for the whole run, and the heading says so. Such a check is not a network check as defined in [Network check](#network-check) and is not comparable with one. The public REST API and the colocation address both serve `GET /api/v4/public/time` (see [Available colocation endpoints](/guides/market-maker-integration#available-colocation-endpoints)): a TCP-handshake heading means the warm-up request failed at the start, and a new run gives the standard check.
+
+The table after NETWORK subtracts the median network check from every order round trip. The table is an estimate on the client side, not a time inside WhiteBIT, and has no row in the report: report the order round trips and the network check as separate rows, as [Network check](#network-check) requires.
+
+A dropped `ordersPending` stream connection does not stop the test, and the script does not open the stream again. Events sent during a disconnection are not replayed (see [Cancellation on the account stream](#cancellation-on-the-account-stream)): every successful cancel after the drop has no stream event. The CANCEL ON THE STREAM block counts the cancels with no stream event, and the stream columns of those rows stay empty. When the stream events stop part-way through a test, run the test again before sending the request-to-stream row. An execution still shows in the cancel response.
+
+Two clients that share an API key can send the same nonce, and the API refuses the later request with HTTP `429`, code `0`, and the message `This nonce is already been used.` (see [Private HTTP API Authentication](/api-reference/authentication)). Over WebSocket, order requests carry no nonce, but the REST requests of the start and of the cleanup do. The script records such a refusal of an order request as a failed request: in the ERRORS block of the summary, and with the status `rejected` in the sample file when the request was measured. The script does not send the request again, as **Failed requests** in [Test rules](#test-rules) requires. After 10 failed requests of one operation in a row on one order slot, the script stops the test (`10 consecutive failed create requests — last: ...`), and the cleanup runs. A refused nonce in ERRORS points to another program using the same API key.
+
+### Result files
+
+The script writes two files to the current working directory: the sample file `<label>.csv`, with one row per timed request in the columns of [Sample file](#sample-file), and the summary file `<label>.txt`. The label has the form `wb_<transport>_<market>_<operation>_<UTC time stamp>`.
+
+The summary file records the settings the script knows: the market, the order price and amount, the connections, the test window in UTC, the URLs, the stop reason and the cleanup result. The `time` row gives the actual duration, and the `stop reason` row names the cause of an early end. The summary file does not record the script version, the Python version, the operating system, the HTTP version of the REST connection, the `PRICE_OFFSET_PERCENT` setting (the summary records the order price), or whether certificate verification was on (`VERIFY_SSL`). With the report, state the version line of the script shown on this page, and state the `PRICE_OFFSET_PERCENT` and `VERIFY_SSL` values in the test conditions. The confirmation screen shows `certificate verification is OFF` in the `TLS` line when the check was switched off.
+
+The sample file of the script holds the order requests only. The script times the network checks but keeps no send or receive time per check, and the NETWORK table shows the checks before and after the test together, with two decimal places. The sample-file rows and the counts before and after the test that [Network check](#network-check) asks for, and the three decimal places that [Summary table](#summary-table) asks for, need a test client that records each check. The script runs for a set number of seconds: set a duration long enough for at least 1,000 orders (see **Test size** in [Test rules](#test-rules)); the `requests` row of the summary shows the count.
+
+### Script troubleshooting
+
+The script verifies the certificate of every HTTPS and secure WebSocket connection while `VERIFY_SSL = True`, the default in the SETTINGS block. The setting does not apply to `http://` and `ws://` addresses, which carry no certificate. Keep `VERIFY_SSL = True` in a test on the public endpoints.
+
+A colocation address can be a plain HTTP address, or carry a certificate a client cannot verify. The script accepts `http://` and `ws://` addresses. For an IP address or a private certificate, the `VERIFY_SSL` comment and the certificate hint of the script advise `VERIFY_SSL = False`.
+
+<Warning>
+  `VERIFY_SSL = False` switches the check off for every connection of the test, the public WebSocket endpoint included. The WebSocket token and the orders on that connection then lose protection against interception, and so do the API key and the request signatures sent to an `https://` address. With an `http://` address, the API key and the request signatures travel unencrypted to that address, and the WebSocket token travels unencrypted back from it.
+</Warning>
+
+For the details of a colocation address, contact the account manager.
+
+**Certificate error at the start:** update the CA certificates with `pip install --upgrade certifi` and start the script again.
 
 ## Colocation
 

@@ -12,6 +12,7 @@ export const RegionBaseUrl = ({ className = "", showBaseUrl = true, protocol = "
     // logic below.
     // TO REVERT (expected in a few weeks): set EU_ENABLED = true. No other change
     // is required — all usages and the switching logic stay intact.
+    // Before reverting: keep whitebit.com inside the test script block, the sample summary block and the AI-agent prompt block of best-practices/performance-measurement.mdx (exclude these blocks from the text rewrite).
     const EU_ENABLED = false;
 
     const [region, setRegionState] = useState(() => {
