@@ -314,9 +314,10 @@ paths:
                   example: false
                 rpi:
                   type: boolean
-                  default: false
                   description: |
-                    Enables Retail Price Improvement (RPI) mode.
+                    Enables Retail Price Improvement (RPI) mode. On an account with the RPI flag enabled, the order is an RPI order by default; set `rpi=false` to place a non-RPI order.
+
+                    Only approved market makers can place RPI orders. The RPI flag is off on every account by default and must be enabled on the account before a request can set `rpi=true`; the API returns error code `43` otherwise. Contact the account manager to enable the RPI flag.
 
                     RPI orders are post-only by design and cannot be used with `ioc=true`. The API returns error code `40` when both `rpi=true` and `ioc=true` are used.
                   example: true
@@ -373,10 +374,10 @@ paths:
               postOnly: false
               ioc: false
               clientOrderId: order1987111
-              stopLoss: "50000"
-              takeProfit: "30000"
+              stopLoss: "30000"
+              takeProfit: "50000"
               positionSide: LONG
-              rpi: true
+              rpi: false
               reduceOnly: false
               request: "{{request}}"
               nonce: 1594297865000
@@ -507,7 +508,7 @@ paths:
                   stopLoss: "30000"
                   takeProfit: "50000"
                 positionSide: "LONG"
-                rpi: true
+                rpi: false
                 reduceOnly: false
         '422':
           description: |
@@ -620,9 +621,10 @@ paths:
                         example: false
                       rpi:
                         type: boolean
-                        default: false
                         description: |
-                          Enables Retail Price Improvement (RPI) mode. Default: `false`.
+                          Enables Retail Price Improvement (RPI) mode. On an account with the RPI flag enabled, each order item is an RPI order by default; set `rpi=false` on an item to place it as a non-RPI order.
+
+                          Only approved market makers can place RPI orders. The RPI flag is off on every account by default and must be enabled on the account before an item can set `rpi=true`; the API returns error code `43` for the item otherwise. Contact the account manager to enable the RPI flag.
 
                           RPI orders use post-only behavior by design. An RPI order does not support `ioc=true`.
                           The API returns error code `40` when an order item sets both `rpi=true` and `ioc=true`.
@@ -7994,7 +7996,7 @@ components:
         postOnly:
           type: boolean
           default: false
-          description: "Post-only flag. When `true`, the order executes only as a [maker](/glossary#maker) order and the system rejects the order if it would match immediately. Allowed only when `bboRole` is not set. Do not combine with `rpi=true` — RPI orders apply post-only behavior automatically, and a request setting both flags fails validation. Default: `false`."
+          description: "Post-only flag. When `true`, the order executes only as a [maker](/glossary#maker) order and the system rejects the order if it would match immediately. Allowed only when `bboRole` is not set. Do not combine with `rpi=true` — RPI orders apply post-only behavior automatically, and a request setting both flags fails validation. On an account with the RPI flag enabled, set `rpi=false` with `postOnly=true` to place a non-RPI post-only order. Default: `false`."
           example: false
         ioc:
           type: boolean
@@ -8030,9 +8032,10 @@ components:
           example: "no"
         rpi:
           type: boolean
-          default: false
           description: |
-            Enables Retail Price Improvement (RPI) mode. Default: `false`.
+            Enables Retail Price Improvement (RPI) mode. On an account with the RPI flag enabled, the order is an RPI order by default; set `rpi=false` to place a non-RPI order.
+
+            Only approved market makers can place RPI orders. The RPI flag is off on every account by default and must be enabled on the account before a request can set `rpi=true`; the API returns error code `43` otherwise. Contact the account manager to enable the RPI flag.
 
             RPI orders apply post-only behavior automatically — do not also send an explicit `postOnly=true`: a request combining the two flags fails validation. An RPI order does not support `ioc=true`.
             The API returns error code `40` when a request sets both `rpi=true` and `ioc=true`.
@@ -8283,7 +8286,7 @@ components:
         postOnly:
           type: boolean
           default: false
-          description: "Post-only flag. When `true`, the order executes only as a maker order and is rejected if it would match immediately. Allowed only when `bboRole` is not set. Do not combine with `rpi=true` — RPI items apply post-only behavior automatically, and an item setting both flags fails validation. Default: `false`."
+          description: "Post-only flag. When `true`, the order executes only as a maker order and is rejected if it would match immediately. Allowed only when `bboRole` is not set. Do not combine with `rpi=true` — RPI items apply post-only behavior automatically, and an item setting both flags fails validation. On an account with the RPI flag enabled, set both `rpi=false` and `postOnly=true` on an item to place a non-RPI post-only order. Default: `false`."
           example: false
         ioc:
           type: boolean
@@ -8319,9 +8322,10 @@ components:
           example: "no"
         rpi:
           type: boolean
-          default: false
           description: |
-            Enables Retail Price Improvement (RPI) mode. Default: `false`.
+            Enables Retail Price Improvement (RPI) mode. On an account with the RPI flag enabled, each order item is an RPI order by default; set `rpi=false` on an item to place it as a non-RPI order.
+
+            Only approved market makers can place RPI orders. The RPI flag is off on every account by default and must be enabled on the account before an item can set `rpi=true`; the API returns error code `43` otherwise. Contact the account manager to enable the RPI flag.
 
             RPI items apply post-only behavior automatically — do not also send an explicit `postOnly=true`: an item combining the two flags fails validation. An RPI order does not support `ioc=true`.
             The API returns error code `40` when an order item sets both `rpi=true` and `ioc=true`.
