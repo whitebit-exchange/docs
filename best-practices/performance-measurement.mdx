@@ -10,16 +10,71 @@ import { RegionBaseUrl } from '/snippets/RegionBaseUrl.jsx';
 
 Measure order creation and cancellation latency on WhiteBIT by one method, and report the results in one format. Market makers, high-frequency trading desks, and other latency-sensitive API clients follow the method before sending latency figures to the account manager.
 
+## Measurement scenarios
+
+The method covers nine measurement scenarios.
+
+| # | Scenario | Transport | Interval | Section |
+|---|----------|-----------|----------|---------|
+| 1 | Order creation over REST | REST | Round trip | [REST timing points](#rest-timing-points) |
+| 2 | Order cancellation over REST | REST | Round trip | [REST timing points](#rest-timing-points) |
+| 3 | Order creation and cancellation over WebSocket | WebSocket | Round trip | [WebSocket timing points](#websocket-timing-points) |
+| 4 | Cancellation on the account stream | REST or WebSocket, with the account stream over WebSocket | Request to stream event | [Cancellation on the account stream](#cancellation-on-the-account-stream) |
+| 5 | Network check | REST or WebSocket | Round trip | [Network check](#network-check) |
+| 6 | Margin and futures orders | REST or WebSocket | Round trip | [Margin and futures orders](#margin-and-futures-orders) |
+| 7 | Bulk creation and bulk cancellation | REST | Round trip | [Bulk creation and bulk cancellation](#bulk-creation-and-bulk-cancellation) |
+| 8 | Post-only, IOC, and market orders | REST or WebSocket | Round trip | [Post-only, IOC, and market orders](#post-only-ioc-and-market-orders) |
+| 9 | Request-to-engine interval | REST or WebSocket | Request to engine | [Request-to-engine interval](#request-to-engine-interval) |
+
 ## Measured intervals
 
-A report covers up to two intervals for each operation.
+A report covers one or more of three intervals.
 
 | Interval | Start | End | Clocks compared |
 |----------|-------|-----|-----------------|
 | Round trip | Request sent | Response received | Client clock only |
-| Request to engine | Request sent | [Matching engine](/glossary#matching-engine) time in the response | Client clock and WhiteBIT clock |
+| Request to engine | Request sent | Time field in the response | Client clock and WhiteBIT clock |
+| Request to stream event | Cancel request sent | `ordersPending_update` event for the canceled order received | Client clock only |
 
-The request-to-engine interval requires a client clock synchronized to UTC. A client without a synchronized clock reports the round trip only and marks the request-to-engine rows as `not measured`. A response without a matching-engine time field gives a round-trip sample only.
+A network check is measured as a round trip; see [Network check](#network-check).
+
+### Timing of one order
+
+The diagram shows each time point a test client records for one order. The network check sits outside the order loop. Every time point comes from the client clock.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant C as Test client
+    participant W as WhiteBIT API
+
+    C->>W: Network check<br/>(send time)
+    W-->>C: Check response<br/>(receive time)
+    loop Each test order
+        C->>W: Create order<br/>(send time)
+        W-->>C: Create response<br/>(receive time)
+        Note over C: Immediate cancel, or<br/>a fixed delay first
+        C->>W: Cancel order<br/>(send time)
+        par Response
+            W-->>C: Cancel response<br/>(receive time)
+        and Account stream
+            W-->>C: ordersPending_update<br/>(receive time)
+        end
+    end
+```
+
+The cancel response and the `ordersPending_update` event sit in one parallel block: the diagram fixes no order between the two arrivals. The next order does not wait for the stream event. A network check, when part of the test, runs before the first order and again after the last order. The diagram leaves out the connection setup, the pause between orders, the stream event sent at order placement, and the time fields inside the responses.
+
+A round trip runs from message 1 (network check) to message 2 (check response), from message 3 (create order) to message 4 (create response), or from message 5 (cancel order) to message 6 (cancel response). The request to stream event runs from message 5 (cancel order) to message 7 (`ordersPending_update`). The request to engine runs from message 3 (create order) to the time field inside message 4 (create response), or from message 5 (cancel order) to the time field inside message 6 (cancel response).
+
+The messages use the following requests.
+
+| Messages | REST | WebSocket |
+|----------|------|-----------|
+| 1 and 2, network check | `GET /api/v4/public/time` | `ping` request |
+| 3 and 4, create | Endpoint of the tested order type, for example `POST /api/v4/order/new`, or `POST /api/v4/order/collateral/limit` on a margin or futures market | Method of the tested order type, for example `order_limit_place`, or `collateral_order_limit_place` on a margin or futures market |
+| 5 and 6, cancel | `POST /api/v4/order/cancel` | `order_cancel` |
+| 7, stream event | `ordersPending_update` with event ID `3`, on a WebSocket connection | `ordersPending_update` with event ID `3`, on a WebSocket connection |
 
 ## Test setup
 
@@ -34,16 +89,17 @@ Prepare the following before the first test order:
 - **API key:** an API key used only for the test. See [Security Best Practices](/best-practices/security).
 - **Account:** a main account or sub-account with no other open orders on the tested market.
 - **Order amount:** the smallest amount the market accepts at the test price. `GET /api/v4/public/markets` returns `minAmount`, and `minTotal` for the amount multiplied by the price.
-- **Clock:** a client clock synchronized to UTC by a time service such as NTP or PTP. Record the synchronization method and the offset the time service reports. The server time from `GET /api/v4/public/time` and from the WebSocket `time` method has whole-second precision and cannot measure the offset.
+- **Clock (request-to-engine interval only):** a client clock synchronized to UTC by a time service such as NTP or PTP. Record the synchronization method and the offset the time service reports. The server time from `GET /api/v4/public/time` and from the WebSocket `time` method has whole-second precision and cannot measure the offset.
 - **Connection:** a persistent connection, opened before the first sample. A WebSocket connection is also authorized before the first sample. REST requests are signed per request; see [Private HTTP API Authentication](/api-reference/authentication).
-- **Request rate:** a rate inside the documented limits. See [REST API rate limits](/api-reference/rate-limits) and [WebSocket Rate Limits](/websocket/rate-limits).
+- **Keep-alive (WebSocket):** a `ping` request every 50 seconds on every WebSocket connection, the stream connection included. The server closes a WebSocket connection after 60 seconds with no message from the client. A keep-alive `ping` is not a sample and not a network check. See [WebSocket Rate Limits](/websocket/rate-limits).
+- **Request rate:** a rate inside the documented limits. See [REST API rate limits](/api-reference/rate-limits) and [WebSocket Rate Limits](/websocket/rate-limits). A test spends request budget. Live trading on the same account, on the sub-accounts of the account, or from the same IP address may share the budget.
 - **Safeguard (optional):** a [kill-switch timer](/glossary#kill-switch-timer) on the tested market (`POST /api/v4/order/kill-switch`), reset by the test client. The timer cancels the open test orders if the client stops.
 
 ## Test rules
 
 One test covers one transport, one market, one order type, and one cancel mode. Creation and cancellation samples come from the same orders on the same connection.
 
-- **Markets:** spot, margin, and futures markets are separate tests. Name the market and the market type. Create spot orders through the [Spot Trading](/api-reference/trading/spot-overview) endpoints, and margin and futures orders through the [Collateral Trading](/api-reference/trading/collateral-overview) endpoints. Cancel orders of every market type through `POST /api/v4/order/cancel`, listed under Spot Trading.
+- **Markets:** spot, margin, and futures markets are separate tests. Name the market and the market type.
 - **Order type:** name the order type and the flags set on the test orders, such as `postOnly` (`post_only` over WebSocket) or `ioc`. Keep the flags the same for every order of the test.
 - **Client order ID:** send a client order ID with every test order, unique within the test.
 - **Resting orders:** price limit orders so that the orders rest in the order book and do not execute.
@@ -52,7 +108,6 @@ One test covers one transport, one market, one order type, and one cancel mode. 
 - **Response timeout:** set one timeout for every request of the test. After a request left without a response within the timeout, continue with the next order after the pause.
 - **Test size:** send at least 1,000 orders per test; 10,000 orders are recommended. In a bulk test, the minimum is 1,000 batches.
 - **Failed requests:** a request rejected by the API, or left without a response within the timeout, is a failed request. Do not send a failed request again. Keep the failed request in the sample file, leave the failed request out of the percentiles, and report the count.
-- **Orders executed on arrival:** a market order, or any other order executed on arrival, gives creation samples only. Every such test order is a trade with a fee, and on a margin or futures market every test order opens or changes a position.
 
 ## Test stop and cleanup
 
@@ -70,25 +125,164 @@ After the last sample, and after any stop or interruption:
 1. Read the active orders on the tested market (`POST /api/v4/orders`) and cancel every remaining order. The cancellations are not samples.
 2. On a margin or futures market, read the open positions (`POST /api/v4/collateral-account/positions/open`). An executed test order opened or changed a position; closing the position is the client's decision.
 
-## REST measurement
+## Order creation and cancellation
+
+Scenarios 1, 2, and 3 time the create request and the cancel request of the same test orders: messages 3 to 6 (create order, create response, cancel order, cancel response) in [Timing of one order](#timing-of-one-order). The timing points depend on the transport.
+
+An order counts as created when the create response with the order ID arrives. One creation sample is one create request answered with an order ID; one cancellation sample is one cancel request answered without an error.
+
+In the diagram, the note above message 5 (cancel order) marks the cancel mode; see **Cancel mode** in [Test rules](#test-rules).
+
+### REST timing points
 
 1. Record the send time immediately before the signed request is written to the connection.
 2. Record the receive time when the full response body is read.
 3. Compute the round trip from a monotonic clock.
-4. Read the matching-engine time from the response.
 
-The measured operations use the following endpoints:
+The snippet times one request on a persistent session. The request headers come from the signing step in [Private HTTP API Authentication](/api-reference/authentication).
+
+```python
+import time
+import requests
+
+
+def time_request(session, url, body, headers, timeout):
+    """Send one signed request and return the sample-file values."""
+    # The body goes out unchanged: the exact signed string.
+    prepared = session.prepare_request(
+        requests.Request("POST", url, data=body, headers=headers))
+    sent_at = time.time()
+    start = time.perf_counter()
+    try:
+        response = session.send(prepared, timeout=timeout)  # reads the full body
+    except requests.RequestException:
+        response = None
+    end = time.perf_counter()
+    received_at = time.time()
+    round_trip_ms = (end - start) * 1000
+    if response is None or round_trip_ms > timeout * 1000:
+        return {"sent_at": sent_at, "received_at": None,
+                "round_trip_ms": None, "status": "no_response"}
+    status = "ok" if response.ok else "rejected"
+    if response.status_code == 429:
+        try:
+            message = str(response.json().get("message", ""))
+        except (ValueError, AttributeError):
+            message = ""
+        status = "rejected" if "nonce" in message.lower() else "rate_limited"
+    return {"sent_at": sent_at, "received_at": received_at,
+            "round_trip_ms": round_trip_ms, "status": status}
+```
+
+Margin and futures, bulk, and other order types use the same timing with another endpoint path; see [Order variants](#order-variants).
+
+### WebSocket timing points
+
+Order management over WebSocket is available on the global platform only and has no bulk methods. Per the [Colocation](/platform/colocation) page, colocation serves REST and, in closed beta, the `orderbook_l2` stream, so WebSocket order requests run on the public WebSocket endpoint. See [Order Management](/websocket/order-management/overview).
+
+1. Open the connection and authorize. Connection and authorization are not samples.
+2. Record the send time immediately before the request frame is written to the socket.
+3. Match each response to the request by the JSON-RPC `id`.
+4. Record the receive time when the complete response frame carrying the `id` is read, before further parsing.
+5. Compute the round trip from a monotonic clock.
+
+## Cancellation on the account stream
+
+Scenario 4 times the account-stream event for a canceled order: from message 5 (cancel order) to message 7 (`ordersPending_update`) in [Timing of one order](#timing-of-one-order). The interval ends at the receive time of the `ordersPending_update` event with event ID `3` for the same order. Scenario 4 adds the stream interval to a test of scenario 2 or 3: the same orders and the same cancel requests.
+
+1. Open a WebSocket connection, authorize, and subscribe to the `ordersPending` stream (`ordersPending_subscribe`, see [Account Streams](/websocket/account-streams/overview)) for the tested market before the first sample. The subscription is not a sample.
+2. Send the cancel request over REST or WebSocket, and record the send time as in [Order creation and cancellation](#order-creation-and-cancellation).
+3. Record the receive time of each stream frame when the complete frame is read, before further parsing. Keep the receive time of the `ordersPending_update` event with event ID `3` for the canceled order, matched by order ID or client order ID.
+4. Compute the interval from a monotonic clock.
+
+- The stream may run on the connection carrying the orders or on a separate connection. State the choice in the test conditions.
+- The cancel response and the stream event are two separate arrivals. Do not assume an order between the two.
+- Event ID `3` closes an order on cancellation and on execution. Read `deal_stock` in the event to tell the two apart. A new order matched on arrival sends a single event with event ID `3`.
+- An `ordersPending_update` event for a test order with `deal_stock` above zero shows an execution: stop the test as in [Test stop and cleanup](#test-stop-and-cleanup).
+- Report the interval in a separate row, never merged with the round trip.
+- A stream event not received within the response timeout of the test, counted from the cancel request, counts as missing. After the last cancel, keep the stream open for one response timeout before closing the stream.
+- A successful cancel with no stream event stays in the sample file with the two stream columns empty, and stays out of the stream percentiles. The test conditions state the number of such cancels.
+- Events sent during a disconnection are not replayed: the cancels of the gap have no stream event.
+
+## Network check
+
+Any test may include a network check. The check times a request carrying no order: `GET /api/v4/public/time` over REST, or the `ping` request over WebSocket. The check times the round trip only; the returned value is not read. In the diagram, the check is messages 1 and 2 (network check, check response), outside the order loop.
+
+1. Before the first test order, send the checks one at a time on the test connection, and record the send and receive times as for an order request.
+2. After the last test order, send the same number of checks on the same connection.
+
+- Report the network check in a separate row, with the operation `network check` and the interval round trip. Do not subtract the network check from the order round trips.
+- Each check is a row of the sample file with the operation `network check`. The test conditions state the number of checks before the first and after the last test order.
+- The `ping` request is a JSON-RPC request answered with the result `pong`, not a WebSocket control frame. See [WebSocket API](/websocket/overview).
+
+## Order variants
+
+Scenarios 6, 7, and 8 follow the timing points of [Order creation and cancellation](#order-creation-and-cancellation) with other endpoints, rules, and risks. The snippet in [REST timing points](#rest-timing-points) times each REST request below with another endpoint path; a WebSocket request follows the steps of [WebSocket timing points](#websocket-timing-points).
+
+### Margin and futures orders
+
+A margin or futures test follows messages 3 to 6 (create order, create response, cancel order, cancel response) in [Timing of one order](#timing-of-one-order): only the create request differs.
+
+Create spot orders through the [Spot Trading](/api-reference/trading/spot-overview) endpoints, and margin and futures orders through the [Collateral Trading](/api-reference/trading/collateral-overview) endpoints. Cancel orders of every market type through `POST /api/v4/order/cancel`, listed under Spot Trading.
+
+Run the test on an account with no open position and no other open orders on the tested market; see **Account** in [Test setup](#test-setup).
+
+`positionSide` (`position_side` over WebSocket) applies to futures markets. With hedge mode enabled, send `LONG` or `SHORT` with every futures test order and state the value in the test conditions.
+
+[Margin & Futures Quickstart](/products/margin-futures/quickstart) shows a collateral limit request. A test order adds `clientOrderId`, as [Test rules](#test-rules) require.
+
+After the last sample, and after any stop or interruption, read the open positions as in [Test stop and cleanup](#test-stop-and-cleanup).
+
+### Bulk creation and bulk cancellation
+
+A bulk test follows messages 3 to 6 (create order, create response, cancel order, cancel response) in [Timing of one order](#timing-of-one-order). Each request carries one batch of orders, and one request gives one sample.
+
+Bulk creation and bulk cancellation exist over REST only, and bulk creation accepts limit orders only.
+
+The bulk operations use the following endpoints:
 
 | Operation | Endpoint |
 |-----------|----------|
-| Create | Endpoint of the tested order type, for example `POST /api/v4/order/new` or `POST /api/v4/order/collateral/limit` |
-| Cancel | `POST /api/v4/order/cancel` |
 | Bulk create | `POST /api/v4/order/bulk` or `POST /api/v4/order/collateral/bulk` |
 | Bulk cancel | `POST /api/v4/order/cancel/bulk` |
+
+Bulk creation accepts 1 to 20 limit orders per request on `POST /api/v4/order/bulk`. Bulk cancellation accepts 1 to 100 orders per request.
+
+Keep `stopOnFail` at the same value for every request of the test.
+
+{/* needs verification */}
+A bulk test creates each batch with one bulk-create request and cancels the same orders with one bulk-cancel request, on spot, margin, and futures markets. Keep the batch size the same for every request. Bulk rows report the round trip only. A bulk request answered with HTTP `200` is one sample regardless of the item results; an item returned with an error has the status `rejected` in the sample file.
+
+A bulk-cancel item result carries no fill amount. In a bulk test, read `dealStock` in the bulk-create item results, and treat a bulk-cancel item returned with error `404` as an order to check.
+
+[Market Maker Integration Guide](/guides/market-maker-integration#quoting-strategy) shows a bulk-create request with `clientOrderId`.
+
+### Post-only, IOC, and market orders
+
+The `postOnly` flag changes no message in [Timing of one order](#timing-of-one-order). A market order or an IOC order never rests: the test has messages 3 and 4 (create order, create response), and an IOC test gives creation samples only.
+
+A market order, or any other order executed on arrival, gives creation samples only. Every such test order is a trade with a fee, and on a margin or futures market every test order opens or changes a position.
+
+A post-only order priced across the order book is rejected, not executed. Record the request as `rejected`.
+
+Market orders use `POST /api/v4/order/market` or `POST /api/v4/order/stock_market` on spot markets and `POST /api/v4/order/collateral/market` on margin and futures markets. Over WebSocket, the methods are `order_market_place`, `order_market_stock_place`, and `collateral_order_market_place`.
+
+[Client Order ID](/guides/client-order-id#common-use-cases) shows market-order parameters with `clientOrderId` (tab "Market Order").
+
+## Request-to-engine interval
+
+Request to engine compares the client clock with the time field of the response.
+
+The request-to-engine interval requires a client clock synchronized to UTC; see **Clock** in [Test setup](#test-setup). A client without a synchronized clock marks the request-to-engine rows as `not measured`. A response without a time field gives a round-trip sample only.
+
+The request and the response are messages 3 to 6 (create order, create response, cancel order, cancel response) in [Timing of one order](#timing-of-one-order). The interval ends at the time field inside the response, not at the receive time.
+
+Read the time field of the response: `timestamp` on a REST create response, `mtime` on a REST single-cancel response, `ctime` on a WebSocket place response, and `mtime` on an `order_cancel` response.
 
 {/* needs verification */}
 On a create response, `timestamp` is the time the matching engine created the order.
 
+{/* needs verification */}
 On a single-cancel response, `mtime` is the time the matching engine processed the cancellation. The cancel response also carries `timestamp`, the order creation time; do not read `timestamp` as the cancellation time.
 
 ```json
@@ -102,22 +296,6 @@ On a single-cancel response, `mtime` is the time the matching engine processed t
 ```
 
 Both fields are Unix seconds with a microsecond fraction.
-
-Bulk creation and bulk cancellation exist over REST only, and bulk creation accepts limit orders only.
-
-{/* needs verification */}
-A bulk test creates each batch with one bulk-create request and cancels the same orders with one bulk-cancel request, on spot, margin, and futures markets. Keep the batch size the same for every request. Bulk rows report the round trip only. A bulk request answered with HTTP `200` is one sample regardless of the item results; an item returned with an error has the status `rejected` in the sample file.
-
-## WebSocket measurement
-
-Order management over WebSocket is available on the global platform only and has no bulk methods. [Colocation](/platform/colocation) serves REST only, so WebSocket tests run on the public endpoint. See [Order Management](/websocket/order-management/overview).
-
-1. Open the connection and authorize. Connection and authorization are not samples.
-2. Record the send time immediately before the request frame is written to the socket.
-3. Match each response to the request by the JSON-RPC `id`.
-4. Record the receive time when the complete response frame carrying the `id` is read, before further parsing.
-5. Compute the round trip from a monotonic clock.
-6. Read the matching-engine time from the response.
 
 {/* needs verification */}
 On a place response, `ctime` is the time the matching engine created the order.
@@ -135,6 +313,16 @@ Use the nearest-rank method on the raw samples:
 
 Report p50, p90, p99, and `n` for every row. With 1,000 samples, p99 is the value at position 990. Do not remove, clamp, or adjust samples, and do not average percentiles across tests.
 
+With fewer than 100 samples, p99 is the largest sample.
+
+## Colocation
+
+Per the [Colocation](/platform/colocation) page, colocation serves REST and, in closed beta, the `orderbook_l2` stream through the colocation base URL. Every other WebSocket method, order requests and the account streams included, uses the public WebSocket endpoint.
+
+[Available colocation endpoints](/guides/market-maker-integration#available-colocation-endpoints) lists the REST endpoints served through colocation, including the create, cancel, bulk, collateral, active-orders, and server-time endpoints of the scenarios. Endpoints outside the list, such as `GET /api/v4/public/markets` for the market rules, use the public REST API.
+
+In a test from colocation, REST requests go to the colocation address, and WebSocket requests and the account stream go to the public WebSocket endpoint. In scenario 4 with a REST cancel, the cancel request therefore goes to the colocation address, and the stream event comes from the public WebSocket endpoint. State the connection in the test conditions.
+
 ## Report contents
 
 A report has four parts: a summary table, the test conditions, one sample file per test, and the requirement. The report and the sample files must not contain an API key, an API secret, a request signature, or a WebSocket token.
@@ -149,14 +337,18 @@ The summary table has one row per test, operation, and interval.
 | `transport` | REST or WebSocket |
 | `market type` | Spot, margin, or futures |
 | `market` | Market name |
-| `operation` | Create, cancel, bulk create, or bulk cancel |
+| `operation` | Create, cancel, bulk create, bulk cancel, or network check |
 | `endpoint or method` | REST endpoint path or WebSocket method name |
 | `order type` | Order type and the flags set |
-| `cancel delay` | `immediate`, or the delay in milliseconds, on every row of the test. Empty in a test without cancellation. |
-| `interval` | Round trip, or request to engine |
+| `cancel delay` | `immediate`, or the delay in milliseconds, on every order row of the test. Empty in a test without cancellation. |
+| `interval` | Round trip, request to stream event, or request to engine |
 | `samples` | Number of successful samples behind the percentiles (`n`) |
 | `p50`, `p90`, `p99` | Milliseconds, 3 decimal places |
 | `failed requests` | Count of failed requests, not included in `samples` |
+
+A network-check row leaves `order type` and `cancel delay` empty.
+
+A request-to-stream-event row has the operation `cancel`, and the `transport` and the `endpoint or method` of the cancel request; `failed requests` counts the failed cancel requests.
 
 ### Test conditions
 
@@ -167,11 +359,15 @@ State the conditions for each test. State a value shared by every test once.
 - Client location: cloud provider and region, or data center and city
 - Connection: public endpoint or colocation
 - API host name the requests were sent to
-- Clock synchronization method and the offset the time service reports
+- Clock synchronization method and the offset the time service reports, for a test with the request-to-engine interval
 - Pause between orders
 - Response timeout
 - Batch size, for a bulk test
 - Stop reason, for a test stopped early
+- Stream connection: the connection carrying the orders or a separate connection, for a test with the account stream
+- Number of successful cancels with no stream event, for a test with the account stream
+- Number of network checks before the first and after the last test order, for a test with a network check
+- Position side, for a futures test in hedge mode
 
 ### Sample file
 
@@ -181,14 +377,22 @@ Provide one CSV file per test, named with the test label, with one row per reque
 |--------|---------|
 | `order_id` | Order ID from the response. Empty when a create request was rejected or received no response. |
 | `client_order_id` | Client order ID sent with the order |
-| `operation` | Create, cancel, bulk create, or bulk cancel |
+| `operation` | Create, cancel, bulk create, bulk cancel, or network check |
 | `sent_at` | Send time, UTC Unix seconds with a microsecond fraction |
 | `received_at` | Receive time in the same format. Empty when `status` is `no_response`. |
 | `round_trip_ms` | Round trip in milliseconds. Empty when `status` is `no_response`. |
-| `engine_time` | Matching-engine time field from the response, unchanged. Empty when the response carries no such field. |
+| `server_time` | Time field from the response, unchanged. Empty when the response carries no such field. |
 | `status` | `ok`, `rejected`, `rate_limited`, or `no_response` |
+| `stream_received_at` | Receive time of the stream event for a successful cancel, in the format of `sent_at`. Empty on other rows. |
+| `request_to_stream_ms` | Time from the cancel request to the stream event, in milliseconds. Empty when `stream_received_at` is empty. |
 
-In a bulk test, the file has one row per order and operation, and one more column, `batch_id`. The rows of one request share `batch_id`, `sent_at`, `received_at`, and `round_trip_ms`, and `engine_time` stays empty.
+In a bulk test, the file has one row per order and operation, and one more column, `batch_id`. The rows of one request share `batch_id`, `sent_at`, `received_at`, and `round_trip_ms`, and `server_time` stays empty.
+
+In `server_time`, the time field of each response type is the one named in [Request-to-engine interval](#request-to-engine-interval).
+
+On a network-check row, `order_id`, `client_order_id`, and `server_time` stay empty.
+
+`server_time` replaces the earlier column name `engine_time`.
 
 ### Requirement
 
@@ -197,3 +401,11 @@ State the latency the client needs: operation, interval, percentile, and value i
 ## Report submission
 
 Send the report and the sample files to the account manager.
+
+## Related resources
+
+- [Colocation](/platform/colocation) — Colocation access and the endpoints served
+- [Order Management](/websocket/order-management/overview) — WebSocket order methods and the order object
+- [Account Streams](/websocket/account-streams/overview) — The account streams, the `ordersPending` stream of scenario 4 included
+- [REST API rate limits](/api-reference/rate-limits) — Request budgets a test spends
+- [Security Best Practices](/best-practices/security) — Handling of the test API key
