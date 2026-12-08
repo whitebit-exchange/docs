@@ -473,11 +473,11 @@ Public order book data from the REST v4 Orderbook and Depth endpoints and the We
 
 **IOC compatibility**
 
-RPI orders use post-only behavior by design. An RPI order does not support the IOC flag. The API returns error code `40` when a request sets both `rpi=true` and `ioc=true`.
+RPI orders use post-only behavior by design. An RPI order does not support the IOC flag. On an account with the RPI flag, the REST API returns error code `40` when a request sets both `rpi=true` and `ioc=true`; the WebSocket order methods return error `1`.
 
 **Fees**
 
-RPI executions apply a specific [fee](#fee) or rebate model defined for the account. When a user trades through a [sub-account](#sub-account), the system applies the effective sub-account fee configuration. Use [`Query Market Fees`](/api-reference/trading/query-market-fee) to retrieve account-wide fees, or [`Query Market Fee For A Single Market`](/api-reference/trading/query-market-fee-single) to retrieve the effective fee for one market.
+RPI executions apply a specific [fee](#fee) or rebate model defined for the account. When an RPI order executes, any RPI maker fee premium configured for the account is added to the maker rate. [`Query Market Fees`](/api-reference/trading/query-market-fee) returns the premium as `rpi_maker_fee_premium` for spot and margin markets and as `futures_rpi_maker_fee_premium` for futures markets. When a user trades through a [sub-account](#sub-account), the system applies the effective sub-account fee configuration. Use [`Query Market Fees`](/api-reference/trading/query-market-fee) to retrieve account-wide fees, or [`Query Market Fee For A Single Market`](/api-reference/trading/query-market-fee-single) to retrieve the effective fee for one market.
 </Accordion>
 
 <Accordion title="Retail flag">
