@@ -242,6 +242,7 @@ paths:
         </Note>
 
         <Note>
+          - Only approved market makers can place RPI orders. The RPI flag is off on every account by default; contact the account manager to enable the flag. The API returns error code `43` when a request sets `rpi=true` and the RPI flag is not enabled.
           - RPI orders are post-only by design and cannot be used with the IOC flag. The API returns error code `40` when both `rpi=true` and `ioc=true` are used.
           - `retail=true` marks the order as a retail-source taker eligible to match RPI-maker liquidity. The Retail flag must be enabled on the account; contact the account manager to enable it.
           - `retail=true` and `rpi=true` cannot be combined. The API returns error code `41` when both flags are set.
@@ -827,55 +828,68 @@ paths:
                               type: string
                           example:
                             amount: ["Given amount is less than min amount 0.001."]
-              example:
-                - result:
-                    orderId: 4326248250
-                    clientOrderId: ""
-                    market: "BTC_USDT"
-                    side: "buy"
-                    type: "limit"
-                    timestamp: 1684916268.825564
-                    dealMoney: "641.988"
-                    dealStock: "0.02"
-                    amount: "0.02"
-                    left: "0"
-                    dealFee: "1.283976"
-                    ioc: false
-                    postOnly: false
-                    price: "40000"
-                    status: "FILLED"
-                    stp: "no"
-                    positionSide: "LONG"
-                    rpi: true
-                    reduceOnly: false
-                  error: null
-                - result: null
-                  error:
-                    code: 32
-                    message: "Validation failed"
-                    errors:
-                      amount: ["Given amount is less than min amount 0.001."]
-                - result:
-                    orderId: 4326248250
-                    clientOrderId: ""
-                    market: "BTC_USDT"
-                    side: "sell"
-                    type: "limit"
-                    timestamp: 1684916268.825564
-                    dealMoney: "641.988"
-                    dealStock: "0.02"
-                    amount: "0.02"
-                    left: "0"
-                    dealFee: "1.283976"
-                    ioc: false
-                    postOnly: false
-                    price: "41000"
-                    status: "FILLED"
-                    stp: "no"
-                    positionSide: "LONG"
-                    rpi: true
-                    reduceOnly: false
-                  error: null
+              examples:
+                mixedResults:
+                  summary: "Two orders created, one failed validation"
+                  value:
+                    - result:
+                        orderId: 4326248250
+                        clientOrderId: ""
+                        market: "BTC_USDT"
+                        side: "buy"
+                        type: "limit"
+                        timestamp: 1684916268.825564
+                        dealMoney: "641.988"
+                        dealStock: "0.02"
+                        amount: "0.02"
+                        left: "0"
+                        dealFee: "1.283976"
+                        ioc: false
+                        postOnly: false
+                        price: "40000"
+                        status: "FILLED"
+                        stp: "no"
+                        positionSide: "LONG"
+                        rpi: true
+                        reduceOnly: false
+                      error: null
+                    - result: null
+                      error:
+                        code: 32
+                        message: "Validation failed"
+                        errors:
+                          amount: ["Given amount is less than min amount 0.001."]
+                    - result:
+                        orderId: 4326248250
+                        clientOrderId: ""
+                        market: "BTC_USDT"
+                        side: "sell"
+                        type: "limit"
+                        timestamp: 1684916268.825564
+                        dealMoney: "641.988"
+                        dealStock: "0.02"
+                        amount: "0.02"
+                        left: "0"
+                        dealFee: "1.283976"
+                        ioc: false
+                        postOnly: false
+                        price: "41000"
+                        status: "FILLED"
+                        stp: "no"
+                        positionSide: "LONG"
+                        rpi: true
+                        reduceOnly: false
+                      error: null
+                rpi43:
+                  summary: "Item with rpi=true on an account without the RPI flag"
+                  value:
+                    - result: null
+                      error:
+                        code: 43
+                        message: Validation failed
+                        errors:
+                          rpi:
+                            - RPI access is not enabled for this user
         '400':
           description: |
             Inner validation failed
@@ -890,6 +904,7 @@ paths:
             - `40` - `ioc=true` cannot be combined with `rpi=true`
             - `41` - `retail=true` cannot be combined with `rpi=true` (per-order)
             - `42` - `retail=true` is not allowed for the account (per-order)
+            - `43` - `rpi=true` is not allowed for the account (per-order)
             - `10` - insufficient balance to place the order
             - `111` - resulting position would exceed the market maximum
             - `112` - pending orders value would exceed the allowed maximum
@@ -5244,6 +5259,7 @@ paths:
         </Warning>
 
         <Note>
+          - Only approved market makers can place RPI orders. The RPI flag is off on every account by default; contact the account manager to enable the flag. The API returns error code `43` when a request sets `rpi=true` and the RPI flag is not enabled.
           - RPI orders do not appear in public order book feeds (`depth`, `bookTicker`). RPI orders are visible only in private active orders and in the exchange UI order book (web/mobile).
           - RPI orders are post-only by design and cannot be used with the IOC flag. The API returns error code `40` when both `rpi=true` and `ioc=true` are used.
           - RPI orders apply post-only behavior automatically — do not also send `postOnly=true`: a request combining `rpi=true` with an explicit `postOnly=true` fails validation.
@@ -5401,6 +5417,14 @@ paths:
                     errors:
                       ioc:
                       - Either IOC or PostOnly flag in true state is allowed.
+                rpi43:
+                  summary: "RPI access is not enabled for this user"
+                  value:
+                    code: 43
+                    message: Validation failed
+                    errors:
+                      rpi:
+                      - RPI access is not enabled for this user
                 total11:
                   summary: "Total (amount * price) is less than 5.05"
                   value:
@@ -5506,6 +5530,7 @@ paths:
         </Warning>
 
         <Note>
+          - Only approved market makers can place RPI orders. The RPI flag is off on every account by default; contact the account manager to enable the flag. The API returns error code `43` when an item sets `rpi=true` and the RPI flag is not enabled.
           - RPI orders do not appear in public order book feeds (`depth`, `bookTicker`). RPI orders are visible only in private active orders and in the exchange UI order book (web/mobile).
           - RPI orders are post-only by design and cannot be used with the IOC flag. The API returns error code `40` when both `rpi=true` and `ioc=true` are used.
           - RPI orders apply post-only behavior automatically — do not also send `postOnly=true`: a request combining `rpi=true` with an explicit `postOnly=true` fails validation.

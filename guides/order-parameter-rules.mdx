@@ -18,7 +18,7 @@ A request sets both `rpi=true` and `ioc=true`.
 
 ### Result
 
-The API rejects the request and returns error code `40`.
+On an account with the RPI flag, the API rejects the request and returns error code `40`.
 
 ### Fix
 
@@ -64,7 +64,7 @@ Send `rpi=true` without the `postOnly` flag. Post-only behavior is already guara
 
 ## RPI flag without account permission
 
-Sending `rpi=true` from a private-API source requires the [RPI](/glossary#retail-price-improvement-rpi) flag to be enabled on the account.
+Sending `rpi=true` from a private-API source requires the [RPI](/glossary#retail-price-improvement-rpi) flag to be enabled on the account. Only approved market makers can place RPI orders.
 
 ### Issue
 
@@ -72,7 +72,7 @@ A request sets `rpi=true` from a private-API source, and the account does not ha
 
 ### Result
 
-The API rejects the request and returns error code `43`.
+The API rejects the request and returns error code `43`. The RPI flag check runs before the `ioc` and `postOnly` checks: without the flag, `rpi=true` combined with `ioc=true` or `postOnly=true` returns error code `43`.
 
 ### Fix
 

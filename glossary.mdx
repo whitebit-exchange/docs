@@ -455,6 +455,10 @@ Refund returns a canceled crypto [deposit](/platform/webhook#whitebit-deposit-to
 
 Retail Price Improvement (RPI) defines a [limit order](#limit-order) mode improving execution for retail users and keeping the order out of public market data feeds. RPI is a two-sided feature: makers submit RPI orders, and takers eligible to match against those orders set [`retail=true`](#retail-flag).
 
+**Eligibility**
+
+Only approved market makers can place RPI orders. The RPI flag is off on every account by default; the account manager enables the flag on request. On an account with the RPI flag, orders sent to the REST API [Create Limit Order](/api-reference/trading/create-limit-order), [Bulk Limit Order](/api-reference/trading/bulk-limit-order), [Collateral Limit Order](/api-reference/trading/collateral-limit-order), and [Collateral Bulk Limit Order](/api-reference/trading/collateral-bulk-limit-order) endpoints are RPI orders by default. An order with `rpi=false` is a non-RPI order. On an account without the RPI flag, the REST API returns error code `43` for an order with `rpi=true`. RPI orders are available on all markets.
+
 **Visibility**
 
 Public `depth` and `bookTicker` feeds exclude RPI orders in both WebSocket and REST responses. Private active order endpoints and private WebSocket streams return RPI orders. The exchange UI [order book](#order-book) (web and mobile) displays RPI orders.
