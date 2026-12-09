@@ -29,7 +29,7 @@ A nonce error returns HTTP `429` with code `0`, the same status as a rate limit.
 - `Nonce must be greater than the previous one.` — the nonce is not greater than the last nonce used with the API key.
 - `Your nonce is more than 5 seconds lesser than the current nonce.` — with `nonceWindow` set to `true`, the nonce is more than 5 seconds from the server time.
 - `This nonce is already been used.` — with `nonceWindow` set to `true`, the nonce was already used with the API key.
-- `Too many requests.` — a rate limit, not a nonce error.
+- `Too many requests.`, any other message, or a response with no `message` field — a rate limit, not a nonce error.
 
 Resend a request refused for its nonce at once with a new, higher nonce. Do not back off as for a rate limit. If nonce errors repeat:
 
@@ -50,7 +50,7 @@ For endpoint details, see the [Crypto Lending documentation](/api-reference/acco
 </Accordion>
 
 <Accordion title="Common API error codes quick reference">
-The most frequent API errors and corresponding causes: `422` — validation failed (check required parameters); `429` — rate limit exceeded (wait for window reset); `401` — authentication failed (check API key and HMAC signature); `403` — insufficient permissions (verify API key permissions). See [Errors and Error Handling](/api-reference/rate-limits) for the complete error code reference.
+The most frequent API errors and corresponding causes: `422` — validation failed (check required parameters); `429` — rate limit exceeded (wait for window reset), or a refused nonce (resend at once with a new nonce); `401` — authentication failed (check API key and HMAC signature); `403` — insufficient permissions (verify API key permissions). See [Errors and Error Handling](/api-reference/rate-limits) for the complete error code reference.
 </Accordion>
 </AccordionGroup>
 

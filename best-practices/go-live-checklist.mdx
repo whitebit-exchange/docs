@@ -31,9 +31,9 @@ See [Authentication](/api-reference/authentication) and [Security Best Practices
 
 ## Error handling
 
-- [ ] HTTP status codes handled: `200` (success), `400` (validation), `401` (auth), `403` (forbidden), `422` (unprocessable), `429` (rate limit), `500`/`503` (server error).
+- [ ] HTTP status codes handled: `200` (success), `400` (validation), `401` (auth), `403` (forbidden), `422` (unprocessable), `429` (rate limit or refused nonce), `500`/`503` (server error).
 - [ ] Rate limit responses (`429`) handled with exponential backoff and retry.
-- [ ] Nonce errors (a `429` whose `message` is not `Too many requests.`) resent at once with a new nonce, without a backoff.
+- [ ] Nonce errors resent at once with a new nonce, without a backoff. A nonce error is a `429` with one of the three messages listed with HTTP `429` in the [Authentication error reference](/api-reference/rate-limits#authentication-error-reference). The integration handles every other `429` as a rate limit.
 - [ ] Authentication errors (`401`) do NOT trigger automatic retry — investigate the cause.
 - [ ] Validation errors (`400`, `422`) logged with the full response body for debugging.
 - [ ] Server errors (`500`, `503`) on read-only requests handled with retry and exponential backoff. After a server error or a timeout on order placement, the integration looks the order up by its `clientOrderId` before any resend, as described in [Client Order ID](/guides/client-order-id).

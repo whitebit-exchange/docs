@@ -25,7 +25,7 @@ Scope-specific limits override the default where listed. Some endpoints have tig
 
 When the rate limit is exceeded, the API returns HTTP status `429` (Too Many Requests). Use exponential backoff before retrying (see Best practices below).
 
-On private endpoints called with an API key, a `429` with code `0` can also be a nonce error. The `message` field tells the two apart: `Too many requests.` is the rate limit, and the three nonce error messages in the [Authentication error reference](#authentication-error-reference) are nonce errors. Resend a request refused for its nonce at once with a new, higher nonce, without a backoff.
+On private endpoints called with an API key, a `429` with code `0` can also be a nonce error. The three messages listed with HTTP `429` in the [Authentication error reference](#authentication-error-reference) are nonce errors. Every other `429`, `Too many requests.` included, is a rate limit. Resend a request refused for its nonce at once with a new, higher nonce, without a backoff.
 
 ## REST API error format
 
@@ -84,7 +84,7 @@ The following errors are returned by private REST endpoints when the request sig
 
 | Error type | Retry? | Strategy |
 |-----------|--------|----------|
-| Rate limit (`429`, `Too many requests.`) | Yes | Exponential backoff: start at 1s, double on each retry, cap at 30s. Add jitter. |
+| Rate limit (`429` without a nonce error message) | Yes | Exponential backoff: start at 1s, double on each retry, cap at 30s. Add jitter. |
 | Nonce error (`429` with a nonce error message) | Yes | Resend at once with a new, higher nonce. Do not back off. |
 | Authentication error | No | Fix the root cause: check API key validity, signature computation, and header names. |
 | Validation error | No | Fix the request parameters. Read the `errors` field for field-level feedback. |

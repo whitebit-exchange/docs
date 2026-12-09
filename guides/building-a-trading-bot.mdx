@@ -494,7 +494,7 @@ Pass `retry_5xx=True` only on read-only requests. Order placement keeps the defa
 
 | Signal | Example | Action | Auto-retry? |
 |--------|---------|--------|-------------|
-| HTTP `429` + `Too many requests.` | Rate limit | Exponential backoff (1s → 2s → 4s → max 30s, with jitter) | Yes |
+| HTTP `429` without a nonce error message | `Too many requests.` (rate limit) | Exponential backoff (1s → 2s → 4s → max 30s, with jitter) | Yes |
 | HTTP `429` + a nonce error message | `Nonce must be greater than the previous one.` | Resend with a new nonce. `send_request_with_retry` handles it, as each attempt signs a new nonce | Yes |
 | HTTP `401` | — | Stop trading, investigate — never auto-retry auth failures | No |
 | HTTP `422` + body `code: 10` | Not enough balance | Log, skip order, re-check balance | No |
