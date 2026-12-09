@@ -188,13 +188,13 @@ One test covers one transport, one market, one order type, and one cancel mode. 
 
 - **Markets:** spot, margin, and futures markets are separate tests. Name the market and the market type.
 - **Order type:** name the order type and the flags set on the test orders, such as `postOnly` (`post_only` over WebSocket). Keep the flags the same for every order of the test.
-- **Client order ID:** send a client order ID with every test order, unique within the test.
+- **Client order ID:** send a client order ID with every test order. Use an identifier that no earlier order on the account used.
 - **Resting orders:** price limit orders so that the orders rest in the order book and do not execute.
 - **Cancel mode:** in an immediate-cancel test, send the cancel as soon as the create response is received. In a delayed-cancel test, send the cancel a fixed delay after the create response is received. Count the delay on a monotonic clock and keep the delay the same for every order. Immediate and delayed cancellation are separate tests.
 - **Pacing:** send one order at a time, or one batch at a time in a bulk test. Send the next create request only after the last response for the previous order is received and a fixed pause has passed. The pause does not apply between a create response and the cancel request for the same order.
 - **Response timeout:** set one timeout for every request of the test. After a request left without a response within the timeout, continue with the next order after the pause.
 - **Test size:** send at least 1,000 orders per test; 10,000 orders are recommended. In a bulk test, the minimum is 1,000 batches.
-- **Failed requests:** a request rejected by the API, or left without a response within the timeout, is a failed request. Do not send a failed request again. Keep the failed request in the sample file, leave the failed request out of the percentiles, and report the count.
+- **Failed requests:** a request rejected by the API, or left without a response within the timeout, is a failed request. Do not send a failed request again. Keep the failed request in the sample file, leave the failed request out of the percentiles, and report the count. A create request left without a response can still have placed the order. The cleanup in [Test stop and cleanup](#test-stop-and-cleanup) cancels the order if the order is still open. [Order lookup after a lost response](/guides/client-order-id#order-lookup-after-a-lost-response) shows how to find the order by the client order ID. The resend step of that section does not apply to a test order.
 - **Orders executed on arrival:** a market order, or any other order executed on arrival, gives creation samples only. Every such test order is a trade with a fee, and on a margin or futures market every test order opens or changes a position.
 
 ## Test stop and cleanup
