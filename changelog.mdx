@@ -39,6 +39,38 @@ The endpoint returns deposits and withdrawals that wait for the AML check result
 </CardGroup>
 </Update>
 
+<Update label="[PENDING: backend release date]">
+## Payout time in mining rewards
+**Breaking change: `payoutTime` in `POST /api/v4/mining/rewards` holds the payout send time and is `null` until a payout to an external address completes successfully**
+
+The `payoutTime` response field holds the time the payout to the external address started sending to the network, and network confirmation does not change the value. Until this release, the field showed the last change of the payout, usually the network confirmation, and also carried a value for payouts in progress, canceled, or failed. The field is now `null` for every reward without a successfully completed payout to an external address.
+
+**Migration guide:**
+- Read `payoutTime` as the time the payout started sending to the network, not as the network confirmation time.
+- Handle `null` on an `external_address` reward as a payout that has not completed successfully.
+
+**Sunset date:** [PENDING: backend release date]. The new values apply from that date without a transition period.
+
+**Replacement:** the updated `payoutTime` description in [Get Rewards](/api-reference/mining-pool/get-rewards).
+
+**Impact:** integrations that read `payoutTime` as the confirmation time, or that expect a value for every `external_address` reward. Other response fields do not change.
+
+<CardGroup cols={2}>
+  <Card title="Get Rewards" href="/api-reference/mining-pool/get-rewards" icon="coins" horizontal/>
+</CardGroup>
+</Update>
+
+<Update label="[PENDING: backend release date]">
+## Payout time filter for mining rewards
+**`POST /api/v4/mining/rewards` filters rewards by payout time with `payoutTimeFrom` and `payoutTimeTo`**
+
+The optional `payoutTimeFrom` and `payoutTimeTo` parameters take Unix timestamps in seconds and return rewards whose `payoutTime` falls within the range, both bounds inclusive. With either parameter set, the response includes only rewards paid out to an external address whose payout completed successfully. The filter combines with the `from` and `to` reward date range, `account`, and pagination.
+
+<CardGroup cols={2}>
+  <Card title="Get Rewards" href="/api-reference/mining-pool/get-rewards" icon="coins" horizontal/>
+</CardGroup>
+</Update>
+
 <Update label="November 24, 2026">
 ## Distinct message for a nonce that is not greater
 **Private v1 and v4 endpoints return `Nonce must be greater than the previous one.` for a nonce that is not greater than the previous one**

@@ -7640,6 +7640,13 @@ paths:
         The `offset` parameter is capped at 10000. To paginate reward histories
         beyond that, window the request by `from` and `to` (Unix timestamps).
 
+        `payoutTimeFrom` and `payoutTimeTo` filter rewards by payout time, the value
+        of the `payoutTime` response field. When a request sets either parameter, the
+        response includes only rewards paid out to an external address whose payout
+        completed successfully and leaves out all other rewards. The payout time range
+        and the `from`/`to` reward date range apply independently, and a request can
+        combine both ranges.
+
         <Note>
         The `account` filter is not validated at the request layer. An unknown or
         not-owned account name is treated as an empty filter and returns HTTP `200`
@@ -7676,6 +7683,20 @@ paths:
                   type: integer
                   description: Date timestamp until which rewards are received
                   example: 1641081600
+                payoutTimeFrom:
+                  type: integer
+                  minimum: 0
+                  description: |
+                    Start of the payout time range (`payoutTime`), as a Unix timestamp in seconds, inclusive.
+                    The value ranges from `0` to the current time and must not exceed `payoutTimeTo`.
+                  example: 1767225600
+                payoutTimeTo:
+                  type: integer
+                  minimum: 0
+                  description: |
+                    End of the payout time range, as a Unix timestamp in seconds, inclusive.
+                    The value ranges from `0` to the current time.
+                  example: 1769903999
                 limit:
                   type: integer
                   minimum: 1
@@ -7688,6 +7709,22 @@ paths:
                   maximum: 10000
                   default: 0
                   example: 0
+            examples:
+              rewardDateRange:
+                summary: "Rewards received in a reward date range"
+                value:
+                  account: "miner123"
+                  from: 1640995200
+                  to: 1641081600
+                  limit: 30
+                  offset: 0
+              payoutTimeRange:
+                summary: "Rewards paid out in January 2026"
+                value:
+                  payoutTimeFrom: 1767225600
+                  payoutTimeTo: 1769903999
+                  limit: 100
+                  offset: 0
       responses:
         "200":
           description: Successful response
@@ -7706,8 +7743,9 @@ paths:
                       $ref: "#/components/schemas/MiningReward"
         "400":
           description: |
-            Pagination validation failed. The `errors` values are translation keys
-            that may render as localized strings.
+            Pagination or payout time validation failed. For standard validation rules, the
+            `errors` values are translation keys that may render as localized strings. The
+            payout time order check returns a literal English message under `payoutTimeFrom`.
           content:
             application/json:
               schema:
@@ -7741,6 +7779,20 @@ paths:
                     message: "Validation failed"
                     errors:
                       limit: ["validation.integer"]
+                payoutTimeInvalid:
+                  summary: "payoutTimeTo above the current time (not an integer returns validation.integer, below 0 returns validation.min.numeric)"
+                  value:
+                    code: 0
+                    message: "Validation failed"
+                    errors:
+                      payoutTimeTo: ["validation.max.numeric"]
+                payoutTimeRangeReversed:
+                  summary: "payoutTimeFrom greater than payoutTimeTo"
+                  value:
+                    code: 0
+                    message: "Validation failed"
+                    errors:
+                      payoutTimeFrom: ["The payout time from must be less than or equal to the payout time to."]
         "422":
           description: Request validation failed
           content:
@@ -10083,7 +10135,7 @@ components:
         payoutTime:
           type: integer
           nullable: true
-          description: "Timestamp when the external transaction is completed. null in case payout destination is main_balance"
+          description: "Time the payout to the external address started sending to the network, as a Unix timestamp in seconds. Network confirmation does not change the value. After a failed attempt and a resend, the value is the time of the attempt that went through. The transaction can appear on the network later than this time. The value is `null` unless `payoutDestination` is `external_address` and the payout completed successfully."
           example: 1641085200
         rewardCurrency:
           type: string
