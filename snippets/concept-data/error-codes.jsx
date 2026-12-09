@@ -39,7 +39,7 @@ export const depositStatusCodes = [
 ];
 
 export const retryStrategies = [
-  { errorType: "Rate limit (429, Too many requests.)", retry: true, strategy: "Exponential backoff: start at 1s, double on each retry, cap at 30s. Add jitter to avoid thundering herd." },
+  { errorType: "Rate limit (429 without a nonce error message)", retry: true, strategy: "Exponential backoff: start at 1s, double on each retry, cap at 30s. Add jitter to avoid thundering herd." },
   { errorType: "Nonce error (429 with a nonce error message)", retry: true, strategy: "Resend at once with a new, higher nonce. Do not back off." },
   { errorType: "Authentication error", retry: false, strategy: "Fix the root cause: check API key validity, signature computation, and header names." },
   { errorType: "Validation error", retry: false, strategy: "Fix the request parameters. Read the `errors` field for field-level feedback. Do not retry the same request." },

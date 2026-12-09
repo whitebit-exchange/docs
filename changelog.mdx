@@ -43,7 +43,7 @@ The endpoint returns deposits and withdrawals that wait for the AML check result
 ## Distinct message for a nonce that is not greater
 **Private v1 and v4 endpoints return `Nonce must be greater than the previous one.` for a nonce that is not greater than the previous one**
 
-Private v1 and v4 endpoints called with an API key return HTTP `429` with code `0` and the message `Nonce must be greater than the previous one.` when the nonce is not greater than the last nonce used with the key. The rate limit keeps the message `Too many requests.`, so the `message` field now tells a nonce error from a rate limit. Resend a request refused for its nonce at once with a new, higher nonce; back off only on `Too many requests.`. An integration that matches `Too many requests.` to detect a nonce error must match the new message.
+Private v1 and v4 endpoints called with an API key return HTTP `429` with code `0` and the message `Nonce must be greater than the previous one.` when the nonce is not greater than the last nonce used with the key. The rate limit keeps the message `Too many requests.`, so the `message` field now tells a nonce error from a rate limit. Resend a request refused for its nonce at once with a new, higher nonce. Back off on every other `429`. An integration that matches `Too many requests.` to detect a nonce error must match the new message.
 
 <CardGroup cols={2}>
   <Card title="Rate limits and errors" href="/api-reference/rate-limits" icon="gauge-high" horizontal/>
@@ -597,9 +597,9 @@ The `POST /api/v4/collateral-account/positions/history` endpoint no longer retur
 
 <Update label="April 28, 2026">
 ## Bulk cancel orders endpoint
-**Cancel up to 100 spot orders in a single request**
+**Cancel up to 100 orders in a single request**
 
-The new `POST /api/v4/order/cancel/bulk` endpoint cancels up to 100 spot orders in a single request. Each item identifies a target order by `market` plus exactly one of `orderId` or `clientOrderId`. The response array preserves the order of the input — `response[i]` corresponds to `request.orders[i]`.
+The new `POST /api/v4/order/cancel/bulk` endpoint cancels up to 100 orders on spot, margin, and futures markets in a single request. One request can mix orders of all three market types. Each item identifies a target order by `market` plus exactly one of `orderId` or `clientOrderId`. The response array preserves the order of the input — `response[i]` corresponds to `request.orders[i]`.
 
 <Card title="Cancel Bulk Orders" href="/api-reference/trading/cancel-bulk-order" icon="rectangle-xmark" horizontal/>
 </Update>
