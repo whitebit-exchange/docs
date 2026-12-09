@@ -433,7 +433,7 @@ The number of digits to the right of the decimal point.
 
 <Accordion title="Price-time priority">
 
-The order-matching rule used by the [matching engine](#matching-engine): better-priced [orders](#orders) fill first, and orders resting at the same price fill in the sequence of arrival at the engine.
+The order-matching rule used by the [matching engine](#matching-engine): better-priced [orders](#orders) fill first, and orders resting at the same price fill in the sequence of arrival at the engine. [Retail Price Improvement (RPI)](#retail-price-improvement-rpi) orders are an exception: only retail-source takers fill resting RPI orders, and at one price, all non-RPI orders fill before RPI orders, regardless of arrival time.
 </Accordion>
 
 <Accordion title="Provider">
@@ -453,19 +453,31 @@ Refund returns a canceled crypto [deposit](/platform/webhook#whitebit-deposit-to
 
 <Accordion title="Retail Price Improvement (RPI)">
 
-Retail Price Improvement (RPI) defines a [limit order](#limit-order) mode improving execution for retail users and keeping the order out of public market data feeds. RPI is a two-sided feature: makers submit RPI orders with `rpi=true`, and takers eligible to match against those orders set [`retail=true`](#retail-flag).
+Retail Price Improvement (RPI) defines a [limit order](#limit-order) mode improving execution for retail users and keeping the order out of public market data feeds. RPI is a two-sided feature: makers submit RPI orders with `rpi=true`, and only retail takers fill those orders: for example, orders placed in the web or mobile app, or API orders that set [`retail=true`](#retail-flag).
+
+**Eligibility**
+
+Only approved market makers can place RPI orders. The RPI flag is off on every account by default; the account manager enables the flag on request and can confirm its state. An order sent to the REST API [Create Limit Order](/api-reference/trading/create-limit-order), [Bulk Limit Order](/api-reference/trading/bulk-limit-order), [Collateral Limit Order](/api-reference/trading/collateral-limit-order), and [Collateral Bulk Limit Order](/api-reference/trading/collateral-bulk-limit-order) endpoints, or to the WebSocket `order_limit_place` and `collateral_order_limit_place` methods, is an RPI order only when the request sets `rpi=true`. An order without `rpi`, or with `rpi=false`, is a non-RPI order on every account. On an account without the RPI flag, the REST API returns error code `43` for an order with `rpi=true`. RPI orders are available on all markets.
+
+**Matching**
+
+At one price, all non-RPI orders fill before RPI orders; see [Matching engine](/concepts/matching-engine#order-matching). RPI orders can rest at prices inside the public best bid and ask, so a retail-source taker can fill at a better price than the public order book shows.
+
+**Lifecycle**
+
+An RPI order rests until a retail-source taker fills the order, or until the owner or the exchange cancels the order. A modified RPI order remains an RPI order: a [Modify order](/api-reference/trading/modify-order) request does not need to send `rpi` again. The modified order receives a new order ID and loses its place in the queue at its price level. For example, on a spot or margin market, the exchange cancels a resting RPI sell order when a non-retail buy maker limit order is placed at or above the RPI order's price. In the same way, the exchange cancels a resting RPI buy order when a non-retail sell maker limit order is placed at or below the RPI order's price. Such a cancel has the order status `CANCELED_RPI` on [WebSocket](/websocket/order-management/overview#order-status) and in REST [order history](/api-reference/trading/query-executed-orders).
 
 **Visibility**
 
-Public `depth` and `bookTicker` feeds exclude RPI orders in both WebSocket and REST responses. Private active order endpoints and private WebSocket streams return RPI orders. The exchange UI [order book](#order-book) (web and mobile) displays RPI orders.
+Public order book data from the REST v4 Orderbook and Depth endpoints and the WebSocket `depth` and `bookTicker` channels excludes RPI orders. Private active order endpoints and private WebSocket streams return RPI orders. The exchange UI [order book](#order-book) (web and mobile) displays RPI orders.
 
 **IOC compatibility**
 
-RPI orders use post-only behavior by design. An RPI order does not support the IOC flag. The API returns error code `40` when a request sets both `rpi=true` and `ioc=true`.
+RPI orders use post-only behavior by design. An RPI order does not support the IOC flag. On an account with the RPI flag, the REST API returns error code `40` when a request sets both `rpi=true` and `ioc=true`; the WebSocket order methods return error `1`.
 
 **Fees**
 
-RPI executions apply a specific [fee](#fee) or rebate model defined for the account. When a user trades through a [sub-account](#sub-account), the system applies the effective sub-account fee configuration. Use [`Query Market Fees`](/api-reference/trading/query-market-fee) to retrieve account-wide fees, or [`Query Market Fee For A Single Market`](/api-reference/trading/query-market-fee-single) to retrieve the effective fee for one market.
+RPI executions apply a specific [fee](#fee) or rebate model defined for the account. When an RPI order executes, any RPI maker fee premium configured for the account is added to the maker rate. [`Query Market Fees`](/api-reference/trading/query-market-fee) returns the premium as `rpi_maker_fee_premium` for spot and margin markets and as `futures_rpi_maker_fee_premium` for futures markets. When a user trades through a [sub-account](#sub-account), the system applies the effective sub-account fee configuration. Use [`Query Market Fees`](/api-reference/trading/query-market-fee) to retrieve account-wide fees, or [`Query Market Fee For A Single Market`](/api-reference/trading/query-market-fee-single) to retrieve the effective fee for one market.
 </Accordion>
 
 <Accordion title="Retail flag">
@@ -474,7 +486,7 @@ The `retail` request parameter on the [Create Limit Order](/api-reference/tradin
 
 **Eligibility**
 
-The Retail flag must be enabled on the account before `retail=true` can be sent from a private-API source. Contact the account manager to enable the Retail flag.
+The Retail flag must be enabled on the account before `retail=true` can be sent from a private-API source; without the flag, the API returns error code `42` for an order with `retail=true`. An API order without `retail=true` is never a retail order. Orders placed in the web or mobile app receive the retail designation automatically. Contact the account manager to enable the Retail flag or to confirm its state.
 
 **Behavior**
 

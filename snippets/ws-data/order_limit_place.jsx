@@ -24,7 +24,7 @@ export const orderLimitPlaceParams = [
   { name: "stp", type: "string", enum: ["no","co","cn","cb"], description: "Self-trade prevention mode: `no`=No Prevention, `co`=Cancel Oldest, `cn`=Cancel Newest, `cb`=Cancel Both. Defaults to `no` when omitted." },
   { name: "post_only", type: "boolean", description: "Reject the order instead of taking liquidity. Cannot be combined with `ioc`." },
   { name: "ioc", type: "boolean", description: "Immediate-or-cancel — cancel the unmatched remainder instead of resting it. Cannot be combined with `post_only` or `rpi`." },
-  { name: "rpi", type: "boolean", description: "Retail Price Improvement order. Implies `post_only`; cannot be combined with `ioc`." },
+  { name: "rpi", type: "boolean", description: "Retail Price Improvement order. Implies `post_only`; cannot be combined with `ioc`. Defaults to `false` when omitted: an order is an RPI order only when `rpi` is `true`." },
 ];
 
 export const orderLimitPlaceResponse = [

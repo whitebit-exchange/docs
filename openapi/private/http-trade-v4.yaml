@@ -242,6 +242,7 @@ paths:
         </Note>
 
         <Note>
+          - Only approved market makers can place RPI orders. The RPI flag is off on every account by default; contact the account manager to enable the flag. The API returns error code `43` when a request sets `rpi=true` and the RPI flag is not enabled.
           - RPI orders are post-only by design and cannot be used with the IOC flag. The API returns error code `40` when both `rpi=true` and `ioc=true` are used.
           - `retail=true` marks the order as a retail-source taker eligible to match RPI-maker liquidity. The Retail flag must be enabled on the account; contact the account manager to enable it.
           - `retail=true` and `rpi=true` cannot be combined. The API returns error code `41` when both flags are set.
@@ -316,7 +317,9 @@ paths:
                   type: boolean
                   default: false
                   description: |
-                    Enables Retail Price Improvement (RPI) mode.
+                    Enables Retail Price Improvement (RPI) mode. An order is an RPI order only when the request sets `rpi=true`. Default: `false`.
+
+                    Only approved market makers can place RPI orders. The RPI flag is off on every account by default and must be enabled on the account before a request can set `rpi=true`; the API returns error code `43` otherwise. Contact the account manager to enable the RPI flag.
 
                     RPI orders are post-only by design and cannot be used with `ioc=true`. The API returns error code `40` when both `rpi=true` and `ioc=true` are used.
                   example: true
@@ -373,10 +376,10 @@ paths:
               postOnly: false
               ioc: false
               clientOrderId: order1987111
-              stopLoss: "50000"
-              takeProfit: "30000"
+              stopLoss: "30000"
+              takeProfit: "50000"
               positionSide: LONG
-              rpi: true
+              rpi: false
               reduceOnly: false
               request: "{{request}}"
               nonce: 1594297865000
@@ -507,7 +510,7 @@ paths:
                   stopLoss: "30000"
                   takeProfit: "50000"
                 positionSide: "LONG"
-                rpi: true
+                rpi: false
                 reduceOnly: false
         '422':
           description: |
@@ -628,7 +631,9 @@ paths:
                         type: boolean
                         default: false
                         description: |
-                          Enables Retail Price Improvement (RPI) mode. Default: `false`.
+                          Enables Retail Price Improvement (RPI) mode. An order item is an RPI order only when the item sets `rpi=true`. Default: `false`.
+
+                          Only approved market makers can place RPI orders. The RPI flag is off on every account by default and must be enabled on the account before an item can set `rpi=true`; the API returns error code `43` for the item otherwise. Contact the account manager to enable the RPI flag.
 
                           RPI orders use post-only behavior by design. An RPI order does not support `ioc=true`.
                           The API returns error code `40` when an order item sets both `rpi=true` and `ioc=true`.
@@ -831,55 +836,68 @@ paths:
                               type: string
                           example:
                             amount: ["Given amount is less than min amount 0.001."]
-              example:
-                - result:
-                    orderId: 4326248250
-                    clientOrderId: ""
-                    market: "BTC_USDT"
-                    side: "buy"
-                    type: "limit"
-                    timestamp: 1684916268.825564
-                    dealMoney: "641.988"
-                    dealStock: "0.02"
-                    amount: "0.02"
-                    left: "0"
-                    dealFee: "1.283976"
-                    ioc: false
-                    postOnly: false
-                    price: "40000"
-                    status: "FILLED"
-                    stp: "no"
-                    positionSide: "LONG"
-                    rpi: true
-                    reduceOnly: false
-                  error: null
-                - result: null
-                  error:
-                    code: 32
-                    message: "Validation failed"
-                    errors:
-                      amount: ["Given amount is less than min amount 0.001."]
-                - result:
-                    orderId: 4326248250
-                    clientOrderId: ""
-                    market: "BTC_USDT"
-                    side: "sell"
-                    type: "limit"
-                    timestamp: 1684916268.825564
-                    dealMoney: "641.988"
-                    dealStock: "0.02"
-                    amount: "0.02"
-                    left: "0"
-                    dealFee: "1.283976"
-                    ioc: false
-                    postOnly: false
-                    price: "41000"
-                    status: "FILLED"
-                    stp: "no"
-                    positionSide: "LONG"
-                    rpi: true
-                    reduceOnly: false
-                  error: null
+              examples:
+                mixedResults:
+                  summary: "Two orders created, one failed validation"
+                  value:
+                    - result:
+                        orderId: 4326248250
+                        clientOrderId: ""
+                        market: "BTC_USDT"
+                        side: "buy"
+                        type: "limit"
+                        timestamp: 1684916268.825564
+                        dealMoney: "641.988"
+                        dealStock: "0.02"
+                        amount: "0.02"
+                        left: "0"
+                        dealFee: "1.283976"
+                        ioc: false
+                        postOnly: false
+                        price: "40000"
+                        status: "FILLED"
+                        stp: "no"
+                        positionSide: "LONG"
+                        rpi: true
+                        reduceOnly: false
+                      error: null
+                    - result: null
+                      error:
+                        code: 32
+                        message: "Validation failed"
+                        errors:
+                          amount: ["Given amount is less than min amount 0.001."]
+                    - result:
+                        orderId: 4326248250
+                        clientOrderId: ""
+                        market: "BTC_USDT"
+                        side: "sell"
+                        type: "limit"
+                        timestamp: 1684916268.825564
+                        dealMoney: "641.988"
+                        dealStock: "0.02"
+                        amount: "0.02"
+                        left: "0"
+                        dealFee: "1.283976"
+                        ioc: false
+                        postOnly: false
+                        price: "41000"
+                        status: "FILLED"
+                        stp: "no"
+                        positionSide: "LONG"
+                        rpi: true
+                        reduceOnly: false
+                      error: null
+                rpi43:
+                  summary: "Item with rpi=true on an account without the RPI flag"
+                  value:
+                    - result: null
+                      error:
+                        code: 43
+                        message: Validation failed
+                        errors:
+                          rpi:
+                            - RPI access is not enabled for this user
         '400':
           description: |
             Inner validation failed
@@ -894,6 +912,7 @@ paths:
             - `40` - `ioc=true` cannot be combined with `rpi=true`
             - `41` - `retail=true` cannot be combined with `rpi=true` (per-order)
             - `42` - `retail=true` is not allowed for the account (per-order)
+            - `43` - `rpi=true` is not allowed for the account (per-order)
             - `10` - insufficient balance to place the order
             - `111` - resulting position would exceed the market maximum
             - `112` - pending orders value would exceed the allowed maximum
@@ -5252,7 +5271,8 @@ paths:
         </Warning>
 
         <Note>
-          - RPI orders do not appear in public order book feeds (`depth`, `bookTicker`). RPI orders are visible only in private active orders and in the exchange UI order book (web/mobile).
+          - Only approved market makers can place RPI orders. The RPI flag is off on every account by default; contact the account manager to enable the flag. The API returns error code `43` when a request sets `rpi=true` and the RPI flag is not enabled.
+          - Public order book data from the REST v4 Orderbook and Depth endpoints and the WebSocket `depth` and `bookTicker` channels excludes RPI orders. RPI orders are visible in private active orders and in the exchange UI order book (web/mobile).
           - RPI orders are post-only by design and cannot be used with the IOC flag. The API returns error code `40` when both `rpi=true` and `ioc=true` are used.
           - RPI orders apply post-only behavior automatically — do not also send `postOnly=true`: a request combining `rpi=true` with an explicit `postOnly=true` fails validation.
           - `retail=true` marks the order as a retail-source taker eligible to match RPI-maker liquidity. The Retail flag must be enabled on the account; contact the account manager to enable it.
@@ -5409,6 +5429,14 @@ paths:
                     errors:
                       ioc:
                       - Either IOC or PostOnly flag in true state is allowed.
+                rpi43:
+                  summary: "RPI access is not enabled for this user"
+                  value:
+                    code: 43
+                    message: Validation failed
+                    errors:
+                      rpi:
+                      - RPI access is not enabled for this user
                 total11:
                   summary: "Total (amount * price) is less than 5.05"
                   value:
@@ -5514,7 +5542,8 @@ paths:
         </Warning>
 
         <Note>
-          - RPI orders do not appear in public order book feeds (`depth`, `bookTicker`). RPI orders are visible only in private active orders and in the exchange UI order book (web/mobile).
+          - Only approved market makers can place RPI orders. The RPI flag is off on every account by default; contact the account manager to enable the flag. The API returns error code `43` when an item sets `rpi=true` and the RPI flag is not enabled.
+          - Public order book data from the REST v4 Orderbook and Depth endpoints and the WebSocket `depth` and `bookTicker` channels excludes RPI orders. RPI orders are visible in private active orders and in the exchange UI order book (web/mobile).
           - RPI orders are post-only by design and cannot be used with the IOC flag. The API returns error code `40` when both `rpi=true` and `ioc=true` are used.
           - RPI orders apply post-only behavior automatically — do not also send `postOnly=true`: a request combining `rpi=true` with an explicit `postOnly=true` fails validation.
           - `retail=true` marks the order as a retail-source taker eligible to match RPI-maker liquidity. The Retail flag must be enabled on the account; contact the account manager to enable it.
@@ -7234,7 +7263,7 @@ paths:
                         example: "BOTH"
                       rpi:
                         type: boolean
-                        description: "Retail Price Improvement flag. `true` when the order used RPI pricing."
+                        description: "Indicates Retail Price Improvement (RPI) mode for the order."
                         example: false
                       reduceOnly:
                         type: boolean
@@ -7527,6 +7556,7 @@ paths:
         - The request accepts exactly one identifier: either `orderId` or `clientOrderId`.
         - Sending both identifiers, or neither, returns a validation error.
         - Group legs cannot be modified. An OCO or OTO leg returns error `155`: cancel the group and place a new one. A TPSL leg returns error `160`: cancel the leg and attach a new pair.
+        - A modified [RPI](/glossary#retail-price-improvement-rpi) order stays an RPI order; the request does not need `rpi`. The replacement order loses its place in the queue at its price level.
         </Note>
 
         <Note>
@@ -7932,8 +7962,8 @@ components:
       example: "FILLED"
     OrderHistoryStatus:
       type: string
-      description: "Order status returned by this endpoint, in uppercase. `FILLED` — fully executed. `CANCELED` — canceled before full execution; the endpoint also returns `AUTO_CANCELED_MARGIN_EXCHANGE_BALANCE` (order auto-canceled on insufficient margin or exchange balance) collapsed into `CANCELED`. `AUTO_CANCELED_LIQUIDATION` — auto-canceled because the associated position was force-liquidated. `AUTO_CANCELED_REDUCE_ONLY` — pending reduce-only order auto-canceled because the associated position was closed. `CANCELED_STP` — canceled by [Self-Trade Prevention](/platform/self-trade-prevention). `MAINTENANCE` — canceled by the platform when the market entered planned maintenance; never collapsed into `CANCELED`, so an integration that treats cancellations as user-initiated must handle this value separately. This endpoint returns a narrower, uppercase status set than the account's other order surfaces."
-      enum: [FILLED, CANCELED, AUTO_CANCELED_LIQUIDATION, AUTO_CANCELED_REDUCE_ONLY, CANCELED_STP, MAINTENANCE]
+      description: "Order status returned by this endpoint, in uppercase. `FILLED` — fully executed. `CANCELED` — canceled before full execution, including an order auto-canceled on insufficient margin or exchange balance. `AUTO_CANCELED_LIQUIDATION` — auto-canceled because the associated position was force-liquidated. `AUTO_CANCELED_REDUCE_ONLY` — pending reduce-only order auto-canceled because the associated position was closed. `CANCELED_STP` — canceled by [Self-Trade Prevention](/platform/self-trade-prevention). `CANCELED_RPI` — [Retail Price Improvement (RPI)](/glossary#retail-price-improvement-rpi) order canceled by the exchange because a non-retail order rested on the opposite side at or through its price. `MAINTENANCE` — canceled by the platform when the market entered planned maintenance; never collapsed into `CANCELED`, so an integration that treats cancellations as user-initiated must handle this value separately. This endpoint returns a narrower, uppercase status set than the account's other order surfaces."
+      enum: [FILLED, CANCELED, AUTO_CANCELED_LIQUIDATION, AUTO_CANCELED_REDUCE_ONLY, CANCELED_STP, CANCELED_RPI, MAINTENANCE]
       example: "CANCELED"
     ExecutedDeal:
       type: object
@@ -8044,11 +8074,13 @@ components:
           type: boolean
           default: false
           description: |
-            Enables Retail Price Improvement (RPI) mode. Default: `false`.
+            Enables Retail Price Improvement (RPI) mode. An order is an RPI order only when the request sets `rpi=true`. Default: `false`.
+
+            Only approved market makers can place RPI orders. The RPI flag is off on every account by default and must be enabled on the account before a request can set `rpi=true`; the API returns error code `43` otherwise. Contact the account manager to enable the RPI flag.
 
             RPI orders apply post-only behavior automatically — do not also send an explicit `postOnly=true`: a request combining the two flags fails validation. An RPI order does not support `ioc=true`.
             The API returns error code `40` when a request sets both `rpi=true` and `ioc=true`.
-            RPI orders do not appear in public order book feeds (`depth`, `bookTicker`). RPI orders are visible only in private active orders and in the exchange UI order book (web/mobile).
+            Public order book data from the REST v4 Orderbook and Depth endpoints and the WebSocket `depth` and `bookTicker` channels excludes RPI orders. RPI orders are visible in private active orders and in the exchange UI order book (web/mobile).
             RPI executions may apply custom fees or rebates, especially when trading via sub-accounts. Use Query Market Fees to verify effective fees.
 
             Refer to [Order Parameter Rules](/guides/order-parameter-rules) for unsupported parameter combinations.
@@ -8333,7 +8365,9 @@ components:
           type: boolean
           default: false
           description: |
-            Enables Retail Price Improvement (RPI) mode. Default: `false`.
+            Enables Retail Price Improvement (RPI) mode. An order item is an RPI order only when the item sets `rpi=true`. Default: `false`.
+
+            Only approved market makers can place RPI orders. The RPI flag is off on every account by default and must be enabled on the account before an item can set `rpi=true`; the API returns error code `43` otherwise. Contact the account manager to enable the RPI flag.
 
             RPI items apply post-only behavior automatically — do not also send an explicit `postOnly=true`: an item combining the two flags fails validation. An RPI order does not support `ioc=true`.
             The API returns error code `40` when an order item sets both `rpi=true` and `ioc=true`.

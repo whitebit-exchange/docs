@@ -4,7 +4,7 @@ description: "Defines unsupported parameter combinations for order requests and 
 ---
 ## Overview
 
-The guide describes parameter combinations the API does not support and explains how to resolve related errors.
+The guide describes parameter combinations the API does not support and explains how to resolve related errors. Error codes in the guide are REST API codes; the WebSocket order methods use a separate numbering (see [WebSocket error codes](/websocket/order-management/overview#error-codes)).
 
 ---
 
@@ -18,7 +18,7 @@ A request sets both `rpi=true` and `ioc=true`.
 
 ### Result
 
-The API rejects the request and returns error code `40`.
+On an account with the RPI flag, the API rejects the request and returns error code `40`.
 
 ### Fix
 
@@ -46,7 +46,7 @@ Set at most one of `ioc` or `postOnly` per order.
 
 ## RPI and post-only
 
-RPI orders apply post-only behavior automatically. An explicit `postOnly=true` on an RPI order is rejected.
+RPI orders apply post-only behavior automatically. A request that sets both `rpi=true` and `postOnly=true` is rejected.
 
 ### Issue
 
@@ -58,13 +58,13 @@ The API rejects the request with a validation error.
 
 ### Fix
 
-Send `rpi=true` without the `postOnly` flag. Post-only behavior is already guaranteed for RPI orders.
+Send `rpi=true` without the `postOnly` flag. Post-only behavior is already guaranteed for RPI orders. To place a non-RPI post-only order instead, send `postOnly=true` without `rpi`.
 
 ---
 
 ## RPI flag without account permission
 
-Sending `rpi=true` from a private-API source requires the [RPI](/glossary#retail-price-improvement-rpi) flag to be enabled on the account.
+Sending `rpi=true` from a private-API source requires the [RPI](/glossary#retail-price-improvement-rpi) flag to be enabled on the account. Only approved market makers can place RPI orders.
 
 ### Issue
 
@@ -72,7 +72,7 @@ A request sets `rpi=true` from a private-API source, and the account does not ha
 
 ### Result
 
-The API rejects the request and returns error code `43`.
+The API rejects the request and returns error code `43`. The RPI flag check runs before the `ioc` and `postOnly` checks: without the flag, `rpi=true` combined with `ioc=true` or `postOnly=true` returns error code `43`.
 
 ### Fix
 

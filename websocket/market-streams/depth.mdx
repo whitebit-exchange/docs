@@ -86,7 +86,7 @@ Public `depth` updates exclude Retail Price Improvement (RPI) orders. The stream
 
 ## Including RPI orders in a local order book
 
-Public `depth` excludes RPI orders by design, so RPI orders never appear in this stream. RPI resting liquidity is not published on any market-data feed — it is visible only in private active orders and in the exchange UI order book.
+Public `depth` excludes RPI orders by design, so RPI orders never appear in this stream. The public [`bookTicker`](/websocket/market-streams/book-ticker) and [`orderbook_l2`](/websocket/market-streams/orderbook-l2) streams exclude RPI orders as well. An account sees its own RPI orders in its private active orders. RPI orders are visible in the exchange UI order book.
 
 To display an account's own RPI orders alongside the public book, overlay its private active orders onto the local depth book. Subscribe to [`ordersPending`](/websocket/account-streams/orders-pending) (private) alongside `depth_subscribe`, then merge:
 
@@ -96,7 +96,7 @@ To display an account's own RPI orders alongside the public book, overlay its pr
 4. **Upsert by `order_id`.** Add or update on `event_id` `1` (new) and `2` (update); remove on `3` (finish). `order_id` changes on modify — correlate with `client_order_id`. Stop-order activation emits a second `event_id=1` for the same `order_id`, so upsert rather than append.
 5. **Filter by `market`** to match the depth subscription.
 
-This overlay reflects only the account's own RPI orders. No feed exposes other participants' RPI liquidity.
+`ordersPending` carries only the account's own orders, so this overlay shows only the account's own RPI orders.
 
 ## Update frequency
 
