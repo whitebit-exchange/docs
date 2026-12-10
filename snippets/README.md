@@ -104,6 +104,26 @@ the tag renders empty after text, before text, in a table cell or inside a `span
 | `region-host-rest.mdx` | The bold label "Base URL:" and one REST host per region | `import RegionHostRest from '/snippets/region-host-rest.mdx';` | Pages that show a REST base URL |
 | `region-host-ws.mdx` | The bold label "WebSocket URL:" and one entry per region: the URL, or a "Not published" text where none exists | `import RegionHostWs from '/snippets/region-host-ws.mdx';` | Pages under `websocket/` that show the WebSocket URL |
 
+## Region notes
+
+A region note marks a page whose feature a region does not offer. Everyone sees a neutral note; a reader whose
+selected region is listed sees a Warning instead, and the host line and the code samples of the page stay Global
+(the stylesheet and the script of the region switcher do both, keyed on `data-region-unavailable`). One snippet per
+feature holds the wording; edit it there. Import it with the other imports of the page and place the tag alone in
+its own block, above the host-line tag. The page `regional-availability.mdx` lists what each region offers and is
+the target of every note.
+
+| Snippet | Warning for the EU region | Used by |
+|---------|---------------------------|---------|
+| `region-note-lending.mdx` | Crypto Lending is not available in the EU region. | Crypto Lending and Yield-as-a-Service pages, the Crypto Lending API operations |
+| `region-note-margin-futures.mdx` | Margin and futures trading is not available in the EU region. | Margin and futures pages, the Collateral API operations, the margin and futures WebSocket pages |
+| `region-note-mining.mdx` | Mining Pool is not available in the EU region. | Mining Pool pages and API operations |
+| `region-note-credit-lines.mdx` | Credit Lines are not available in the EU region. | List Credit Lines |
+| `region-note-oauth-api-keys.mdx` | The OAuth API-key endpoints are not available in the EU region. | The OAuth API-key operations and the Fast API Key guide |
+| `region-note-ws-orders.mdx` | Placing, modifying and canceling orders over WebSocket is not available in the EU region. | The WebSocket order placement, cancel and modify pages |
+
+`RegionalRestrictionNote.mdx` is separate: one neutral note for the order-create pages (the order types and flags depend on the region).
+
 ## Partner-program fact snippets (skeletons)
 
 Created as part of the Partner IA Standards initiative. Bodies are placeholders; **no gated
