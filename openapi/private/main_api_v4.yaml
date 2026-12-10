@@ -7743,9 +7743,10 @@ paths:
                       $ref: "#/components/schemas/MiningReward"
         "400":
           description: |
-            Pagination or payout time validation failed. For standard validation rules, the
-            `errors` values are translation keys that may render as localized strings. The
-            payout time order check returns a literal English message under `payoutTimeFrom`.
+            Pagination or payout time validation failed. The messages are in English. For a
+            standard validation rule, the API renders each `errors` value from a translation key
+            and returns the key itself when the key has no translation. The payout time order
+            check returns a fixed message under `payoutTimeFrom`.
           content:
             application/json:
               schema:
@@ -7759,33 +7760,33 @@ paths:
                     type: object
               examples:
                 limitOutOfRange:
-                  summary: "limit above 100 (below 1 returns validation.min)"
+                  summary: 'limit above 100 (below 1 returns "The limit must be at least 1")'
                   value:
                     code: 0
                     message: "Validation failed"
                     errors:
-                      limit: ["validation.max.integer"]
+                      limit: ["The limit may not be greater than 100."]
                 offsetTooLarge:
                   summary: "offset above 10000"
                   value:
                     code: 0
                     message: "Validation failed"
                     errors:
-                      offset: ["validation.max"]
+                      offset: ["The offset may not be greater than 10000."]
                 nonInteger:
                   summary: "non-integer limit or offset"
                   value:
                     code: 0
                     message: "Validation failed"
                     errors:
-                      limit: ["validation.integer"]
+                      limit: ["The limit must be an integer."]
                 payoutTimeInvalid:
-                  summary: "payoutTimeTo above the current time (not an integer returns validation.integer, below 0 returns validation.min.numeric)"
+                  summary: 'payoutTimeTo above the current time; the message includes the current Unix time (not an integer returns "The payout time to must be an integer.", below 0 returns "The payout time to must be at least 0")'
                   value:
                     code: 0
                     message: "Validation failed"
                     errors:
-                      payoutTimeTo: ["validation.max.numeric"]
+                      payoutTimeTo: ["The payout time to may not be greater than 1796860800."]
                 payoutTimeRangeReversed:
                   summary: "payoutTimeFrom greater than payoutTimeTo"
                   value:
