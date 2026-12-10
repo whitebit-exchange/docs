@@ -47,13 +47,13 @@ The `payoutTime` response field holds the time the payout to the external addres
 
 **Migration guide:**
 - Read `payoutTime` as the time the payout started sending to the network, not as the network confirmation time.
-- Handle `null` on an `external_address` reward as a payout that has not completed successfully.
+- Handle `null` on a reward paid to an external address as a payout that has not completed successfully.
 
 **Sunset date:** [PENDING: backend release date]. The new values apply from that date without a transition period.
 
 **Replacement:** the updated `payoutTime` description in [Get Rewards](/api-reference/mining-pool/get-rewards).
 
-**Impact:** integrations that read `payoutTime` as the confirmation time, or that expect a value for every `external_address` reward. Other response fields do not change.
+**Impact:** integrations that read `payoutTime` as the confirmation time, or that expect a value for every reward paid to an external address. Other response fields do not change.
 
 <CardGroup cols={2}>
   <Card title="Get Rewards" href="/api-reference/mining-pool/get-rewards" icon="coins" horizontal/>
@@ -64,7 +64,7 @@ The `payoutTime` response field holds the time the payout to the external addres
 ## Payout time filter for mining rewards
 **`POST /api/v4/mining/rewards` filters rewards by payout time with `payoutTimeFrom` and `payoutTimeTo`**
 
-The optional `payoutTimeFrom` and `payoutTimeTo` parameters take Unix timestamps in seconds and return rewards whose `payoutTime` falls within the range, both bounds inclusive. With either parameter set, the response includes only rewards paid out to an external address whose payout completed successfully. The filter combines with the `from` and `to` reward date range, `account`, and pagination.
+The optional `payoutTimeFrom` and `payoutTimeTo` parameters take Unix timestamps in seconds and return rewards whose `payoutTime` falls within the range, both bounds inclusive. With either parameter set, the response includes only rewards paid out to an external address whose payout completed successfully. The filter combines with the `from` and `to` range, `account`, and pagination.
 
 <CardGroup cols={2}>
   <Card title="Get Rewards" href="/api-reference/mining-pool/get-rewards" icon="coins" horizontal/>
