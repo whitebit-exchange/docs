@@ -7632,7 +7632,7 @@ paths:
       summary: Get Rewards
       description: |
         The endpoint returns rewards received from mining.
-        Results are ordered by reward date, newest first.
+        Results list the most recently recorded rewards first.
 
         The response does not include a `total` field. Detect the last page when
         `data.length < limit`.
@@ -7640,12 +7640,17 @@ paths:
         The `offset` parameter is capped at 10000. To paginate reward histories
         beyond that, window the request by `from` and `to` (Unix timestamps).
 
+        `from` and `to` filter rewards by the time WhiteBIT recorded each reward, not
+        by the `date` response field, and both bounds are exclusive. The response can
+        leave out a reward whose `date` falls inside the range and include a reward
+        whose `date` falls outside the range.
+
         `payoutTimeFrom` and `payoutTimeTo` filter rewards by payout time, the value
         of the `payoutTime` response field. When a request sets either parameter, the
         response includes only rewards paid out to an external address whose payout
         completed successfully and leaves out all other rewards. The payout time range
-        and the `from`/`to` reward date range apply independently, and a request can
-        combine both ranges.
+        and the `from`/`to` range apply independently, and a request can combine both
+        ranges.
 
         <Note>
         The `account` filter is not validated at the request layer. An unknown or
@@ -7677,12 +7682,17 @@ paths:
                   example: "miner123"
                 from:
                   type: integer
-                  description: Date timestamp starting from which rewards are received
-                  example: 1640995200
+                  minimum: 0
+                  description: |
+                    Start of the range, as a Unix timestamp in seconds, exclusive. The filter uses the time
+                    WhiteBIT recorded the reward, not the `date` response field. The value must not exceed `to`.
+                  example: 1767225600
                 to:
                   type: integer
-                  description: Date timestamp until which rewards are received
-                  example: 1641081600
+                  description: |
+                    End of the range, as a Unix timestamp in seconds, exclusive. The value must not exceed
+                    the current time.
+                  example: 1767398400
                 payoutTimeFrom:
                   type: integer
                   minimum: 0
@@ -7701,7 +7711,7 @@ paths:
                   type: integer
                   minimum: 1
                   maximum: 100
-                  default: 30
+                  default: 100
                   example: 30
                 offset:
                   type: integer
@@ -7711,11 +7721,11 @@ paths:
                   example: 0
             examples:
               rewardDateRange:
-                summary: "Rewards received in a reward date range"
+                summary: "Rewards recorded on January 1–2, 2026"
                 value:
                   account: "miner123"
-                  from: 1640995200
-                  to: 1641081600
+                  from: 1767225600
+                  to: 1767398400
                   limit: 30
                   offset: 0
               payoutTimeRange:
@@ -7741,9 +7751,67 @@ paths:
                     type: array
                     items:
                       $ref: "#/components/schemas/MiningReward"
+              examples:
+                externalPayoutCompleted:
+                  summary: "Payout to an external address completed"
+                  value:
+                    offset: 0
+                    limit: 30
+                    data:
+                      - miningAccountName: "miner123"
+                        payoutDestination: "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"
+                        payoutTransactionHash: "0e3e2357e806b6cdb1f70b54c3a3a17b6714ee1f0e68bebb44a74b1efd512098"
+                        payoutAddress: "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"
+                        payoutTime: 1767402000
+                        rewardCurrency: "BTC"
+                        totalReward: "0.00125"
+                        reward: "0.001"
+                        fee: "0.00025"
+                        fppsRate: "0.000125"
+                        hashRate: "100"
+                        date: 1767312000
+                        status: "successful"
+                externalPayoutPending:
+                  summary: "Payout to an external address not created yet"
+                  value:
+                    offset: 0
+                    limit: 30
+                    data:
+                      - miningAccountName: "miner123"
+                        payoutDestination: "external_address"
+                        payoutTransactionHash: null
+                        payoutAddress: "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"
+                        payoutTime: null
+                        rewardCurrency: "BTC"
+                        totalReward: "0.00125"
+                        reward: "0.001"
+                        fee: "0.00025"
+                        fppsRate: "0.000125"
+                        hashRate: "100"
+                        date: 1767398400
+                        status: "pending"
+                mainBalance:
+                  summary: "Reward credited to the main balance"
+                  value:
+                    offset: 0
+                    limit: 30
+                    data:
+                      - miningAccountName: "miner123"
+                        payoutDestination: "main_balance"
+                        payoutTransactionHash: null
+                        payoutAddress: null
+                        payoutTime: null
+                        rewardCurrency: "BTC"
+                        totalReward: "0.00125"
+                        reward: "0.001"
+                        fee: "0.00025"
+                        fppsRate: "0.000125"
+                        hashRate: "100"
+                        date: 1767312000
+                        status: "successful"
         "400":
           description: |
-            Pagination or payout time validation failed. The messages are in English. For a
+            Pagination, `from`/`to` range, or payout time validation failed. The messages are in English. For a
             standard validation rule, the API renders each `errors` value from a translation key
             and returns the key itself when the key has no translation. The payout time order
             check returns a fixed message under `payoutTimeFrom`.
@@ -10120,24 +10188,27 @@ components:
           example: "miner123"
         payoutDestination:
           type: string
-          enum: [main_balance, external_address]
-          description: "Payout destination"
-          example: "external_address"
+          description: |
+            Where the reward is paid out. The value is one of the following:
+              - `main_balance` — the reward goes to the main balance.
+              - `external_address` — the reward goes to an external wallet, and WhiteBIT has not created a payout transaction for the reward.
+              - The wallet address of the payout transaction — WhiteBIT has created the payout transaction. The address matches `payoutAddress` unless the payout destination of the mining account changed while the reward waited in a batch.
+          example: "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"
         payoutTransactionHash:
           type: string
           nullable: true
-          description: "Payout transaction hash. null in case payout destination is main_balance, blockchain transaction hash in case payout destination is external_address"
+          description: "Blockchain transaction hash of the payout to the external wallet. The value is `null` for a reward paid to the main balance and for an external payout that has no transaction hash yet."
           example: "0e3e2357e806b6cdb1f70b54c3a3a17b6714ee1f0e68bebb44a74b1efd512098"
         payoutAddress:
           type: string
           nullable: true
-          description: "Payout address. External wallet address in case payout destination is external_address, null in case payout destination is main_balance"
+          description: "External wallet address that receives the reward. The value is `null` for a reward paid to the main balance."
           example: "bc1qar0srrr7xfkvy5l643lydnw9re59gtzzwf5mdq"
         payoutTime:
           type: integer
           nullable: true
-          description: "Time the payout to the external address started sending to the network, as a Unix timestamp in seconds. Network confirmation does not change the value. After a failed attempt and a resend, the value is the time of the attempt that went through. The transaction can appear on the network later than this time. The value is `null` unless `payoutDestination` is `external_address` and the payout completed successfully."
-          example: 1641085200
+          description: "Time the payout to the external address started sending to the network, as a Unix timestamp in seconds. Network confirmation does not change the value. After a failed attempt and a resend, the value is the time of the attempt that went through. The transaction can appear on the network later than this time. The value is `null` unless the reward goes to an external address and the payout completed successfully."
+          example: 1767402000
         rewardCurrency:
           type: string
           description: "Reward currency"
@@ -10156,24 +10227,26 @@ components:
           example: "0.00025"
         fppsRate:
           type: string
-          description: "FPPS rate"
+          nullable: true
+          description: "FPPS rate. The value is `null` for a reward outside the FPPS payout scheme."
           example: "0.000125"
         hashRate:
           type: string
-          description: "Hash rate (H/s)"
+          nullable: true
+          description: "Hash rate (H/s). The value is `null` for a reward outside the FPPS payout scheme."
           example: "100"
         date:
           type: integer
-          description: "Reward date timestamp"
-          example: 1641081600
+          description: "Reward date, as a Unix timestamp in seconds. For an FPPS reward, the value is the start of the reward day in UTC. For a PPLNS reward, the value is the time the pool found the block. When the block time or the reward day is not available, the value is the time WhiteBIT recorded the reward. The `from` and `to` filters always use the time WhiteBIT recorded the reward."
+          example: 1767312000
         status:
           type: string
           enum: [pending, successful, canceled]
-          example: "pending"
+          example: "successful"
           description: |
             Current status of the mining reward. Possible values:
-              - `pending` — the reward is not finalized yet. May mean either "waiting for block confirmations / batch accumulation" or "ready for payout, but the onchain transaction hasn't gone through". No user action needed — just wait.
-              - `successful` — the reward is finalized. For `main_balance` payout, funds are credited to the main balance. For `external_address` payout, the onchain transaction is confirmed.
+              - `pending` — the reward is not finalized yet, for example while the pool waits for block confirmations or collects rewards into a batch. The status changes without user action.
+              - `successful` — the reward is finalized. For a reward paid to an external address, this status does not mean the payout has completed: `payoutTime` gets a value once the payout completes successfully.
               - `canceled` — the reward was canceled.
     CreditLine:
       type: object
