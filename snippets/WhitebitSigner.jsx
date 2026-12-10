@@ -328,6 +328,8 @@ export const WhitebitSigner = ({
               >
                 <option value="https://whitebit.com">https://whitebit.com</option>
                 <option value="https://whitebit.eu">https://whitebit.eu</option>
+                <option value="https://whitebit.tr">https://whitebit.tr</option>
+                <option value="https://whitebit.ge">https://whitebit.ge</option>
               </select>
               <svg className="absolute right-0 top-1/2 -translate-y-1/2 pointer-events-none text-gray-400 dark:text-gray-500" width="10" height="10" viewBox="0 0 10 10" fill="none">
                 <path d="M2 3.5L5 6.5L8 3.5" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" strokeLinejoin="round" />

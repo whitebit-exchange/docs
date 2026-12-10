@@ -7,9 +7,9 @@ pageType: "integration"
 program: "payments"
 ---
 
-import { RegionBaseUrl } from '/snippets/RegionBaseUrl.jsx';
+import RegionHostRest from '/snippets/region-host-rest.mdx';
 
-<RegionBaseUrl />
+<RegionHostRest />
 
 Move funds into and out of WhiteBIT programmatically: generate deposit addresses, submit crypto and fiat withdrawals, convert between currencies before withdrawing, settle between accounts with WhiteBIT Codes, and charge a WhiteBIT user's balance with Express Withdraw. Each flow documents the transaction lifecycle, status state machine, fee calculation, and webhook events, where each applies.
 
@@ -187,7 +187,7 @@ The endpoint creates the address when none exists and returns the same address f
   <Tab title="curl">
     ```bash
     # Generate a BTC deposit address
-    curl -X POST "https://whitebit.com/api/v4/main-account/address" \
+    curl -X POST "{{restHost}}/api/v4/main-account/address" \
       -H "Content-Type: application/json" \
       -H "X-TXC-APIKEY: YOUR_API_KEY" \
       -H "X-TXC-PAYLOAD: YOUR_PAYLOAD" \
@@ -199,7 +199,7 @@ The endpoint creates the address when none exists and returns the same address f
       }'
 
     # Generate an ERC20 USDT deposit address
-    curl -X POST "https://whitebit.com/api/v4/main-account/address" \
+    curl -X POST "{{restHost}}/api/v4/main-account/address" \
       -H "Content-Type: application/json" \
       -H "X-TXC-APIKEY: YOUR_API_KEY" \
       -H "X-TXC-PAYLOAD: YOUR_PAYLOAD" \
@@ -223,7 +223,7 @@ The endpoint creates the address when none exists and returns the same address f
 
     API_KEY = "YOUR_API_KEY"
     API_SECRET = "YOUR_SECRET"
-    BASE_URL = "https://whitebit.com"
+    BASE_URL = "{{restHost}}"
 
     def send_request(endpoint, payload):
         payload["request"] = endpoint
@@ -282,7 +282,7 @@ The `POST /api/v4/main-account/address` endpoint above returns the same address 
   <Tab title="curl">
     ```bash
     # Generate a unique BTC deposit address
-    curl -X POST "https://whitebit.com/api/v4/main-account/create-new-address" \
+    curl -X POST "{{restHost}}/api/v4/main-account/create-new-address" \
       -H "Content-Type: application/json" \
       -H "X-TXC-APIKEY: YOUR_API_KEY" \
       -H "X-TXC-PAYLOAD: YOUR_PAYLOAD" \
@@ -466,7 +466,7 @@ sequenceDiagram
 <Tabs>
   <Tab title="curl">
     ```bash
-    curl -X POST "https://whitebit.com/api/v4/main-account/refund-deposit" \
+    curl -X POST "{{restHost}}/api/v4/main-account/refund-deposit" \
       -H "Content-Type: application/json" \
       -H "X-TXC-APIKEY: YOUR_API_KEY" \
       -H "X-TXC-PAYLOAD: YOUR_PAYLOAD" \
@@ -563,7 +563,7 @@ Two withdrawal endpoints are available:
 <Tabs>
   <Tab title="curl">
     ```bash
-    curl -X POST "https://whitebit.com/api/v4/main-account/withdraw" \
+    curl -X POST "{{restHost}}/api/v4/main-account/withdraw" \
       -H "Content-Type: application/json" \
       -H "X-TXC-APIKEY: YOUR_API_KEY" \
       -H "X-TXC-PAYLOAD: YOUR_PAYLOAD" \
@@ -786,7 +786,7 @@ The endpoint returns a URL that the end user opens to complete the fiat deposit.
   <Tab title="curl">
     ```bash
     # Generate a fiat deposit invoice (provider value from Asset Status)
-    curl -X POST "https://whitebit.com/api/v4/main-account/fiat-deposit-url" \
+    curl -X POST "{{restHost}}/api/v4/main-account/fiat-deposit-url" \
       -H "Content-Type: application/json" \
       -H "X-TXC-APIKEY: YOUR_API_KEY" \
       -H "X-TXC-PAYLOAD: YOUR_PAYLOAD" \
@@ -962,7 +962,7 @@ The code lifecycle has two steps: create and apply.
   <Tab title="curl">
     ```bash
     # Create a WhiteBIT Code
-    curl -X POST "https://whitebit.com/api/v4/main-account/codes" \
+    curl -X POST "{{restHost}}/api/v4/main-account/codes" \
       -H "Content-Type: application/json" \
       -H "X-TXC-APIKEY: YOUR_API_KEY" \
       -H "X-TXC-PAYLOAD: YOUR_PAYLOAD" \
@@ -977,7 +977,7 @@ The code lifecycle has two steps: create and apply.
       }'
 
     # Apply a WhiteBIT Code
-    curl -X POST "https://whitebit.com/api/v4/main-account/codes/apply" \
+    curl -X POST "{{restHost}}/api/v4/main-account/codes/apply" \
       -H "Content-Type: application/json" \
       -H "X-TXC-APIKEY: YOUR_API_KEY" \
       -H "X-TXC-PAYLOAD: YOUR_PAYLOAD" \
@@ -1206,7 +1206,7 @@ The critical-path call is the estimate: the confirm step reuses the quote `id` f
     ```bash
     # Request a conversion estimate (USDT → BTC). The response carries the
     # quote "id" for /convert/confirm, the "rate", and "expireAt".
-    curl -X POST "https://whitebit.com/api/v4/convert/estimate" \
+    curl -X POST "{{restHost}}/api/v4/convert/estimate" \
       -H "Content-Type: application/json" \
       -H "X-TXC-APIKEY: YOUR_API_KEY" \
       -H "X-TXC-PAYLOAD: YOUR_PAYLOAD" \

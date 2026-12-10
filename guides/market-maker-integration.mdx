@@ -7,11 +7,11 @@ pageType: "integration"
 program: "market-makers"
 ---
 
-import { RegionBaseUrl } from '/snippets/RegionBaseUrl.jsx';
+import RegionHostRest from '/snippets/region-host-rest.mdx';
 import { ConceptTable } from '/snippets/ConceptTable.jsx';
 import { endpointLimits } from '/snippets/concept-data/rate-limits.jsx';
 
-<RegionBaseUrl />
+<RegionHostRest />
 
 The Market-Making Program provides dedicated infrastructure for professional liquidity providers: maker-fee rebates, [colocation](/platform/colocation), and a 35-endpoint API subset reachable from inside the matching-engine zone.
 
@@ -117,7 +117,7 @@ The colocation infrastructure exposes 35 endpoints organized into three categori
 | `GET /api/v4/public/time` | Server time |
 | `POST /api/v4/market/fee` | Query maker and taker fees for all markets |
 
-For endpoints not listed above, use the standard WhiteBIT API at `https://whitebit.com`.
+For endpoints not listed above, use the standard WhiteBIT API at the base URL shown at the top of the page.
 
 ## Quoting strategy
 
@@ -147,7 +147,7 @@ The examples below assume an API key with trade permissions. Payload signing (`X
     # Place a bulk order — the "orders" array carries 1–100 limit orders.
     # Each order item has its own "market" field; there is no top-level
     # market parameter.
-    curl -X POST "https://whitebit.com/api/v4/order/bulk" \
+    curl -X POST "{{restHost}}/api/v4/order/bulk" \
       -H "Content-Type: application/json" \
       -H "X-TXC-APIKEY: YOUR_API_KEY" \
       -H "X-TXC-PAYLOAD: YOUR_PAYLOAD" \
@@ -354,7 +354,7 @@ Set the kill-switch first; everything below is the loop that keeps it reset, the
   <Tab title="curl">
     ```bash
     # Cancel all spot orders on BTC_USDT
-    curl -X POST "https://whitebit.com/api/v4/order/cancel/all" \
+    curl -X POST "{{restHost}}/api/v4/order/cancel/all" \
       -H "Content-Type: application/json" \
       -H "X-TXC-APIKEY: YOUR_API_KEY" \
       -H "X-TXC-PAYLOAD: YOUR_PAYLOAD" \

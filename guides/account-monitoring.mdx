@@ -4,9 +4,9 @@ description: "Monitor balances, deposits, withdrawals, and order activity across
 sidebarTitle: "Account Monitoring"
 ---
 
-import { RegionBaseUrl } from '/snippets/RegionBaseUrl.jsx';
+import RegionHostRest from '/snippets/region-host-rest.mdx';
 
-<RegionBaseUrl />
+<RegionHostRest />
 
 Monitor account state across Main, Trade, and Collateral balances using REST endpoints and WebSocket streams. Payment processing backends and trading systems consume the same account state through different mechanisms.
 
@@ -43,7 +43,7 @@ Every endpoint and stream in this guide operates on the account that owns the AP
   <Tab title="cURL">
     ```bash
     # See /api-reference/authentication for signing details.
-    curl -X POST https://whitebit.com/api/v4/trade-account/balance \
+    curl -X POST {{restHost}}/api/v4/trade-account/balance \
       -H "Content-Type: application/json" \
       -H "X-TXC-APIKEY: YOUR_API_KEY" \
       -H "X-TXC-PAYLOAD: BASE64_PAYLOAD" \
@@ -57,7 +57,7 @@ Every endpoint and stream in this guide operates on the account that owns the AP
 
     API_KEY = "YOUR_API_KEY"
     API_SECRET = "YOUR_API_SECRET"
-    BASE_URL = "https://whitebit.com"
+    BASE_URL = "{{restHost}}"
 
     def send_request(path, data=None):
         if data is None:
@@ -115,7 +115,7 @@ The following example assumes an authenticated WebSocket session. Private channe
     import json, websockets, asyncio
 
     async def monitor_balance():
-        async with websockets.connect("wss://wss.whitebit.com/ws") as ws:
+        async with websockets.connect("{{wsHost}}") as ws:
             # Authenticate first — see "Authenticate for private channels"
             # in the WebSocket Quickstart. Private channels require
             # authorization before subscribing.
@@ -160,7 +160,7 @@ Query deposit and withdrawal history using the main account history endpoint:
 <Tabs>
   <Tab title="cURL">
     ```bash
-    curl -X POST https://whitebit.com/api/v4/main-account/history \
+    curl -X POST {{restHost}}/api/v4/main-account/history \
       -H "Content-Type: application/json" \
       -H "X-TXC-APIKEY: YOUR_API_KEY" \
       -H "X-TXC-PAYLOAD: BASE64_PAYLOAD" \
@@ -208,7 +208,7 @@ Query active orders across all markets or filter by a specific market:
 <Tabs>
   <Tab title="cURL">
     ```bash
-    curl -X POST https://whitebit.com/api/v4/orders \
+    curl -X POST {{restHost}}/api/v4/orders \
       -H "Content-Type: application/json" \
       -H "X-TXC-APIKEY: YOUR_API_KEY" \
       -H "X-TXC-PAYLOAD: BASE64_PAYLOAD" \
@@ -238,7 +238,7 @@ For [B2B](/glossary#b2b-partner-account) accounts, order history leaves out canc
 <Tabs>
   <Tab title="cURL">
     ```bash
-    curl -X POST https://whitebit.com/api/v4/trade-account/order/history \
+    curl -X POST {{restHost}}/api/v4/trade-account/order/history \
       -H "Content-Type: application/json" \
       -H "X-TXC-APIKEY: YOUR_API_KEY" \
       -H "X-TXC-PAYLOAD: BASE64_PAYLOAD" \
