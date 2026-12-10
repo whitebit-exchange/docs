@@ -1,0 +1,39 @@
+---
+title: "Regional availability"
+description: "Why WhiteBIT features differ between regions, which features are not available in the EU region, and the API base URL of each region."
+---
+
+WhiteBIT operates in several regions: Global, EU, TR and GE. Due to market and regulatory conditions, not every feature is available, or enabled by default, in every region. A region is the WhiteBIT site where the account is registered and logs in: whitebit.com (Global), whitebit.eu (EU), whitebit.tr (TR) or whitebit.ge (GE). The base URL and the set of available features depend on the region. This page lists the features the EU region does not offer; the differences of the TR and GE regions are not listed yet.
+
+## Base URL by region
+
+| Region | Base URLs |
+|---|---|
+| Global | REST: `{{restHost}}`<br />WebSocket: `{{wsHost}}` |
+| EU | REST: `https://whitebit.eu`<br />WebSocket: not published |
+| TR | REST: `https://whitebit.tr`<br />WebSocket: not published |
+| GE | REST: `https://whitebit.ge`<br />WebSocket: not published |
+
+## Features not available in the EU region
+
+The following features are not available on the EU platform:
+
+| Feature | What it covers | Documentation |
+|---|---|---|
+| Placing orders over WebSocket | Placing, modifying and canceling orders through the WebSocket connection. Orders can still be placed with the REST API, within the order types listed below. | [WebSocket order management](/websocket/order-management/overview) |
+| Crypto Lending | Fixed-term and flexible lending plans that earn yield on crypto assets. | [Crypto Lending](/products/lending/overview) |
+| Margin and futures trading | Leveraged trading: margin on spot pairs with up to 10x leverage, and perpetual futures with up to 100x leverage. | [Compare trading products](/products/compare-trading), [Margin Trading](/products/margin/overview), [Futures Trading](/products/futures/overview) |
+| Mining Pool | Bitcoin mining operations through the API: account creation, hashrate monitoring, worker management and payout configuration. | [Mining Pool](/products/mining/overview) |
+| Credit Lines | The active credit line loan of an account, read through an API endpoint that WhiteBIT support enables on request. | [List Credit Lines](/api-reference/account-wallet/list-credit-lines) |
+| OAuth API-key endpoints (`/oauth2/api-key/*`) | Creating and managing API keys through OAuth, the recommended flow for partner integrations. Available on the Global server only. | [OAuth overview](/api-reference/oauth/usage/overview) |
+
+## Order types in the EU region
+
+Only order types that act as a taker by design are available in the EU region:
+
+- Market order
+- Limit order with a mandatory IOC flag
+- Stop-market order
+- Advanced limit BBO order with a mandatory Counterparty type and a mandatory IOC flag
+
+A request for any other order type or flag is rejected with HTTP status `453`. See [Order types: regional restrictions](/concepts/order-types#regional-restrictions).
