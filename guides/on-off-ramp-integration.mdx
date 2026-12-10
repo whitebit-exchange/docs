@@ -7,9 +7,9 @@ pageType: "integration"
 program: "on-off-ramp"
 ---
 
-import { RegionBaseUrl } from '/snippets/RegionBaseUrl.jsx';
+import RegionHostRest from '/snippets/region-host-rest.mdx';
 
-<RegionBaseUrl />
+<RegionHostRest />
 
 <Note>
   **For developers.** Fiat access is gated: it is the second phase of institutional onboarding and is not automatic after KYB. For positioning, the access gates, onboarding, and how to apply, see the [On/Off-Ramp overview](/guides/on-off-ramp-overview).
@@ -88,7 +88,7 @@ Generate a deposit invoice with a client-side `uniqueId` (any string up to 255 c
   <Tab title="curl">
     ```bash
     # Generate a fiat deposit invoice (provider value from Asset Status)
-    curl -X POST "https://whitebit.com/api/v4/main-account/fiat-deposit-url" \
+    curl -X POST "{{restHost}}/api/v4/main-account/fiat-deposit-url" \
       -H "Content-Type: application/json" \
       -H "X-TXC-APIKEY: YOUR_API_KEY" \
       -H "X-TXC-PAYLOAD: YOUR_PAYLOAD" \
@@ -121,7 +121,7 @@ Generate a deposit invoice with a client-side `uniqueId` (any string up to 255 c
     payload = base64.b64encode(body.encode()).decode()
     signature = hmac.new(API_SECRET.encode(), payload.encode(), hashlib.sha512).hexdigest()
     response = requests.post(
-        "https://whitebit.com" + endpoint,
+        "{{restHost}}" + endpoint,
         headers={"Content-Type": "application/json", "X-TXC-APIKEY": API_KEY,
                  "X-TXC-PAYLOAD": payload, "X-TXC-SIGNATURE": signature},
         data=body,

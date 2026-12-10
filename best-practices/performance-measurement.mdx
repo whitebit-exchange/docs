@@ -4,9 +4,9 @@ description: "Rules for measuring order creation and cancellation latency over R
 sidebarTitle: "Performance measurement"
 ---
 
-import { RegionBaseUrl } from '/snippets/RegionBaseUrl.jsx';
+import RegionHostRest from '/snippets/region-host-rest.mdx';
 
-<RegionBaseUrl />
+<RegionHostRest />
 
 Measure order creation and cancellation latency on WhiteBIT by one method, and report the results in one format. Market makers, high-frequency trading desks, and other latency-sensitive API clients follow the method before sending latency figures to the account manager.
 
@@ -375,11 +375,15 @@ Comments at the top of the script refer to a README file. The README is not publ
 
 Script version: 2026-12-07, SHA-256 e058c0a31ab6.
 
+The script and the sample summary in [Result tables](#result-tables) keep the Global hosts in every region. The setup questions of the script, described under [Script questions](#script-questions), accept another REST URL and WebSocket URL.
+
 ### Run the script
 
 The script needs Python 3.8 or later and the packages `pycurl` and `websocket-client`; the optional `certifi` package supplies current CA certificates. Install the three with `pip install pycurl websocket-client certifi`. Copy the script from the block below into a file named `wb_order_latency.py`.
 
 <Accordion title="Full test script">
+
+<div data-wb-static="true">
 
 ```python wb_order_latency.py
 #!/usr/bin/env python3
@@ -2001,6 +2005,8 @@ if __name__ == "__main__":
         sys.exit(130)
 ```
 
+</div>
+
 </Accordion>
 
 The script needs the `websocket-client` package, which Python imports as `websocket`. Another package that installs a module named `websocket`, or a file named `websocket.py` in the folder of the script, takes the place of `websocket-client`. The script then ends with an `AttributeError` traceback at the first WebSocket connection, after the confirmation and before the first test order. Uninstall the other package or rename the file, reinstall `websocket-client`, and start the script again.
@@ -2200,6 +2206,8 @@ The `cleanup` lines in the RUN block of the summary read as follows:
 
 The script prints the summary on the screen and writes the same summary to the summary file. The block shows the layout of the summary of a REST Create + cancel test with the default endpoints and settings. Placeholders stand in for the measured values and the times; the `reconnects` row shows `0`, the value of a run in which keep-alive held.
 
+<div data-wb-static="true">
+
 ```text
 ┌──────────────────────────────────────────────────────────────────────────────────────────┐
 │ WHITEBIT ORDER LATENCY TEST                                                              │
@@ -2244,6 +2252,8 @@ The script prints the summary on the screen and writes the same summary to the s
 │   client location  <fill in: cloud provider and region, or data center and city>         │
 └──────────────────────────────────────────────────────────────────────────────────────────┘
 ```
+
+</div>
 
 The NETWORK table times one kind of check, named in the table heading: in a WebSocket test, the `ping` request on the first test connection; in a REST test, `GET /api/v4/public/time` on the first test connection. The table row is labeled `ping` for every kind of check. When the REST host does not answer a warm-up request `GET /api/v4/public/time` with HTTP `200` at the start, the script times a name lookup and a TCP handshake to the REST host instead, on a new connection per check, for the whole run, and the heading says so. Such a check is not a network check as defined in [Network check](#network-check) and is not comparable with one. The public REST API and the colocation address both serve `GET /api/v4/public/time` (see [Available colocation endpoints](/guides/market-maker-integration#available-colocation-endpoints)): a TCP-handshake heading means the warm-up request failed at the start, and a new run gives the standard check.
 

@@ -4,9 +4,9 @@ description: "Build a live price dashboard on WhiteBIT public market data — a 
 sidebarTitle: "Price Dashboard"
 ---
 
-import { RegionBaseUrl } from '/snippets/RegionBaseUrl.jsx';
+import RegionHostRest from '/snippets/region-host-rest.mdx';
 
-<RegionBaseUrl />
+<RegionHostRest />
 
 Build a live price dashboard on WhiteBIT public market data: one REST call paints the initial board, and a single WebSocket subscription keeps every displayed price current. The full flow runs without an account or API key. The guide targets price aggregators and market-data consumers.
 
@@ -54,14 +54,14 @@ For a step-by-step first call against each public market-data endpoint, see the 
 <Tabs>
   <Tab title="cURL">
     ```bash
-    curl https://whitebit.com/api/v4/public/ticker
+    curl {{restHost}}/api/v4/public/ticker
     ```
   </Tab>
   <Tab title="Python">
     ```python
     import requests
 
-    ticker = requests.get("https://whitebit.com/api/v4/public/ticker").json()
+    ticker = requests.get("{{restHost}}/api/v4/public/ticker").json()
 
     board = {
         pair: entry["last_price"]
@@ -101,7 +101,7 @@ Polling covers one-shot lookups; a live board needs continuous updates. Subscrib
     import json
     import websocket
 
-    ws = websocket.create_connection("wss://wss.whitebit.com/ws")
+    ws = websocket.create_connection("{{wsHost}}")
     ws.send(json.dumps({
         "id": 1,
         "method": "lastprice_subscribe",

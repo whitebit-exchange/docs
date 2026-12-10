@@ -72,7 +72,7 @@ if (process.argv.includes('--base')) {
 
 const CANARIES = [
   // page path, what it exercises
-  ['websocket/rate-limits', 'single component import (RegionBaseUrl)'],
+  ['api-reference/market-data/maintenance-status', 'single component import (RelatedResources)'],
   ['websocket/market-streams/trades', 'snippet component suite + ws-data module'],
   ['api-reference/trading/create-limit-order', 'WhitebitSigner + signer-fields data module'],
 ];
@@ -124,12 +124,12 @@ if (process.argv.includes('--mcp')) {
   try {
     const r = await rpc({
       jsonrpc: '2.0', id: 1, method: 'tools/call',
-      params: { name: 'query_docs_filesystem_white_bit', arguments: { command: 'head -20 /websocket/rate-limits.mdx' } },
+      params: { name: 'query_docs_filesystem_white_bit', arguments: { command: 'head -20 /api-reference/market-data/maintenance-status.mdx' } },
     });
     const text = r.result?.content?.[0]?.text ?? '';
     const hasJs = text.includes('export const');
     if (hasJs) broken++;
-    console.log(`${hasJs ? 'BROKEN' : 'CLEAN '}  MCP virtual FS /websocket/rate-limits.mdx (head -20 ${hasJs ? 'contains' : 'free of'} export blocks)`);
+    console.log(`${hasJs ? 'BROKEN' : 'CLEAN '}  MCP virtual FS /api-reference/market-data/maintenance-status.mdx (head -20 ${hasJs ? 'contains' : 'free of'} export blocks)`);
   } catch (e) {
     console.log(`FETCH-ERROR  MCP probe  ${e.message}`);
     fetchErrors++;
