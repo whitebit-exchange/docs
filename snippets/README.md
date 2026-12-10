@@ -92,6 +92,18 @@ default limit, a delivery property.
 - **An edit reaches every importing page.** `node validate.mjs --changed` adds every page that
   imports a changed text snippet.
 
+## Region host lines
+
+A host-line snippet lists the host of every region in the page source and in the `.md` export,
+and the region switcher shows the reader's region, or Global when the script does not run. Place
+each tag alone in its own block (a paragraph, list item, callout, tab, accordion or div), because
+the tag renders empty after text, before text, in a table cell or inside a `span`.
+
+| Snippet | Renders | Import line | Used by |
+|---------|---------|-------------|---------|
+| `region-host-rest.mdx` | The bold label "Base URL:" and one REST host per region | `import RegionHostRest from '/snippets/region-host-rest.mdx';` | Pages that show a REST base URL |
+| `region-host-ws.mdx` | The bold label "WebSocket URL:" and one entry per region: the URL, or a "Not published" text where none exists | `import RegionHostWs from '/snippets/region-host-ws.mdx';` | Pages under `websocket/` that show the WebSocket URL |
+
 ## Partner-program fact snippets (skeletons)
 
 Created as part of the Partner IA Standards initiative. Bodies are placeholders; **no gated
