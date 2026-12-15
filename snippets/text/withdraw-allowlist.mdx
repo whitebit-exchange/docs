@@ -1,0 +1,42 @@
+{/* Shared text: how the account-level withdrawal address allowlist applies to the two main-account withdraw endpoints.
+    One home per fact (RULES §3.6 invariant 4). Owner: the REST API team (source: dev ticket DV-283, confirmed by Dev).
+    Edit the wording only in this file; pages import it by reference:
+      import WithdrawAllowlist from '/snippets/text/withdraw-allowlist.mdx';
+      ...
+      <WithdrawAllowlist />
+    Importers: api-reference/account-wallet/create-withdraw-request.mdx and
+    api-reference/account-wallet/create-withdraw-request-with-specific-amount.mdx.
+    The host heading and a lead-in sentence stay on each page.
+    See snippets/README.md for the authoring + import convention. */}
+
+The withdrawal address allowlist is one account-level setting. While the setting is on, `POST /api/v4/main-account/withdraw` and `POST /api/v4/main-account/withdraw-pay` check the destination address against the allowlist, the same way the website does. The allowlist cannot be limited to the website, and an API key cannot be exempted from it.
+
+**Rejection**
+
+A withdrawal to an address that is not on the allowlist is rejected before the withdrawal is created. The response is HTTP 400 with `code` `0` and the message `Validation failed`, and the reason sits under `errors.address`:
+
+```json
+{
+  "code": 0,
+  "message": "Validation failed",
+  "errors": {
+    "address": ["The address is missing in your allowlist."]
+  }
+}
+```
+
+The error has no dedicated error code, so match on the `errors.address` message.
+
+**Managing addresses**
+
+Addresses are added only on the website, in the security settings, with 2FA and email confirmation. No API adds, changes or removes an allowlist entry, so a payout flow cannot add an address before a withdrawal.
+
+**What an entry holds**
+
+- An entry is per asset, not per network. One entry covers every network of that asset.
+- An entry holds the asset, the address and an optional description. An entry cannot store a memo or destination tag.
+- A withdrawal is checked by address only. The `memo` on the withdrawal request is still supported, and required where the asset needs one.
+
+**New addresses**
+
+A newly added address can be used as soon as it is saved, for both crypto and fiat. No waiting period applies. The only time-based block on withdrawals is the 72-hour freeze after a password or 2FA change, described in [Withdrawal confirmation model](/guides/payment-integration#withdrawal-confirmation-model).
