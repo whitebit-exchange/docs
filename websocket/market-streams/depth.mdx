@@ -4,7 +4,7 @@ tag: "WSS"
 description: "Subscribe to real-time order book depth updates for a trading pair via WhiteBIT WebSocket."
 ---
 
-import { RegionBaseUrl } from '/snippets/RegionBaseUrl.jsx';
+import RegionHostWs from '/snippets/region-host-ws.mdx';
 import { WsChannelOverview } from '/snippets/WsChannelOverview.jsx'
 import { WsSchemaTable } from '/snippets/WsSchemaTable.jsx'
 import { WsMessageExample } from '/snippets/WsMessageExample.jsx'
@@ -27,7 +27,7 @@ import {
 } from '/snippets/ws-data/depth.jsx'
 import { RelatedResources } from '/snippets/RelatedResources.jsx'
 
-<RegionBaseUrl protocol="wss" />
+<RegionHostWs />
 
 Real-time order book data with support for both one-time snapshots and continuous subscription updates. Each update contains changed price levels (asks and bids) as `[price, amount]` tuples. The server pushes incremental deltas every 100ms; if 10 seconds pass without an emitted `depth_update` on this subscription, a full snapshot is sent as a keepalive. Use this channel to maintain a live local order book for trading logic or display.
 
@@ -35,7 +35,7 @@ Real-time order book data with support for both one-time snapshots and continuou
 
 <WsAuthBadge required={channelMeta.authRequired} />
 
-<Note>Connect to `wss://wss.whitebit.com/ws` — see [WebSocket Overview](/websocket/overview) for protocol details and keepalive requirements.</Note>
+<Note>Connect to the WebSocket URL above. See [WebSocket Overview](/websocket/overview) for protocol details and keepalive requirements.</Note>
 
 ## Rate limits
 
@@ -86,7 +86,7 @@ Public `depth` updates exclude Retail Price Improvement (RPI) orders. The stream
 
 ## Including RPI orders in a local order book
 
-Public `depth` excludes RPI orders by design, so RPI orders never appear in this stream. RPI resting liquidity is not published on any market-data feed — it is visible only in private active orders and in the exchange UI order book.
+Public `depth` excludes RPI orders by design, so RPI orders never appear in this stream. The public [`bookTicker`](/websocket/market-streams/book-ticker) and [`orderbook_l2`](/websocket/market-streams/orderbook-l2) streams exclude RPI orders as well. An account sees its own RPI orders in its private active orders. RPI orders are visible in the exchange UI order book.
 
 To display an account's own RPI orders alongside the public book, overlay its private active orders onto the local depth book. Subscribe to [`ordersPending`](/websocket/account-streams/orders-pending) (private) alongside `depth_subscribe`, then merge:
 
@@ -96,7 +96,7 @@ To display an account's own RPI orders alongside the public book, overlay its pr
 4. **Upsert by `order_id`.** Add or update on `event_id` `1` (new) and `2` (update); remove on `3` (finish). `order_id` changes on modify — correlate with `client_order_id`. Stop-order activation emits a second `event_id=1` for the same `order_id`, so upsert rather than append.
 5. **Filter by `market`** to match the depth subscription.
 
-This overlay reflects only the account's own RPI orders. No feed exposes other participants' RPI liquidity.
+`ordersPending` carries only the account's own orders, so this overlay shows only the account's own RPI orders.
 
 ## Update frequency
 
@@ -149,7 +149,7 @@ interface OrderBook {
     bids: IDepth[];
 }
 
-const ws = new WebSocket("wss://wss.whitebit.com/ws");
+const ws = new WebSocket("{{wsHost}}");
 const orderBook: OrderBook = { asks: [], bids: [] };
 const LIMIT = 100;
 
@@ -231,7 +231,7 @@ class OrderBook:
 LIMIT = 100
 
 async def depth_subscribe():
-    async with websockets.connect('wss://wss.whitebit.com/ws') as ws:
+    async with websockets.connect('{{wsHost}}') as ws:
         await ws.send(json.dumps({
             'id': 1,
             'method': 'depth_subscribe',
@@ -309,7 +309,7 @@ public class OrderBookClient {
     public static void main(String[] args) throws URISyntaxException, InterruptedException {
         latch = new CountDownLatch(1);
         WebSocketContainer container = ContainerProvider.getWebSocketContainer();
-        URI uri = new URI("wss://wss.whitebit.com/ws");
+        URI uri = new URI("{{wsHost}}");
         container.connectToServer(OrderBookClient.class, uri);
         latch.await(1, TimeUnit.MINUTES);
     }

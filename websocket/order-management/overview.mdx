@@ -4,9 +4,12 @@ sidebarTitle: Overview
 description: "Place, modify, and cancel spot, margin, and futures orders over the WhiteBIT WebSocket connection — conventions, shared enums, and the full error reference."
 ---
 
-import { RegionBaseUrl } from '/snippets/RegionBaseUrl.jsx';
+import RegionHostWs from '/snippets/region-host-ws.mdx';
+import RegionNoteWsOrders from '/snippets/region-note-ws-orders.mdx';
 
-<RegionBaseUrl protocol="wss" />
+<RegionNoteWsOrders />
+
+<RegionHostWs />
 
 The WebSocket transport carries order flow as well as market data and account streams. The transport exposes 21 JSON-RPC methods that place, modify, and cancel orders on spot, margin, and futures markets over the same connection used for subscriptions.
 
@@ -114,7 +117,7 @@ The numeric `type` values are listed in the [order types](/websocket/account-str
 | `CANCELED` | Canceled by the client |
 | `CANCELED_STP` | Removed by self-trade prevention |
 | `CANCELED_TAKER_BAND` | Rejected by the taker price band |
-| `CANCELED_RPI` | Removed by Retail Price Improvement rules |
+| `CANCELED_RPI` | Removed because a non-retail order rested on the opposite side at or through the RPI order's price |
 | `AUTO_CANCELED_REDUCE_ONLY` | Reduce-only order with nothing left to reduce |
 | `AUTO_CANCELED_LIQUIDATION` | Removed while the position was liquidated |
 | `DELISTING` | Removed because the market was delisted |
@@ -235,6 +238,8 @@ Every malformed request returns code `1`; the message identifies the parameter.
 | `42` | `order slippage threshold` | Market placement | Slippage guard tripped |
 | `43` | `client order id already exists` | Placement | Duplicate `client_order_id` among active orders |
 | `51` | `trading in the market is not allowed` | All | Market suspended, or the market status blocks the method — including every market and stop method while the market runs in post-only mode |
+
+On a placement method, codes `2`, `3` and `5`, whatever the condition in the table, and a connection that drops before the response arrives do not show whether the exchange placed the order. Check the open orders ([Orders Pending](/websocket/account-streams/orders-pending)) and the order history ([Orders Executed](/websocket/account-streams/orders-executed)) of the account for the order, and repeat both checks before placing it again: WhiteBIT writes the order history asynchronously. Place any new order with a new `client_order_id`. [Order lookup after a lost response](/guides/client-order-id#order-lookup-after-a-lost-response) describes the lookup for a REST request.
 
 ### Conditional orders and positions
 

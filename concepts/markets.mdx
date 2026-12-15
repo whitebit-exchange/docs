@@ -57,8 +57,8 @@ Each market returned by `GET /api/v4/public/markets` includes:
 | `tradesEnabled` | Whether trading is active on the pair |
 | `stockPrec` | Maximum decimal places for base asset quantity |
 | `moneyPrec` | Maximum decimal places for quote asset amount |
-| `tickSize` | Minimal price step a limit order price must be a multiple of; empty string when not provided |
-| `stepSize` | Minimal quantity step an order amount must be a multiple of; empty string when not provided |
+| `tickSize` | Minimal price step a limit order price must be a multiple of |
+| `stepSize` | Minimal quantity step an order amount must be a multiple of |
 
 ## Price and amount steps
 
@@ -90,7 +90,7 @@ The bulk endpoints answer HTTP 200 instead and carry the same object in the arra
 
 A step rejection keys `errors` on `price`, `amount`, `activationPrice`, `stopLimitPrice`, `takeProfit` or `stopLoss`, whatever spelling the request uses for the field. The endpoint's own validation errors — codes `30`, `32` and `33` — key on the request field instead, so `activation_price` appears there. Branch on the code together with the key, never on the message text: the message is localized.
 
-An empty `tickSize` or `stepSize` means the trade engine does not provide the value for that market. Fall back to `10^-moneyPrec` for the price step and `10^-stockPrec` for the amount step, and re-read the market on the next poll.
+`tickSize` and `stepSize` are always present for every market. In the normal state, `tickSize` equals `10^-moneyPrec` and `stepSize` equals `10^-stockPrec`. While the precision of a market is being decreased, the steps switch to the new, coarser value at once, and `moneyPrec`/`stockPrec` follow only after the open orders placed at the old precision are filled or canceled — so the two can differ for a while. Always validate against `tickSize` and `stepSize`.
 
 ## Market statuses
 

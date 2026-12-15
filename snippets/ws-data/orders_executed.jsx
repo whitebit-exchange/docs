@@ -55,7 +55,7 @@ export const executedOrderObject = [
   { name: "left", type: "string", description: "Stock amount remaining to be executed" },
   { name: "deal_stock", type: "string", description: "Executed stock amount" },
   { name: "deal_money", type: "string", description: "Executed Money amount" },
-  { name: "deal_fee", type: "string", description: "Charged fee amount in money" },
+  { name: "deal_fee", type: "string", description: "Charged fee amount, in the asset given by `fee_asset`: the asset received for spot orders (the base asset on a buy, the quote asset on a sell) and the quote asset for margin orders" },
   { name: "client_order_id", type: "string", description: "Custom client order id. For system-generated orders, both `ordersExecuted_request` responses and `ordersExecuted_update` events return `adl_<order_id>_!` for Auto-Deleveraging (ADL) orders and `liquidation_<order_id>_!` for liquidation orders. Balance normalization orders have an empty client order id." },
   { name: "stp", type: "string", enum: ["no","co","cn","cb"], description: "STP flag: no=No Prevention, co=Cancel Oldest, cn=Cancel Newest, cb=Cancel Both" },
   { name: "status", type: "string", description: "Order status (e.g., FILLED, CANCELED)" },

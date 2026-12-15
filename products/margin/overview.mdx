@@ -4,9 +4,12 @@ description: "Leveraged trading on spot pairs with up to 10x leverage using a co
 sidebarTitle: "Margin"
 ---
 
-import { RegionBaseUrl } from '/snippets/RegionBaseUrl.jsx';
+import RegionHostRest from '/snippets/region-host-rest.mdx';
+import RegionNoteMarginFutures from '/snippets/region-note-margin-futures.mdx';
 
-<RegionBaseUrl />
+<RegionNoteMarginFutures />
+
+<RegionHostRest />
 
 Leveraged trading on [spot pairs](/concepts/markets) with up to 10x leverage using a collateral account. Margin Trading provides access to the same liquid spot markets (e.g., BTC_USDT, ETH_USDT) with amplified exposure through borrowed funds.
 
@@ -15,7 +18,7 @@ Leveraged trading on [spot pairs](/concepts/markets) with up to 10x leverage usi
 - **Up to 10x leverage** — Adjustable per account via the [leverage endpoint](/api-reference/trading/change-collateral-account-leverage)
 - **Isolated Margin mode** — Limit risk to the margin allocated to a specific position, preventing cross-position liquidation cascades
 - **6 order types** — Limit, Market, Stop-Limit, Trigger-Market, OCO, Bulk-Limit ([details](/concepts/order-types))
-- **Bulk orders** — Place up to 20 collateral limit orders in a single call ([endpoint](/api-reference/trading/collateral-bulk-limit-order))
+- **Bulk orders** — Place up to 100 collateral limit orders in a single call ([endpoint](/api-reference/trading/collateral-bulk-limit-order))
 - **Position management** — Open, monitor, and close positions programmatically ([open positions](/api-reference/trading/open-positions), [close](/api-reference/trading/close-position))
 
 <Note>
@@ -42,6 +45,8 @@ Leveraged trading on [spot pairs](/concepts/markets) with up to 10x leverage usi
 ## Risk Context
 
 **Borrowed funds fee:** A commission is charged for using borrowed funds — only applied when an order is at least partially executed. Unexecuted orders incur no borrowing fee. See the [trading fees page](https://whitebit.com/trading-data/trading-fees) for the current rate. No public endpoint returns the rate itself; accrued cost per open borrow arrives as `unrealized_funding` on the [Borrows](/websocket/account-streams/borrows) stream.
+
+**Trading fee asset:** WhiteBIT charges the trading fee on margin orders in the quote asset on both sides. On BTC_USDT, a margin buy and a margin sell both pay the fee in USDT.
 
 Liquidation can occur when the maintenance margin threshold is breached. The documented Maintenance Margin Rate is 3% for leverage 1x–10x, and partial liquidation closes part of the position before full liquidation.
 

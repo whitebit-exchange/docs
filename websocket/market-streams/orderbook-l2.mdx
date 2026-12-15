@@ -147,7 +147,7 @@ function applyL2(book, limit, params) {
 ## Ordering guarantees
 
 - Apply updates in the order of arrival. Within one connection, messages arrive in order and without gaps.
-- Asks are sorted ascending and bids descending. The best ask must be strictly greater than the best bid. A crossed book indicates desynchronization — re-subscribe to receive a fresh snapshot.
+- Asks are sorted ascending and bids descending. The best ask must be strictly greater than the best bid. A crossed book indicates desynchronization — re-subscribe to receive a fresh snapshot. Run this check on the stream's own book, before overlaying the account's RPI orders.
 - After a connection loss, re-subscribe and wait for a new snapshot before applying updates.
 - Re-subscribe to receive a fresh snapshot: the server sends one only in response to a subscription.
 
@@ -166,7 +166,7 @@ The server does not batch updates over an interval. Every trade, every order pla
 
 ## Data exclusions
 
-Retail Price Improvement (RPI) orders are not included in the snapshot or in updates. The stream reflects only regular order book liquidity. When the local book differs from other sources (the exchange UI, REST, trades) in the best price or volume, RPI liquidity can be one of the causes. See [Order book depth](/websocket/market-streams/depth#including-rpi-orders-in-a-local-order-book) for overlaying an account's own RPI orders.
+Retail Price Improvement (RPI) orders are not included in the snapshot or in updates. The stream reflects only regular order book liquidity. When the local book differs from other sources (the exchange UI order book or trades) in the best price or volume, RPI liquidity can be one of the causes. The public REST v4 [Orderbook](/api-reference/market-data/orderbook) and [Depth](/api-reference/market-data/depth) endpoints exclude RPI orders in the same way. See [Order book depth](/websocket/market-streams/depth#including-rpi-orders-in-a-local-order-book) for overlaying an account's own RPI orders.
 
 ## Error codes
 

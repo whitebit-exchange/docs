@@ -1,0 +1,48 @@
+/* WhiteBIT docs: region switcher styles. Loaded inline on every page, so the Global-only state holds before any script runs.
+ * Adding a region needs four rules: one host rule, one "Global:" label rule, one direct note rule and one neutral note rule. */
+
+/* Header control: the type of the header links, a bordered select with a caret, a globe before the label */
+.wb-region-control { display: inline-flex; align-items: center; gap: 8px; margin-right: 16px; color: rgb(var(--gray-600, 81 81 83)); flex-shrink: 0; white-space: nowrap; }
+html.dark .wb-region-control { color: rgb(var(--gray-400, 160 159 162)); }
+.wb-region-control.wb-compact { margin-right: 6px; }
+.wb-region-control.wb-compact .wb-region-label { display: none; }
+.wb-region-control.wb-in-tabs { margin-left: auto; margin-right: 0; }
+.wb-region-label, .wb-region-control select { font-size: 14px; font-weight: 500; }
+@supports (mask: url(a)) {
+  .wb-region-label::before { content: ""; display: inline-block; width: 16px; height: 16px; margin-right: 6px; vertical-align: -3px; background: currentColor; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18'/%3E%3C/svg%3E") center / contain; }
+}
+.wb-region-control select { font-family: inherit; color: inherit; height: 36px; padding: 0 32px 0 12px; border: 1px solid rgb(var(--gray-500, 113 113 115)); border-radius: 12px; background: conic-gradient(from -45deg at 50% 100%, currentColor 90deg, transparent 0) right 14px center / 10px 5px no-repeat; appearance: none; cursor: pointer; flex-shrink: 0; }
+.wb-region-control select:hover { border-color: currentColor; }
+
+/* Host lines: one host visible, Global without the script */
+.wb-host, .wb-sep, .wb-host .wb-label { display: none; }
+html:not([data-wb-host]) .wb-host[data-region-host="com"],
+html[data-wb-host="com"] .wb-host[data-region-host="com"],
+html[data-wb-host="eu"] .wb-host[data-region-host="eu"],
+html[data-wb-host="tr"] .wb-host[data-region-host="tr"],
+html[data-wb-host="ge"] .wb-host[data-region-host="ge"] { display: inline; }
+html[data-wb-host="com"][data-wb-note="eu"] .wb-host[data-region-host="com"] .wb-label,
+html[data-wb-host="com"][data-wb-note="tr"] .wb-host[data-region-host="com"] .wb-label,
+html[data-wb-host="com"][data-wb-note="ge"] .wb-host[data-region-host="com"] .wb-label { display: inline; }
+
+/* Two note levels: neutral for everyone, direct when the current region is marked */
+.wb-note-specific { display: none; }
+html[data-wb-note="com"] [data-region-unavailable~="com"] .wb-note-specific[data-region="com"],
+html[data-wb-note="eu"] [data-region-unavailable~="eu"] .wb-note-specific[data-region="eu"],
+html[data-wb-note="tr"] [data-region-unavailable~="tr"] .wb-note-specific[data-region="tr"],
+html[data-wb-note="ge"] [data-region-unavailable~="ge"] .wb-note-specific[data-region="ge"] { display: block; }
+html[data-wb-note="com"] [data-region-unavailable~="com"] .wb-note-neutral,
+html[data-wb-note="eu"] [data-region-unavailable~="eu"] .wb-note-neutral,
+html[data-wb-note="tr"] [data-region-unavailable~="tr"] .wb-note-neutral,
+html[data-wb-note="ge"] [data-region-unavailable~="ge"] .wb-note-neutral { display: none; }
+
+/* Time-zone hint: fixed under the navbar, opaque theme colours, native buttons */
+#wb-region-hint { position: fixed; top: var(--wb-hint-top, 7rem); right: 1rem; width: max-content; max-width: min(22rem, calc(100vw - 2rem)); z-index: 40; box-sizing: border-box; display: flex; align-items: center; gap: .25rem; padding: .375rem; border: 1px solid rgba(127, 127, 127, .45); border-radius: .5rem; background: Canvas; color: CanvasText; font-size: 12px; line-height: 1.25; white-space: normal; text-align: left; box-shadow: 0 4px 14px rgba(0, 0, 0, .18); }
+#wb-region-hint[hidden] { display: none; }
+#wb-region-hint button { font: inherit; color: inherit; background: transparent; border: 1px solid rgba(127, 127, 127, .45); border-radius: .375rem; cursor: pointer; min-height: 2rem; padding: .25rem .625rem; }
+#wb-region-hint .wb-hint-text { white-space: nowrap; font-weight: 500; }
+#wb-region-hint .wb-hint-switch { flex: 1 1 auto; text-align: left; }
+#wb-region-hint .wb-hint-dismiss { flex: 0 0 auto; min-width: 2rem; padding: .25rem; }
+
+/* WebSocket notice: one element above the first block that holds the Global URL */
+.wb-ws-notice { margin: 1.25rem 0 0; padding: .5rem .75rem; border-left: 3px solid rgba(127, 127, 127, .6); background: rgba(127, 127, 127, .12); font-size: .875rem; }

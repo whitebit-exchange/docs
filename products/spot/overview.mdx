@@ -4,19 +4,19 @@ description: "Programmatic access to 800+ trading pairs across 410+ crypto asset
 sidebarTitle: "Overview"
 ---
 
-import { RegionBaseUrl } from '/snippets/RegionBaseUrl.jsx';
+import RegionHostRest from '/snippets/region-host-rest.mdx';
 import AssetCounts from '/snippets/asset-counts.mdx';
 
-<RegionBaseUrl />
+<RegionHostRest />
 
 <AssetCounts />
 
-The Spot Trading API provides programmatic access to WhiteBIT [spot markets](/concepts/markets) with 6 order types, bulk-limit orders (up to 20 orders per call), and a kill-switch that cancels all active orders after a configurable timeout.
+The Spot Trading API provides programmatic access to WhiteBIT [spot markets](/concepts/markets) with 6 order types, bulk-limit orders (up to 100 orders per call), and a kill-switch that cancels all active orders after a configurable timeout.
 
 ## Capabilities
 
 - **6 order types** — Market, Limit, Stop-Limit, Stop-Market, Stock-Market, Bulk-Limit ([details](/concepts/order-types))
-- **Bulk orders** — Place up to 20 limit orders in a single API call ([endpoint](/api-reference/trading/bulk-limit-order))
+- **Bulk orders** — Place up to 100 limit orders in a single API call ([endpoint](/api-reference/trading/bulk-limit-order))
 - **Kill-switch** — Emergency mechanism to cancel all active orders after a configurable timeout ([sync timer](/api-reference/trading/sync-kill-switch-timer), [status](/api-reference/trading/status-kill-switch-timer))
 - **Order modification** — Modify existing orders in-place without canceling and recreating ([endpoint](/api-reference/trading/modify-order))
 - **Client Order ID** — Attach custom identifiers for order tracking and reconciliation
@@ -33,7 +33,7 @@ The Spot Trading API provides programmatic access to WhiteBIT [spot markets](/co
 
 **Trading automation** — Combine the REST API for order placement with [WebSocket](/guides/websocket-quickstart) for real-time price data; orders can also be placed (global platform only) over the [WebSocket order methods](/websocket/order-management/overview). Set the [kill-switch](/api-reference/trading/sync-kill-switch-timer) timer so all active orders cancel automatically if the bot stops sending heartbeats. Existing integrations include Bitsgap and TradingView.
 
-**Market making** — Use [bulk limit orders](/api-reference/trading/bulk-limit-order) (up to 20 per call) alongside the real-time orderbook [depth WebSocket channel](/guides/websocket-quickstart). The [Market-Making Program](/guides/market-maker-overview) offers maker fee rebates up to -0.012% for qualifying volume ($100M+/30 days). Pair with [colocation](/platform/colocation) for low-latency execution (3–5 ms) and [sub-accounts](/products/sub-accounts/overview) to run market-making and directional strategies on independent balances with separate API keys. Enable [Self-Trade Prevention](/platform/self-trade-prevention) to avoid accidental self-crossing.
+**Market making** — Use [bulk limit orders](/api-reference/trading/bulk-limit-order) (up to 100 per call) alongside the real-time orderbook [depth WebSocket channel](/guides/websocket-quickstart). The [Market-Making Program](/guides/market-maker-overview) offers maker fee rebates up to -0.012% for qualifying volume ($100M+/30 days). Pair with [colocation](/platform/colocation) for low-latency execution (3–5 ms) and [sub-accounts](/products/sub-accounts/overview) to run market-making and directional strategies on independent balances with separate API keys. Enable [Self-Trade Prevention](/platform/self-trade-prevention) to avoid accidental self-crossing.
 
 **Multi-exchange arbitrage** — Subscribe to the `lastprice` WebSocket channel for real-time price monitoring across pairs. Use [colocation](/platform/colocation) (3–5 ms latency) for execution speed. Market orders provide immediate fills at best available price.
 
@@ -45,6 +45,10 @@ The Spot Trading API provides programmatic access to WhiteBIT [spot markets](/co
 | VIP (best tier) | -0.001% | 0.03% |
 | Market-Making Program (best tier) | -0.012% | 0.020% |
 
+WhiteBIT charges the trading fee in the asset received: the base asset on a buy and the quote asset on a sell. The rule applies to every spot order type, maker and taker, and no account setting, fee plan or discount program changes the fee asset.
+
+For illustration, at a 0.1% fee, buying 1 BTC at 60,000 USDT on the BTC_USDT market (base asset BTC, quote asset USDT) credits 0.999 BTC, and selling 1 BTC at the same price credits 59,940 USDT.
+
 Full fee schedule with all VIP tier breakpoints: [trading fees page](https://whitebit.com/trading-data/trading-fees) and [VIP program](https://whitebit.com/vip-program). Query current fees via the [market fee endpoint](/api-reference/trading/query-market-fee), or the effective fee for one market via the [single-market fee endpoint](/api-reference/trading/query-market-fee-single).
 
 ## Technical Overview
@@ -54,8 +58,8 @@ Full fee schedule with all VIP tier breakpoints: [trading fees page](https://whi
 | Endpoints | 20 (all `POST`, all authenticated) |
 | Authentication | HMAC-SHA512 ([guide](/api-reference/authentication)) |
 | Rate limits | Vary per endpoint ([details](/api-reference/rate-limits)) |
-| Base URL | `https://whitebit.com` |
-| WebSocket URL | `wss://wss.whitebit.com/ws` |
+| Base URL | See the base URL above |
+| WebSocket URL | See [WebSocket Overview](/websocket/overview) |
 
 Endpoint categories:
 - **Account** — Trade balance query (1 endpoint)
