@@ -54,9 +54,11 @@ All v4 endpoints return errors as JSON. The format differs between public and pr
 }
 ```
 
+The `code` value is unique only together with the HTTP status. For example, `code: 1` is a blocked user at `401`, a required two-factor step at `412` and a currency that cannot be withdrawn at `422`, and `code: 3` is an invalid IP address at `401` and an amount that is too small at `422`. Read the status and the code as a pair, as the [Authentication error reference](#authentication-error-reference) does.
+
 ## Authentication error reference
 
-The following errors are returned by private REST endpoints when the request signature or credentials are invalid, when the nonce is refused, or when the key belongs to a sub-account that is blocked or whose main account is blocked.
+The following errors are returned by private REST endpoints when the request signature or credentials are invalid, when the nonce is refused, when the request comes from an IP address that is not on the key's whitelist, when the key is switched off, or when the key belongs to a sub-account that is blocked or whose main account is blocked.
 
 <ConceptTable
   columns={[

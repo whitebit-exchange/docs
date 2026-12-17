@@ -121,6 +121,20 @@ For a raw HMAC-SHA512 signing walkthrough with curl and Python examples, see [Fi
 
 For rate limits and REST error format, see [Rate limits and error codes](/api-reference/rate-limits).
 
+## IP whitelist violations
+
+A key with an IP whitelist accepts requests only from the listed addresses. A single request from any other address is refused and switches the key off.
+
+1. The request from the non-listed IP address returns HTTP `401` with `code: 3` (invalid IP address). The key is switched off at once.
+2. Every later request with that key returns HTTP `412` with `code: 2` (enable the key in API settings). This holds for any IP address, a listed one included.
+3. The key stays off until it is re-enabled in the API settings at [whitebit.com/settings/api](https://whitebit.com/settings/api). Fixing the whitelist alone does not switch the key back on.
+
+<Warning>
+  A `401` with code `3` followed by `412` with code `2` in the logs means an IP whitelist violation switched the key off. Do not retry: every retry with the key fails until it is re-enabled.
+</Warning>
+
+A server without a fixed outgoing IP address, such as a bot behind a changing NAT address, hits this on its first request from a new address. Add the full range of addresses the server can use (for example the NAT gateway or load balancer range) to the whitelist, or turn the IP restriction off, then re-enable the key.
+
 ## Testing in the API playground
 
 <Snippet file="private-api-playground-testing.mdx" />

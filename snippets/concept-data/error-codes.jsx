@@ -23,14 +23,15 @@ export const authErrors = [
   { message: "Nonce must be greater than the previous one.", cause: "HTTP 429, code 0. Without nonceWindow, the nonce is not greater than the last nonce used with this API key", resolution: "Resend the request with a new, higher nonce. This is not a rate limit, so do not back off" },
   { message: "Your nonce is more than 5 seconds lesser than the current nonce.", cause: "HTTP 429, code 0. With nonceWindow set to true, the nonce is more than 5 seconds from the server time", resolution: "Synchronize the system clock and resend the request with the current Unix time in milliseconds as the nonce" },
   { message: "This nonce is already been used.", cause: "HTTP 429, code 0. With nonceWindow set to true, the nonce was already used with this API key", resolution: "Resend the request with a new nonce" },
-  { message: "This action is unauthorized. Enable your key in API settings", cause: "Using a disabled API key", resolution: "Enable the key in API settings or check IP restrictions" },
+  { message: "Invalid ip address.", cause: "HTTP 401, code 3. The request came from an IP address that is not on the API key's whitelist. The request switches the API key off at once", resolution: "Add the full range of addresses the server can use to the whitelist, or turn the IP restriction off, then re-enable the key in API settings. See IP whitelist violations in Authentication" },
+  { message: "This action is unauthorized. Enable your key in API settings.", cause: "HTTP 412, code 2. The API key is switched off: it was disabled in API settings, deactivated after 14 days of inactivity, or switched off by an earlier request from a non-listed IP address (401, code 3). Every request with the key fails, from any IP address, including a listed one", resolution: "Re-enable the key in API settings on the website. If the logs show a 401 with code 3 before the first 412, fix the IP whitelist before re-enabling the key" },
   { message: "You don't have permission to use this endpoint.", cause: "Endpoint access is restricted", resolution: "Update endpoint access in API key settings" },
   { message: "Invalid payload", cause: "Payload does not match the decoded value", resolution: "Ensure proper base64 encoding of the request body" },
   { message: "Unauthorized request.", cause: "Request signed incorrectly", resolution: "Verify the signature creation process" },
   { message: "Nonce not provided.", cause: "Missing nonce in request body", resolution: "Include nonce in all requests" },
   { message: "Invalid nonceWindow.", cause: "nonceWindow is not a boolean", resolution: "Set nonceWindow to `true` or `false`" },
   { message: "Request not provided.", cause: "Missing request path in body", resolution: "Include the request path in all requests" },
-  { message: "This user is blocked", cause: "Using a sub-account key (HTTP 401) while the sub-account or its main account is blocked", resolution: "Do not retry the request. See Block Sub-Account in the API reference" },
+  { message: "This user is blocked", cause: "HTTP 401, code 1. Using a sub-account key while the sub-account or its main account is blocked", resolution: "Do not retry the request. See Block Sub-Account in the API reference" },
 ];
 
 export const depositStatusCodes = [
