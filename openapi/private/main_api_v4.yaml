@@ -9455,7 +9455,8 @@ components:
       properties:
         address:
           type: string
-          description: Deposit/Withdraw address
+          description: |
+            Deposit/Withdraw address. For a deposit, the wallet address, except for deposits of USDT on TON, USDC on Stellar, DYDX on dYdX and INJ on Injective: for those, `address` holds the [memo](/glossary#memodestination-tag) and `memo` is `null`. A deposit of any other asset that requires a memo returns the wallet in `address` and the memo in `memo`. The exception applies to deposits only, and does not depend on whether the deposit arrived on-chain or as an internal transfer. A withdrawal always returns the destination address. The [deposit webhook](/platform/webhook#whitebit-deposit-to-main-balance) returns the wallet and the memo in separate fields for every memo asset.
           example: "3ApEASLcrQtZpg1TsssFgYF5V5YQJAKvuE"
         unique_id:
           type: string
@@ -9488,7 +9489,9 @@ components:
           example: ""
         memo:
           type: string
-          description: "[Memo](/glossary#memodestination-tag) for deposit/withdraw"
+          nullable: true
+          description: |
+            [Memo](/glossary#memodestination-tag) for deposit/withdraw. For a deposit of USDT on TON, USDC on Stellar, DYDX on dYdX or INJ on Injective, `memo` is `null` and the memo is in `address`. For a deposit of any other asset that requires a memo (for example XRP, XLM, ATOM or LUNA), `memo` holds the memo and `address` holds the wallet.
           example: ""
         fee:
           type: string

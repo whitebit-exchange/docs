@@ -163,7 +163,9 @@ sequenceDiagram
   [Deposit lifecycle](/guides/payment-integration#deposit-lifecycle) and
   [Webhooks](/platform/webhook#whitebit-deposit-to-main-balance).
 - **Matching.** Match each credited deposit to an end user by its address — plus the memo on memo networks —
-  and record it once, whether it arrives by webhook or by polling. See
+  and record it once, whether it arrives by webhook or by polling. The webhook always returns the wallet and the
+  memo in separate fields. In the history, a deposit of USDT on TON, USDC on Stellar, DYDX on dYdX or INJ on
+  Injective returns the memo in `address` and `null` in `memo`; read both fields before matching. See
   [Webhook reconciliation](/guides/payment-integration#webhook-reconciliation).
 - **Held funds.** Part of a new deposit can stay held until the network fully confirms it. Held funds can
   be traded but not withdrawn, and
