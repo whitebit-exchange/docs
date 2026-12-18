@@ -6162,7 +6162,9 @@ paths:
       description: |
         The endpoint returns list of current user [sub-accounts](/glossary#sub-account).
 
-        A sub-account created with `email` shows `status` `active` once the end user has set the password from the invitation email; until then `userId` is `null`. Poll this endpoint for `active` before editing the sub-account's permissions, creating its API key or requesting its KYC URL. A sub-account created without an email (`shareKyc: true`) is `active` from the first call.
+        A sub-account created with `email` has `status` `unconfirmed` until the end user sets a password from the invitation email, then `active`; until then `userId` is `null`. The invitation link expires after three days and can be re-sent on whitebit.com only, not through the API, so the sub-account stays `unconfirmed` until the end user uses a valid link. A sub-account created without an email (`shareKyc: true`) is `active` from the first call. The invitation flow is described in the notes of [Create Sub-Account](/api-reference/sub-accounts/create-sub-account).
+
+        While `status` is `unconfirmed`, sub-account balances, transfers, transfer history and the KYC URL return `422` with "Account is not confirmed", and [Edit Sub-Account](/api-reference/sub-accounts/edit-sub-account) is refused. Poll this endpoint for `active` before editing the sub-account's permissions, creating its API key or requesting its KYC URL.
 
         <Warning>
         Rate limit: 1000 requests/10 sec.
@@ -9998,7 +10000,10 @@ components:
           example: "s***@example.com"
         status:
           type: string
-          description: "Sub-account status. In List of Sub-Accounts, `active` once the end user of a sub-account created with `email` has set the password; a sub-account created without an email (`shareKyc: true`) is `active` from the first list call"
+          description: "Sub-account status. `unconfirmed` for a sub-account created with `email` until the end user sets a password from the invitation email, then `active`. A sub-account created without an email (`shareKyc: true`) is `active` from the first list call. The invitation link expires after three days and can be re-sent on whitebit.com only; see the notes of [Create Sub-Account](/api-reference/sub-accounts/create-sub-account)"
+          enum:
+            - unconfirmed
+            - active
           example: "active"
         color:
           type: string
