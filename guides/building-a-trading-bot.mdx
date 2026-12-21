@@ -181,7 +181,7 @@ def send_request(path, data=None):
     data = dict(data or {})
     data["request"] = path
     data["nonce"] = _next_nonce()
-    data_json = json.dumps(data)
+    data_json = json.dumps(data, separators=(",", ":"))
     payload_b64 = base64.b64encode(data_json.encode()).decode()
     signature = hmac.new(
         API_SECRET.encode(), payload_b64.encode(), hashlib.sha512
