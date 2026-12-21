@@ -2,7 +2,7 @@
  * Renders the rate limits section text for a WebSocket channel page.
  *
  * Props:
- *   connectionsPerMinute        — number (e.g. 1000)
+ *   newConnectionsPerSecondPerIp — number (e.g. 100); not rendered, the rate-limits page states it
  *   orderPlacementsPer10Seconds — number (e.g. 10000), present on order-placement methods
  *   requestsPer10Seconds        — number (e.g. 12000), present on all other channels
  *   scope                       — 'account' on order-management pages: states the request
@@ -13,7 +13,7 @@
  * Used in MDX pages: <WsRateLimits {...channelMeta.rateLimits} />
  *                    <WsRateLimits {...channelMeta.rateLimits} scope="account" />
  */
-export const WsRateLimits = ({ connectionsPerMinute, orderPlacementsPer10Seconds, requestsPer10Seconds, scope }) => {
+export const WsRateLimits = ({ orderPlacementsPer10Seconds, requestsPer10Seconds, scope }) => {
   if (scope === 'account') {
     const isPlacement = orderPlacementsPer10Seconds !== undefined;
     const budget = isPlacement ? orderPlacementsPer10Seconds : requestsPer10Seconds;

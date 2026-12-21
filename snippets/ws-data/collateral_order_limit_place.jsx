@@ -46,7 +46,7 @@ export const channelOperations = [
 export const channelMeta = {
   "authRequired": true,
   "rateLimits": {
-    "connectionsPerMinute": 1000,
+    "newConnectionsPerSecondPerIp": 100,
     "orderPlacementsPer10Seconds": 10000
   },
   "errorCodes": [
