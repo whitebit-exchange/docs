@@ -92,6 +92,10 @@ paths:
         A market with an announced delisting carries the announced date in `delistedAt` and stays tradeable until the delisting runs. Once the delisting runs, the platform cancels the active orders on the market and drops the market from this response — [Query delisting and maintenance orders](/api-reference/trading/query-delisting-orders) is a signed request that returns the authenticated account's resulting spot order records. An announcement can be rescheduled or canceled, so treat `delistedAt` as the current plan rather than a settled fact and re-read the value on the next poll.
         </Note>
 
+        <Note>
+        `delistedAt` covers market delistings only. The field does not show an asset delisting — [Asset status list](/api-reference/market-data/asset-status-list) explains how to track one through `can_deposit` and `can_withdraw`.
+        </Note>
+
         <Warning>
         Rate limit 2000 requests/10 sec.
         </Warning>
@@ -193,7 +197,7 @@ paths:
                       type: integer
                       format: int64
                       nullable: true
-                      description: "Announced delisting date as a Unix timestamp in seconds. `null` when no delisting is announced for the market. The field is always present in the response."
+                      description: "Announced delisting date as a Unix timestamp in seconds. `null` when no delisting is announced for the market. The field is always present in the response. The field covers market delistings only: the date is the one WhiteBIT announced for removing that market, and an asset delisting does not appear in this field."
                       example: 1786752000
                     tickSize:
                       type: string
