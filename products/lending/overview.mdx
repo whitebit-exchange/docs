@@ -52,6 +52,8 @@ The Crypto Lending API supports two plan types with distinct yield mechanics.
   with `"You don't have permission to use this endpoint. Please contact support for more details"`.
 
   With a sub-account's API key (`type: 2`), these endpoints operate on that sub-account's own Main balance. Lending is not enabled on sub-accounts by default and is enabled per sub-account on request; see [YaaS integration](/guides/yaas-integration#prerequisites).
+
+  Until lending is enabled on the sub-account, the endpoints can return HTTP `451` with `"not permitted in your country"` to requests signed with that sub-account's key. On a sub-account this `451` means lending is off for that sub-account. It does not mean the IP address or the KYC country is restricted. If the main account's key works from the same IP address, the cause is the sub-account's lending access. To fix it, request lending enablement for the sub-account through the account manager and retry. The API key and the IP whitelist need no change. Do not confuse it with `403`, which the same endpoints return when the account has no Crypto Lending permission at all.
 </Note>
 
 ## Technical Overview
