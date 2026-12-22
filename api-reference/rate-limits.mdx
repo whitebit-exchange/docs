@@ -67,6 +67,26 @@ The following errors are returned by private REST endpoints when the request sig
   rows={authErrors}
 />
 
+## Order placement error 10006
+
+REST order placement can return HTTP `422` with code `10006` while the platform checks the account's trading restrictions:
+
+```json
+{
+  "code": "10006",
+  "message": "Validation failed",
+  "errors": {
+    "error": ["We could not verify trading restrictions for your account. Please contact support."]
+  }
+}
+```
+
+The error is a temporary, platform-side lock. It does not mean that the account is restricted or that the API key is invalid, and it is separate from the regional refusals `10007`–`10010`, which [WebSocket Order Management](/websocket/order-management/overview#regional-availability) documents.
+
+Order placement returns `10006` on spot, collateral and futures order endpoints, including bulk and OCO orders. Withdrawal endpoints never return it.
+
+Retry the request after a short delay with exponential backoff, as in [Exponential backoff](#exponential-backoff). Do not treat the account or the API key as invalid. Contact support only if the error persists after the retries.
+
 ## HTTP status codes
 
 <ConceptTable
@@ -87,7 +107,8 @@ The following errors are returned by private REST endpoints when the request sig
 | Rate limit (`429` without a nonce error message) | Yes | Exponential backoff: start at 1s, double on each retry, cap at 30s. Add jitter. |
 | Nonce error (`429` with a nonce error message) | Yes | Resend at once with a new, higher nonce. Do not back off. |
 | Authentication error | No | Fix the root cause: check API key validity, signature computation, and header names. |
-| Validation error | No | Fix the request parameters. Read the `errors` field for field-level feedback. |
+| Validation error (any code except `10006`) | No | Fix the request parameters. Read the `errors` field for field-level feedback. |
+| Order placement error `10006` (`422`) | Yes | Exponential backoff, as for a rate limit. The lock is temporary and platform-side; the account and the API key are not at fault. Contact support only if it persists after the retries. See [Order placement error 10006](#order-placement-error-10006). |
 | Insufficient balance | No | Check the account balance and wait for pending operations to settle. For a conversion, transfer the source currency to the Trade balance; see [Convert balances](/platform/convert#balances). |
 | Server error (5xx) on a read-only request | Yes | Exponential backoff. If persistent, check platform status. |
 | Timeout or server error on order creation | Only after a check | The exchange may have placed the order. Look the order up by its `clientOrderId` and resend only as described in [Order lookup after a lost response](/guides/client-order-id#order-lookup-after-a-lost-response). |
