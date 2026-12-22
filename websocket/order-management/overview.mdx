@@ -284,11 +284,11 @@ The request limits are per account, not per connection: order placements count a
 
 Order placement over WebSocket is available on the global platform only; the EU platform is not yet supported. Once available in a region, the region of the authorized connection decides which trading types — spot, margin, futures — and which individual markets are reachable. On this transport the region is carried by the authorization token; no per-request override exists.
 
-Region checks run before market and balance validation, so a region error masks any other problem with the request. When an order is rejected with one of the codes `10007`–`10010`, nothing else about it was evaluated. Code `10006` is not a region refusal: see its row. REST order placement returns the same condition as HTTP `422`; see [Order placement error 10006](/api-reference/rate-limits#order-placement-error-10006).
+Region checks run before market and balance validation, so a region error masks any other problem with the request. When an order is rejected with one of the codes below, nothing else about it was evaluated. REST order placement returns code `10006` as HTTP `422` with a different message; see [Order placement error 10006](/api-reference/rate-limits#order-placement-error-10006).
 
 | Code | Message | Condition |
 |------|---------|-----------|
-| `10006` | `region is unknown or not supported` | A temporary, platform-side lock while the account's trading restrictions are checked. The account is not restricted or invalid. Retry after a short delay with exponential backoff; contact support only if the error persists. Distinct from the regional refusals `10007`–`10010`. Order placement only |
+| `10006` | `region is unknown or not supported` | The trading region of the account could not be verified or is not supported. The check can fail temporarily on the platform side: retry a few times after a short delay with exponential backoff, and contact support if the error persists |
 | `10007` | `futures trading is not available in your region` | Futures disabled for the region |
 | `10008` | `margin trading is not available in your region` | Margin disabled for the region |
 | `10009` | `spot trading is not available in your region` | Spot disabled for the region |
