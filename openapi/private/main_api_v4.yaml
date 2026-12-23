@@ -5899,12 +5899,14 @@ paths:
         Until the end user activates a sub-account created with `email`, sub-account balances, transfers, transfer history and the [KYC URL](/api-reference/sub-accounts/kyc-url) return `422` with "Account is not confirmed". Create the sub-account's API key once [List of Sub-Accounts](/api-reference/sub-accounts/list-of-sub-accounts) shows its `status` as `active`. Activation is a separate step from KYC: transfers from the main account to a sub-account created with `shareKyc: false` are refused until the end user's KYC is approved.
         </Note>
 
-        On a request with `email`, `spotEnabled` and `collateralEnabled` are kept after activation. Set `depositsEnabled` and `withdrawsEnabled` with [Edit Sub-Account](/api-reference/sub-accounts/edit-sub-account) once [List of Sub-Accounts](/api-reference/sub-accounts/list-of-sub-accounts) shows the sub-account's `status` as `active`; Edit is refused before activation. Send the sub-account's `alias` and the full `permissions` object: `spotEnabled` and `collateralEnabled` with the values used at creation, plus `depositsEnabled` and `withdrawsEnabled`. With `shareKyc: true` and no `email`, `spotEnabled` and `collateralEnabled` apply at creation, and `depositsEnabled` and `withdrawsEnabled` go in the same request. See [FAQ](/faq).
+        On a request with `email`, `spotEnabled` and `collateralEnabled` are kept after activation. Set `depositsEnabled` and `withdrawsEnabled` with [Edit Sub-Account](/api-reference/sub-accounts/edit-sub-account) once [List of Sub-Accounts](/api-reference/sub-accounts/list-of-sub-accounts) shows the sub-account's `status` as `active`; Edit is refused before activation. Send the sub-account's `alias` and the full `permissions` object: `spotEnabled` and `collateralEnabled` with the values used at creation, plus `depositsEnabled` and `withdrawsEnabled`. With `shareKyc: true` and no `email`, the request accepts `depositsEnabled` and `withdrawsEnabled` together with `spotEnabled` and `collateralEnabled`. See [FAQ](/faq).
+
+        The create, edit and list calls for sub-accounts do not return either flag: `permissions` in responses holds only `spotEnabled` and `collateralEnabled`, although WhiteBIT applies both flags.
+
+        `depositsEnabled` and `withdrawsEnabled` have no effect until WhiteBIT enables sub-account deposits and withdrawals for the main account; without that, both flags are ignored. The API cannot turn this on, so the partner requests it from the assigned account manager.
 
         <Note>
-        Crypto deposits to sub-accounts are disabled by default. Enablement for the account is not
-        available via API. To request it, contact the assigned account manager.
-        Once enabled, a sub-account generates deposit addresses through the standard
+        Crypto deposits to sub-accounts are disabled by default. Once enabled for the main account, a sub-account generates deposit addresses through the standard
         [deposit-address endpoint](/api-reference/account-wallet/get-cryptocurrency-deposit-address)
         using its own `type: 2` API key, after `/api/v4/main-account/address` is enabled on the key with
         [Edit Sub-Account API Key](/api-reference/sub-accounts/edit-sub-account-api-key) (every URL group starts switched off on a new key).
@@ -6083,6 +6085,14 @@ paths:
         Use this endpoint to set `depositsEnabled` and `withdrawsEnabled` on a sub-account created with `email`, once [List of Sub-Accounts](/api-reference/sub-accounts/list-of-sub-accounts) shows the sub-account's `status` as `active`. The endpoint refuses the edit before activation. Send the sub-account's `alias` and the full `permissions` object: `spotEnabled` and `collateralEnabled` with the values used at creation, plus `depositsEnabled` and `withdrawsEnabled`.
 
         <Warning>
+        An omitted `depositsEnabled` or `withdrawsEnabled` falls back to off. An edit that only renames the sub-account or changes `spotEnabled` silently switches deposits and withdrawals off. Always send the `alias` and all four flags.
+        </Warning>
+
+        `depositsEnabled` and `withdrawsEnabled` have no effect until WhiteBIT enables sub-account deposits and withdrawals for the main account; without that, both flags are ignored. The API cannot turn this on, so the partner requests it from the assigned account manager.
+
+        The create, edit and list calls for sub-accounts do not return either flag: `permissions` in responses holds only `spotEnabled` and `collateralEnabled`, although WhiteBIT applies both flags.
+
+        <Warning>
         Rate limit: 1000 requests/10 sec.
         </Warning>
         
@@ -6163,6 +6173,8 @@ paths:
         The endpoint returns list of current user [sub-accounts](/glossary#sub-account).
 
         A sub-account created with `email` shows `status` `active` once the end user has set the password from the invitation email; until then `userId` is `null`. Poll this endpoint for `active` before editing the sub-account's permissions, creating its API key or requesting its KYC URL. A sub-account created without an email (`shareKyc: true`) is `active` from the first call.
+
+        The create, edit and list calls for sub-accounts do not return either flag: `permissions` in responses holds only `spotEnabled` and `collateralEnabled`, although WhiteBIT applies both flags.
 
         <Warning>
         Rate limit: 1000 requests/10 sec.
@@ -9990,7 +10002,7 @@ components:
               example: "verified"
         permissions:
           type: object
-          description: "Sub-account permissions"
+          description: "Sub-account permissions. The create, edit and list calls for sub-accounts do not return either flag: `permissions` in responses holds only `spotEnabled` and `collateralEnabled`, although WhiteBIT applies both flags."
           properties:
             spotEnabled:
               type: boolean

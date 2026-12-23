@@ -3,6 +3,8 @@ title: "FAQ"
 description: "Find answers to common questions about the WhiteBIT API, trading, deposits and withdrawals, webhooks, institutional onboarding, compliance, and integration."
 ---
 import RegionHostRest from '/snippets/region-host-rest.mdx';
+import SubAccountFlagPrecondition from '/snippets/text/sub-account-flag-precondition.mdx';
+import SubAccountFlagsNotReturned from '/snippets/text/sub-account-flags-not-returned.mdx';
 
 <RegionHostRest />
 
@@ -291,7 +293,13 @@ A sub-account created with an email address (dedicated KYC, `shareKyc: false`) i
 
 On a create request with an email, `spotEnabled` and `collateralEnabled` are kept after activation. Set `depositsEnabled` and `withdrawsEnabled` with [`POST /api/v4/sub-account/edit`](/api-reference/sub-accounts/edit-sub-account) once the sub-account's `status` is `active`; the edit is refused before activation. Send the sub-account's `alias` and the full `permissions` object: `spotEnabled` and `collateralEnabled` with the values used at creation, plus `depositsEnabled` and `withdrawsEnabled`. Send the full `permissions` object on every later edit too: flags omitted from an edit request are turned off without a warning.
 
-A sub-account created with `shareKyc: true` and no email is active at creation, and its `spotEnabled` and `collateralEnabled` permissions apply at once; `depositsEnabled` and `withdrawsEnabled` go in the same create request. A request with an email starts the invitation flow even with `shareKyc: true`. See the [Sub-account integration guide](/guides/sub-account-integration) for the full flow.
+A sub-account created with `shareKyc: true` and no email is active at creation, and its `spotEnabled` and `collateralEnabled` permissions apply at once; `depositsEnabled` and `withdrawsEnabled` go in the same create request. A request with an email starts the invitation flow even with `shareKyc: true`.
+
+<SubAccountFlagPrecondition />
+
+<SubAccountFlagsNotReturned />
+
+See the [Sub-account integration guide](/guides/sub-account-integration) for the full flow.
 </Accordion>
 </AccordionGroup>
 
