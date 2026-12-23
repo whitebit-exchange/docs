@@ -6,6 +6,18 @@ description: "Track updates, improvements, and fixes to the WhiteBIT API platfor
 
 
 <Update label="Coming soon">
+## Bulk limit order: request order and `stopOnFail`
+**`POST /api/v4/order/bulk` and `POST /api/v4/order/collateral/bulk` return items in request order and reject a non-object item before placing any order**
+
+Item *i* of the response belongs to order *i* of the request. A request with an item of `orders` that is not a JSON object returns HTTP 422 with code `30` and places no order. With `stopOnFail=true`, orders are placed one at a time, and no order after the first failed one reaches the trading engine. Processing also stops when 10 seconds have passed since the first order was sent; the last item then carries the error message `Bulk processing time limit exceeded`, and the orders from that item on are not placed.
+
+<CardGroup cols={2}>
+  <Card title="Bulk limit order" href="/api-reference/trading/bulk-limit-order" icon="layer-group" horizontal/>
+  <Card title="Collateral bulk limit order" href="/api-reference/trading/collateral-bulk-limit-order" icon="layer-group" horizontal/>
+</CardGroup>
+</Update>
+
+<Update label="Coming soon">
 ## Closing a position despite trading restrictions
 **`POST /api/v4/collateral-account/position/close` closes a position whose market the account can no longer trade**
 

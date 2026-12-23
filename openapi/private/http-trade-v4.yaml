@@ -547,7 +547,7 @@ paths:
       summary: Collateral bulk limit order
       operationId: createCollateralBulkOrder
       description: |
-        The endpoint creates multiple collateral [limit orders](/glossary#limit-order) in a single request. Each order in the `orders` array is validated and processed individually. The `stopOnFail` parameter controls whether processing stops at the first failure or continues through all orders. The response array contains a result or error object for each submitted order, in the same order as the request.
+        The endpoint creates multiple collateral [limit orders](/glossary#limit-order) in a single request. Each order in the `orders` array is validated and processed individually. The `stopOnFail` parameter controls whether processing stops at the first failure or continues through all orders. The response array contains a result or error object for each processed order, in the same order as the request. Every item of `orders` must be a JSON object: a request with any other item returns HTTP 422 and places no order.
 
         **Price and amount steps:** from September 18, 2026, the `price` of each order and any attached `stopLoss` or `takeProfit` price must be multiples of the market `tickSize`, and its `amount` a multiple of `stepSize`. See [Price and amount steps](/concepts/markets#price-and-amount-steps).
 
@@ -672,7 +672,7 @@ paths:
                   description: |
                     Controls how the bulk order processor handles failures.
 
-                    When true: Processing stops at the first order that fails validation or execution. Only orders up to (but not including) the failed order are processed.
+                    When true: orders are placed one at a time, in request order, and processing stops at the first order that fails validation or execution. The failed order gets the last item of the response, and no order after it is sent. Processing also stops when 10 seconds have passed since the first order was sent: no further order is sent, and the last item, for the first order not sent, has `result` set to `null` and the error message `Bulk processing time limit exceeded`. The orders from that item on are not placed.
 
                     When false (default): All orders in the bulk request are processed regardless of individual failures. Each order result is returned in the response array.
                   example: true
@@ -931,6 +931,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                ordersItem30:
+                  summary: "An item of orders is not a JSON object"
+                  value:
+                    code: 30
+                    message: Validation failed
+                    errors:
+                      orders:
+                      - invalid orders format
         '503':
           description: Service temporarily unavailable
 
@@ -5533,7 +5542,7 @@ paths:
       summary: Bulk limit order
       operationId: createBulkLimitOrder
       description: |
-        The endpoint creates bulk [limit trading orders](/glossary#limit-order). Each order in the batch follows the same validation rules as a single limit order. The `stopOnFail` parameter controls whether processing stops at the first failure or continues through all orders. The response contains a result-or-error pair for each submitted order.
+        The endpoint creates bulk [limit trading orders](/glossary#limit-order). Each order in the batch follows the same validation rules as a single limit order. The `stopOnFail` parameter controls whether processing stops at the first failure or continues through all orders. The response contains a result-or-error pair for each processed order, in the same order as the request. Every item of `orders` must be a JSON object: a request with any other item returns HTTP 422 and places no order.
 
         **Price and amount steps:** from September 18, 2026, the `price` of each order must be a multiple of the market `tickSize` and its `amount` a multiple of `stepSize`. See [Price and amount steps](/concepts/markets#price-and-amount-steps).
 
@@ -5580,7 +5589,7 @@ paths:
                   description: |
                     Controls how the bulk order processor handles failures.
 
-                    When true: Processing stops at the first order that fails validation or execution. Only orders up to (but not including) the failed order are processed.
+                    When true: orders are placed one at a time, in request order, and processing stops at the first order that fails validation or execution. The failed order gets the last item of the response, and no order after it is sent. Processing also stops when 10 seconds have passed since the first order was sent: no further order is sent, and the last item, for the first order not sent, has `result` set to `null` and the error message `Bulk processing time limit exceeded`. The orders from that item on are not placed.
 
                     When false (default): All orders in the bulk request are processed regardless of individual failures. Each order result is returned in the response array.
                   example: true
@@ -5622,7 +5631,7 @@ paths:
       responses:
         '200':
           description: |
-            Orders processed. The request returns HTTP 200 even when some orders fail. The response is an array with one item per submitted order; each item contains a `result` (order created) and an `error`. A successful item has an empty `error` object (`{}`).
+            Orders processed. The request returns HTTP 200 even when some orders fail. The response is an array with one item per processed order, in request order: one item per submitted order when `stopOnFail` is `false`, and items up to the order where processing stopped when `stopOnFail` is `true`. Each item contains a `result` (order created) and an `error`. A successful item has an empty `error` object (`{}`).
 
             A failed item carries an `error` object in the standard error shape. Items do not carry an HTTP status. Per-item error codes are the same as the HTTP 422 codes of [Create limit order](/api-reference/trading/create-limit-order), plus trading engine codes. When the trading engine rejects an item, the item's `message` is `Inner validation failed`.
           content:
@@ -5640,6 +5649,35 @@ paths:
                         errors:
                           retail:
                             - The RPI and Retail flags cannot be combined in the same request
+                stopOnFailTimeLimit:
+                  summary: "stopOnFail=true: the 10-second limit was reached before the second order"
+                  value:
+                    - result:
+                        orderId: 4180284841
+                        clientOrderId: "order-1"
+                        market: BTC_USDT
+                        side: buy
+                        type: limit
+                        timestamp: 1595792396.165973
+                        dealMoney: "800"
+                        dealStock: "0.02"
+                        amount: "0.02"
+                        left: "0"
+                        dealFee: "0.8"
+                        price: "40000"
+                        postOnly: false
+                        ioc: false
+                        status: FILLED
+                        stp: "no"
+                        rpi: false
+                      error: {}
+                    - result: null
+                      error:
+                        code: 0
+                        message: Bulk processing time limit exceeded
+                        errors:
+                          error:
+                            - Bulk processing time limit exceeded
         '400':
           description: |
             The trading engine rejected the request.
@@ -5685,6 +5723,14 @@ paths:
                     errors:
                       orders:
                       - The orders must be an array.
+                ordersItem30:
+                  summary: "An item of orders is not a JSON object"
+                  value:
+                    code: 30
+                    message: Validation failed
+                    errors:
+                      orders:
+                      - invalid orders format
                 amount30:
                   summary: "Amount field is required"
                   value:
