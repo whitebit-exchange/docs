@@ -4345,7 +4345,7 @@ paths:
         </Note>
 
         <Warning>
-        After a `400` with code `0` or any `5xx`, the conversion may have executed. Look up the `quoteId` in [Convert History](/api-reference/convert/convert-history) before converting the same funds again; a record means the conversion executed.
+        After a `400` with code `0` or any `5xx`, the conversion may have executed. Look up the `quoteId` in [Convert History](/api-reference/convert/convert-history) before converting the same funds again; a record means the conversion executed. A missing record does not prove that the conversion failed: the record can take a short time to appear, with no guaranteed window, so treat the outcome as open and look the `quoteId` up again.
         </Warning>
 
         <Warning>
@@ -4508,7 +4508,7 @@ paths:
         </Note>
 
         <Warning>
-        After a `500` or a `502`, the conversion may have executed, and a retry with a new key can convert a second time. Check [Convert History](/api-reference/convert/convert-history) before converting again: a record means the conversion executed and the converted amount is on the trade balance.
+        After a `500` or a `502`, the conversion may have executed, and a retry with a new key can convert a second time. Check [Convert History](/api-reference/convert/convert-history) before converting again: a record means the conversion executed and the converted amount is on the trade balance. A missing record does not prove that the conversion failed: the record can take a short time to appear, with no guaranteed window, so treat the outcome as open and check again before converting.
         </Warning>
 
         <Note>
@@ -4700,10 +4700,10 @@ paths:
                       from: ["Conversion markets not available"]
         '500':
           description: |
-            The API timed out before the conversion service returned an outcome, and the conversion can still complete. With an idempotency key, resend the identical request with the same key: the endpoint returns the recorded response, or `409` while the conversion is still running. If processing stops without recording an outcome, the claim on the key lapses after 60 seconds, and a retry with the same key can then convert a second time. Check [Convert History](/api-reference/convert/convert-history) by time window, pair, and amounts before any resend that comes more than 60 seconds after the first request. Without a key, search [Convert History](/api-reference/convert/convert-history) by time window, pair, and amounts before converting again.
+            The API timed out before the conversion service returned an outcome, and the conversion can still complete. With an idempotency key, resend the identical request with the same key: the endpoint returns the recorded response, or `409` while the conversion is still running. If processing stops without recording an outcome, the claim on the key lapses after 60 seconds, and a retry with the same key can then convert a second time. Check [Convert History](/api-reference/convert/convert-history) by time window, pair, and amounts before any resend that comes more than 60 seconds after the first request. Without a key, search [Convert History](/api-reference/convert/convert-history) by time window, pair, and amounts before converting again. A missing record leaves the outcome open: the record has no guaranteed window to appear.
         '502':
           description: |
-            The conversion service returned no outcome, and the conversion may have executed. A retry with the same key returns the same `502`; a retry with a new key can convert a second time. Search Convert History by time window, pair, and amounts before converting again. A record means the conversion executed. The error text in `errors.request` is not part of the contract and does not change the instruction.
+            The conversion service returned no outcome, and the conversion may have executed. A retry with the same key returns the same `502`; a retry with a new key can convert a second time. Search Convert History by time window, pair, and amounts before converting again. A record means the conversion executed. A missing record leaves the outcome open: the record has no guaranteed window to appear. The error text in `errors.request` is not part of the contract and does not change the instruction.
           content:
             application/json:
               schema:
@@ -4732,7 +4732,7 @@ paths:
 
         The endpoint does not filter by idempotency key. Filter by `quoteId`, time window, or pair; the `quoteId` filter accepts the `id` returned by [Convert Auto Confirm](/api-reference/convert/convert-auto-confirm).
 
-        The platform writes the record when the conversion executes, so a conversion that executed appears in the history at once.
+        A conversion executes [atomically](/glossary#atomic-execution), but its record in Convert History is written separately and can take a short time to appear, for example under high load or after an uncertain response. There is no guaranteed window for the record to appear. A missing record therefore does not prove that the conversion failed: treat the outcome as open and look up the `quoteId` again before converting the same funds.
 
         <Warning>
         Rate limit: 10000 requests/10 sec.
