@@ -5764,6 +5764,14 @@ paths:
 
         **Amount step:** from September 18, 2026, `amount` on a sell order must be a multiple of the market `stepSize`. A buy order carries the quote-currency total in `amount`, so the step does not apply to it. See [Price and amount steps](/concepts/markets#price-and-amount-steps).
 
+        **Buy orders and the available balance:**
+        - A buy `amount` with at most `moneyPrec` decimal places goes to the matching engine as sent, with no balance check first, so a buy for the whole available quote balance is placed for the full amount.
+        - When the matching engine rejects a buy for insufficient balance and `amount` equals the available balance, the endpoint resends the order once with `amount / (1 + taker fee)`, truncated to `moneyPrec` decimal places, where the taker fee is the account's taker fee for the market. A `200` response then carries the smaller amount.
+        - A buy `amount` with more decimal places than `moneyPrec` is compared with the available balance before the order is sent. An `amount` equal to the balance goes to the matching engine reduced by the taker fee in the same way. An `amount` above the balance returns `422` with code `37`, and an `amount` below the balance returns `422` with code `32`.
+        - Validation errors, such as an amount below `minTotal`, are returned before an insufficient-balance error.
+        - Insufficient balance on a buy returns `422` with code `37`. A sell keeps the matching engine's code `10`.
+        - A `503` response with code `10012` means the endpoint could not read the balance, and no order was placed. Resend the request with a new nonce.
+
         <Warning>
         Rate limit: 10000 requests/10 sec.
         </Warning>
@@ -5878,13 +5886,44 @@ paths:
                       clientOrderId:
                       - ClientOrderId field should contain only latin letters, numbers and dashes.
         '422':
-          description: Request validation failed
+          description: |
+            Request validation failed
+
+            Error codes:
+            - `10` - insufficient balance for a sell order
+            - `32` - amount validation failed
+            - `37` - insufficient balance for a buy order
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                balance37:
+                  summary: "Not enough balance for a buy order"
+                  value:
+                    code: 37
+                    message: Validation failed
+                    errors:
+                      amount:
+                      - Not enough balance.
         '503':
-          description: Service temporarily unavailable
+          description: |
+            Service temporarily unavailable
+
+            Code `10012` on a buy order: the endpoint could not read the available balance, either after the matching engine rejected the order for insufficient balance or before sending an `amount` with more decimal places than `moneyPrec`. No order was placed. Resend the request with a new nonce. Code `10012` can also come from authentication on any private endpoint; see [HTTP status codes](/api-reference/rate-limits#http-status-codes).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                requestNotSent10012:
+                  summary: "The request was not sent"
+                  value:
+                    code: 10012
+                    message: The request was not sent. Please retry.
+                    errors:
+                      error:
+                      - The request was not sent. Please retry.
 
   /api/v4/order/stock_market:
     post:
@@ -6170,6 +6209,14 @@ paths:
 
         **Price and amount steps:** from September 18, 2026, `activation_price` must be a multiple of the market `tickSize` on both sides. `amount` on a sell order must be a multiple of `stepSize`; a buy order carries the quote-currency total in `amount`, so the step does not apply to it. See [Price and amount steps](/concepts/markets#price-and-amount-steps).
 
+        **Buy orders and the available balance:**
+        - A buy `amount` with at most `moneyPrec` decimal places goes to the matching engine as sent, with no balance check first, so a buy for the whole available quote balance is placed for the full amount.
+        - When the matching engine rejects a buy for insufficient balance and `amount` equals the available balance, the endpoint resends the order once with `amount / (1 + taker fee)`, truncated to `moneyPrec` decimal places. A `200` response then carries the smaller amount.
+        - A buy `amount` with more decimal places than `moneyPrec` is compared with the available balance before the order is sent: equal to the balance, the order goes out reduced by the taker fee; above the balance, the endpoint returns `422` with code `37`; below the balance, `422` with code `32`.
+        - Validation errors, such as an invalid `activation_price` or an amount below `minTotal`, are returned before an insufficient-balance error.
+        - Insufficient balance on a buy returns `422` with code `37`. A sell keeps the matching engine's code `10`.
+        - A `503` response with code `10012` means the endpoint could not read the balance, and no order was placed. Resend the request with a new nonce.
+
         <Warning>
         Rate limit: 10000 requests/10 sec.
         </Warning>
@@ -6197,10 +6244,12 @@ paths:
             Inner validation failed
 
             Error codes:
+            - `10` - insufficient balance for a sell order
             - `30` - default validation error code
             - `31` - market validation failed
             - `32` - amount validation failed
             - `36` - clientOrderId validation failed
+            - `37` - insufficient balance for a buy order
           content:
             application/json:
               schema:
@@ -6301,8 +6350,32 @@ paths:
                     errors:
                       amount:
                       - Amount should be greater than 0.
+                balance37:
+                  summary: "Not enough balance for a buy order"
+                  value:
+                    code: 37
+                    message: Validation failed
+                    errors:
+                      amount:
+                      - Not enough balance.
         '503':
-          description: Service temporarily unavailable
+          description: |
+            Service temporarily unavailable
+
+            Code `10012` on a buy order: the endpoint could not read the available balance, either after the matching engine rejected the order for insufficient balance or before sending an `amount` with more decimal places than `moneyPrec`. No order was placed. Resend the request with a new nonce. Code `10012` can also come from authentication on any private endpoint; see [HTTP status codes](/api-reference/rate-limits#http-status-codes).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                requestNotSent10012:
+                  summary: "The request was not sent"
+                  value:
+                    code: 10012
+                    message: The request was not sent. Please retry.
+                    errors:
+                      error:
+                      - The request was not sent. Please retry.
 
   /api/v4/order/cancel:
     post:
