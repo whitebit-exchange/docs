@@ -10249,15 +10249,29 @@ components:
           example: "0.5"
         currentLtv:
           type: string
+          description: |
+            Current loan-to-value (LTV) ratio, in percent. The value is recalculated every minute.
+
+            Formula: `currentLtv = (loanAmountInUsdt / totalCollateralValue) × 100`.
+
+            - `loanAmountInUsdt` is the outstanding borrowed principal. A borrowed asset other than USDT is converted to USDT at `last_price`.
+            - `totalCollateralValue` is the USDT equivalent of the following balances, summed across the main account and all its sub-accounts:
+              - Main balance.
+              - Trade (spot) balance, including funds locked in orders.
+              - Free Collateral balance, excluding borrowed and margin-locked funds.
+
+            Each asset is valued at `amount × collateral weight × last_price` in USDT, using the weights in the [collateral weight table](https://whitebit.com/trading-data/collateral-weight). An asset that is not in the table has a weight of `0` and adds nothing to `totalCollateralValue`.
           example: "25"
         initialLtv:
           type: string
           example: "60"
         marginCallLtv:
           type: string
+          description: "Margin call threshold, in percent. When `currentLtv` reaches or exceeds this value, the account owner receives an email alert and has 24 hours to bring the LTV back down. A reminder is sent 1 hour before the deadline."
           example: "75"
         liquidationLtv:
           type: string
+          description: "Liquidation threshold, in percent. When `currentLtv` reaches or exceeds this value, the credit line becomes subject to liquidation in accordance with the institutional loan agreement. Liquidation is an operational risk procedure, and the matching engine does not carry it out instantly."
           example: "85"
         createdAt:
           type: integer
