@@ -20,18 +20,22 @@ export const errorCodes = [
 ];
 
 export const authErrors = [
-  { message: "Payload not provided.", cause: "X-TXC-PAYLOAD header missing or empty", resolution: "Include the base64-encoded request body as X-TXC-PAYLOAD" },
+  { message: "ID not provided.", cause: "HTTP 400, code 1. X-TXC-APIKEY header sent with an empty value", resolution: "Send the public API key as the X-TXC-APIKEY value" },
+  { message: "Payload not provided.", cause: "HTTP 400, code 2. X-TXC-PAYLOAD header missing or empty", resolution: "Include the base64-encoded request body as X-TXC-PAYLOAD" },
+  { message: "Signature not provided.", cause: "HTTP 400, code 3. X-TXC-SIGNATURE header missing or empty", resolution: "Include the hex-encoded HMAC-SHA512 signature of the payload as X-TXC-SIGNATURE" },
   { message: "Nonce must be greater than the previous one.", cause: "HTTP 429, code 0. Without nonceWindow, the nonce is not greater than the last nonce used with this API key", resolution: "Resend the request with a new, higher nonce. This is not a rate limit, so do not back off" },
   { message: "Your nonce is more than 5 seconds lesser than the current nonce.", cause: "HTTP 429, code 0. With nonceWindow set to true, the nonce is more than 5 seconds from the server time", resolution: "Synchronize the system clock and resend the request with the current Unix time in milliseconds as the nonce" },
   { message: "This nonce is already been used.", cause: "HTTP 429, code 0. With nonceWindow set to true, the nonce was already used with this API key", resolution: "Resend the request with a new nonce" },
   { message: "Invalid ip address.", cause: "HTTP 401, code 3. The request came from an IP address that is not on the API key's whitelist. The request switches the API key off at once", resolution: "Route requests through a static IP address on the whitelist, or add every address the server can use (exact addresses only, up to 50 per key). Then re-enable the key in API settings. See IP whitelist violations in Authentication" },
   { message: "This action is unauthorized. Enable your key in API settings.", cause: "HTTP 412, code 2. The API key is switched off: it was disabled in API settings, deactivated after 14 days of inactivity, or switched off by an earlier request from a non-listed IP address (401, code 3). Every request with the key fails, from any IP address, including a listed one", resolution: "Re-enable the key in API settings on the website. After the 14-day deactivation, Reset Sub-Account API Key also switches a sub-account key back on. If the logs show a 401 with code 3 before the first 412, fix the IP whitelist before re-enabling the key" },
   { message: "You don't have permission to use this endpoint.", cause: "Endpoint access is restricted", resolution: "Update endpoint access in API key settings" },
-  { message: "Invalid payload", cause: "Payload does not match the decoded value", resolution: "Ensure proper base64 encoding of the request body" },
+  { message: "Invalid rawPayload.", cause: "HTTP 400, code 9. X-TXC-PAYLOAD does not decode to the request body serialized as compact JSON (no whitespace)", resolution: "Serialize the request body as compact JSON and send the base64 encoding of that same string as X-TXC-PAYLOAD" },
   { message: "Unauthorized request.", cause: "Request signed incorrectly", resolution: "Verify the signature creation process" },
-  { message: "Nonce not provided.", cause: "Missing nonce in request body", resolution: "Include nonce in all requests" },
+  { message: "Nonce not provided.", cause: "HTTP 400, code 6. Missing nonce in request body", resolution: "Include nonce in all requests" },
+  { message: "Invalid nonce format. It should be a numeric.", cause: "HTTP 400, code 11. The nonce in the request body is not numeric", resolution: "Send the nonce as a number, such as the current Unix time in milliseconds" },
   { message: "Invalid nonceWindow.", cause: "nonceWindow is not a boolean", resolution: "Set nonceWindow to `true` or `false`" },
-  { message: "Request not provided.", cause: "Missing request path in body", resolution: "Include the request path in all requests" },
+  { message: "Request not provided.", cause: "HTTP 400, code 7. Missing request path in body", resolution: "Include the request path in all requests" },
+  { message: "Invalid request in body.", cause: "HTTP 400, code 8. The request path in the body does not match the endpoint URL", resolution: "Set request to the path of the endpoint called, for example `/api/v4/trade-account/balance`" },
   { message: "This user is blocked", cause: "HTTP 401, code 1. Using a sub-account key while the sub-account or its main account is blocked", resolution: "Do not retry the request. See Block Sub-Account in the API reference" },
   { message: "The request was not sent. Please retry.", cause: "HTTP 503, code 10012. A temporary failure prevented the API from loading the account behind the API key, so the API did not execute the request", resolution: "Resend the request with a new nonce after a short delay" },
 ];
