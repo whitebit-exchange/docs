@@ -54,7 +54,7 @@ All v4 endpoints return errors as JSON. The format differs between public and pr
 }
 ```
 
-The `code` value is unique only together with the HTTP status. For example, `code: 1` is a blocked user at `401`, a required two-factor step at `412` and a currency that cannot be withdrawn at `422`, and `code: 3` is an invalid IP address at `401` and an amount that is too small at `422`. Read the status and the code as a pair, as the [Authentication error reference](#authentication-error-reference) does.
+The `code` value does not identify an error on its own. For example, `code: 1` is a blocked user at `401` and a required two-factor step at `412`, and `code: 3` is an invalid IP address at `401`. The same HTTP status and code can also repeat across endpoints: `422` with `code: 3` is an amount that is too small on [Create withdraw request](/api-reference/account-wallet/create-withdraw-request) and not enough balance on [Transfer between balances](/api-reference/account-wallet/transfer-between-balances). Read the status and the code together with the `message` and `errors` fields, and use the error list on the endpoint's page, or the [Authentication error reference](#authentication-error-reference) for authentication errors.
 
 ## Authentication error reference
 
