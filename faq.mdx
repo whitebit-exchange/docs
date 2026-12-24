@@ -154,6 +154,12 @@ For endpoint details and response schema, see the [Asset status list](/api-refer
 The API uses "collateral" as a shared prefix for both Margin Trading (up to 10x leverage on spot pairs like `BTC_USDT`) and Futures Trading (up to 100x leverage on perpetual pairs like `BTC_PERP`). The market pair determines the product — not the endpoint path. All endpoints under `/api/v4/order/collateral/` and `/api/v4/collateral-account/` serve both products. See [Margin Trading](/products/margin/overview) and [Futures Trading](/products/futures/overview).
 </Accordion>
 
+<Accordion title="Spot and margin orders and fills on the same market">
+Spot and margin orders share market names, such as `BTC_USDT`. On WebSocket Account Streams, the order `type` separates the two: see [Order types](/websocket/account-streams/overview#order-types).
+
+A fill carries no order type. Match the order ID of the fill to the `type` of the order, or start each `clientOrderId` with a prefix that names the product: see [Attributing fills on a shared account](/guides/client-order-id#attributing-fills-on-a-shared-account). To keep spot and margin activity on separate accounts, use one [sub-account](/products/sub-accounts/overview) per product.
+</Accordion>
+
 <Accordion title="Minimum order sizes per market">
 Each market has a minimum order amount (`minAmount`) and minimum order value (`minTotal`). Retrieve these values from `GET /api/v4/public/markets` (spot) or `GET /api/v4/public/futures` (futures). Orders below the minimum are rejected. See [Markets & Trading Pairs](/concepts/markets).
 </Accordion>
@@ -185,7 +191,7 @@ See [Order Types — Reduce-only orders](/concepts/order-types#reduce-only-order
 
 <AccordionGroup>
 <Accordion title="API key security best practices">
-Store API keys securely using environment variables, restrict IP access, and use minimum required permissions. Never commit keys to version control.
+Store API keys securely using environment variables, restrict IP access, and use minimum required permissions. Never commit keys to version control. Separate keys do not separate balances, orders, or positions: see [API key scope](/api-reference/authentication#api-key-scope).
 
 For details, see the [Authentication guide](/api-reference/authentication). For comprehensive security guidance, see [Security Best Practices](/best-practices/security).
 </Accordion>
