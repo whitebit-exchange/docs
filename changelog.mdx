@@ -18,6 +18,29 @@ Item *i* of the response belongs to order *i* of the request. A request with an 
 </Update>
 
 <Update label="Coming soon">
+## Request not sent error on private endpoints
+**Private REST endpoints return `503` with code `10012` when the API did not execute the request**
+
+A private endpoint returns HTTP `503` with code `10012` and the message `The request was not sent. Please retry.` when a temporary failure prevents the API from loading the account behind the API key. The API rejects the request before executing it, so no order, cancellation, or other action takes place. Resend the request with a new nonce after a short delay. Market and stop-market buy orders also return code `10012` when the balance read fails, as the next entry describes.
+
+<CardGroup cols={2}>
+  <Card title="Rate limits and error codes" href="/api-reference/rate-limits#http-status-codes" icon="triangle-exclamation" horizontal/>
+</CardGroup>
+</Update>
+
+<Update label="Coming soon">
+## Market buy orders and the available balance
+**`POST /api/v4/order/market` and `POST /api/v4/order/stop_market` send a buy for the whole balance at the full amount**
+
+A buy `amount` with at most `moneyPrec` decimal places goes to the matching engine without a balance check first, so a buy for the whole available balance is no longer reduced by the taker fee in advance. When the matching engine rejects a buy for insufficient balance and `amount` equals the balance, the endpoint resends the order once reduced by the taker fee, so a `200` response can carry a smaller amount than requested. Insufficient balance on a buy returns `422` with code `37` instead of the matching engine code `10`, and validation errors such as an amount below `minTotal` or an invalid `activation_price` come before it. When the endpoint cannot read the balance, it returns `503` with code `10012` and places no order. Sell orders do not change.
+
+<CardGroup cols={2}>
+  <Card title="Create market order" href="/api-reference/trading/create-market-order" icon="cart-shopping" horizontal/>
+  <Card title="Create stop-market order" href="/api-reference/trading/create-stop-market-order" icon="cart-shopping" horizontal/>
+</CardGroup>
+</Update>
+
+<Update label="Coming soon">
 ## Closing a position despite trading restrictions
 **`POST /api/v4/collateral-account/position/close` closes a position whose market the account can no longer trade**
 
