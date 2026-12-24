@@ -69,6 +69,26 @@ The following errors are returned by private REST endpoints when the request sig
   rows={authErrors}
 />
 
+## Order placement error 10006
+
+REST order placement can return HTTP `422` with code `10006` when the trading region of the account could not be verified or is not supported:
+
+```json
+{
+  "code": 10006,
+  "message": "Validation failed",
+  "errors": {
+    "error": ["We could not verify trading restrictions for your account. Please contact support."]
+  }
+}
+```
+
+It is the same error on REST and WebSocket, and only the message differs: REST returns the text above, and WebSocket returns `region is unknown or not supported`. See [WebSocket Order Management](/websocket/order-management/overview#regional-availability). The error is separate from the regional refusals `10007`–`10010`.
+
+The check can fail temporarily on the platform side. For REST requests, retry a few times after a short delay with exponential backoff, as in [Exponential backoff](#exponential-backoff). Do not treat the account or the API key as invalid. Contact support if the error persists after the retries.
+
+The spot and collateral endpoints that create one order, and [Create collateral OCO order](/api-reference/trading/create-collateral-oco-order), return `10006` with HTTP `422`. [Bulk Limit Order](/api-reference/trading/bulk-limit-order) does not return `422` for it: a rejected item comes back with HTTP `200`, and its integer `code` is inside that item's `error` object. Withdrawal endpoints never return `10006`.
+
 ## HTTP status codes
 
 <ConceptTable
@@ -89,7 +109,8 @@ The following errors are returned by private REST endpoints when the request sig
 | Rate limit (`429` without a nonce error message) | Yes | Exponential backoff: start at 1s, double on each retry, cap at 30s. Add jitter. |
 | Nonce error (`429` with a nonce error message) | Yes | Resend at once with a new, higher nonce. Do not back off. |
 | Authentication error | No | Fix the root cause: check API key validity, signature computation, and header names. |
-| Validation error | No | Fix the request parameters. Read the `errors` field for field-level feedback. |
+| Validation error (any code except `10006`) | No | Fix the request parameters. Read the `errors` field for field-level feedback. |
+| Order placement error `10006` (`422`) | Yes, a few times | Exponential backoff, as for a rate limit. The region check can fail temporarily on the platform side. Do not treat the account or the API key as invalid. Contact support if it persists after the retries. See [Order placement error 10006](#order-placement-error-10006). |
 | Insufficient balance | No | Check the account balance and wait for pending operations to settle. For a conversion, transfer the source currency to the Trade balance; see [Convert balances](/platform/convert#balances). |
 | Server error (5xx) on a read-only request | Yes | Exponential backoff. If persistent, check platform status. |
 | `503` with code `10012` (request not sent) | Yes | The API did not execute the request, on order creation included. Resend the request with a new nonce after a short delay. |

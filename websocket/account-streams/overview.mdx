@@ -10,19 +10,21 @@ Browse the available private WebSocket channels below. For connection details an
 
 Several Account Stream channels return a `type` field identifying the order type. Use this table to interpret the value.
 
-| ID | Description |
-|----|-------------|
-| 1 | Limit |
-| 2 | Market |
-| 202 | Market [stock](/glossary#stock) |
-| 3 | Stop limit |
-| 4 | Stop market |
-| 203 | Stop market [stock](/glossary#stock) |
-| 7 | Margin limit |
-| 8 | Margin market |
-| 9 | Margin stop limit |
-| 10 | Margin stop market |
-| 14 | Balance normalization |
+| ID | Description | Product |
+|----|-------------|---------|
+| 1 | Limit | Spot |
+| 2 | Market | Spot |
+| 202 | Market [stock](/glossary#stock) | Spot |
+| 3 | Stop limit | Spot |
+| 4 | Stop market | Spot |
+| 203 | Stop market [stock](/glossary#stock) | Spot |
+| 7 | Margin limit | Margin and futures |
+| 8 | Margin market | Margin and futures |
+| 9 | Margin stop limit | Margin and futures |
+| 10 | Margin stop market | Margin and futures |
+| 14 | Balance normalization | Collateral balance (system-generated) |
+
+Types `7` to `10` cover margin orders and futures orders alike, so the market tells the two products apart. With these types, a spot pair such as `BTC_USDT` means a margin order, and a `_PERP` market such as `BTC_PERP` means a perpetual futures order. [Market Info](/api-reference/market-data/market-info) reports a TradFi futures market with `type: tradfiFutures`.
 
 <Note>
 **Type 14 (Balance normalization)** is a system-generated order that the platform places when an asset balance in the Collateral balance goes negative. On execution, `ordersExecuted_update` reports the order with `type` 14 and an empty `client_order_id`, and `deals_update` reports the fill without an order type, so match the order ID between the two. See [Balance normalization](/concepts/balances#balance-normalization) for the trigger, the markets used, and how to avoid normalization.

@@ -47,6 +47,19 @@ Generate a new API key
   Enable 2FA before key creation, and use separate keys per application with minimal permissions.
 </Note>
 
+### API key scope
+
+An API key is a credential of one account. A private REST request operates on the account that owns the signing key. The [Sub-Account endpoints](/api-reference/sub-accounts/overview) let a main-account key manage sub-accounts.
+
+| Setting or data | Belongs to |
+| --- | --- |
+| Permissions and endpoint access | Each API key |
+| IP whitelist | Each API key |
+| Nonce sequence | Each API key |
+| Balances, orders, fills, and positions | The account |
+
+Separate API keys allow revoking one leaked key without affecting other applications. Separate API keys do not separate trading activity: two bots with two keys on one account trade from the same balances and change the same positions. To keep products or strategies apart, use one [sub-account](/products/sub-accounts/overview) for each. Every sub-account has separate balances and separate API keys.
+
 ## Authentication Requirements
 
 All authenticated requests must:
@@ -108,7 +121,7 @@ Create the signature using: `hex(HMAC_SHA512(payload, key=api_secret))`
 
 ## Implementation Examples
 
-For a raw HMAC-SHA512 signing walkthrough with curl and Python examples, see [First API Call](/guides/first-api-call). Official SDKs for Go, Python, and PHP are listed on the [SDKs page](/sdks).
+For a raw HMAC-SHA512 signing walkthrough with curl and Python examples, see [First API Call](/guides/first-api-call). Official SDKs for Go, Python, PHP, TypeScript and Rust are listed on the [SDKs page](/sdks).
 
 ## Common Errors
 
