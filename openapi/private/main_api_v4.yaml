@@ -6164,7 +6164,7 @@ paths:
 
         A sub-account created with `email` has `status` `unconfirmed` until the end user sets a password from the invitation email, then `active`; until then `userId` is `null`. The invitation link expires after three days and can be re-sent via the web version only, not through the API, so the sub-account stays `unconfirmed` until the end user uses a valid link. A sub-account created without an email (`shareKyc: true`) is `active` from the first call. The invitation flow is described in the notes of [Create Sub-Account](/api-reference/sub-accounts/create-sub-account).
 
-        While `status` is `unconfirmed`, sub-account balances, transfers, transfer history and the KYC URL return `422` with "Account is not confirmed", and [Edit Sub-Account](/api-reference/sub-accounts/edit-sub-account) is refused. Poll this endpoint for `active` before editing the sub-account's permissions, creating its API key or requesting its KYC URL.
+        While `status` is `unconfirmed`, sub-account balances, transfers and transfer history return `422` with "Account is not confirmed", and [Edit Sub-Account](/api-reference/sub-accounts/edit-sub-account) is refused. Poll this endpoint for `active` before editing the sub-account's permissions, creating its API key or requesting its KYC URL.
 
         <Warning>
         Rate limit: 1000 requests/10 sec.
@@ -10000,10 +10000,11 @@ components:
           example: "s***@example.com"
         status:
           type: string
-          description: "Sub-account status. `unconfirmed` for a sub-account created with `email` until the end user sets a password from the invitation email, then `active`. A sub-account created without an email (`shareKyc: true`) is `active` from the first list call. The invitation link expires after three days and can be re-sent via the web version only; see the notes of [Create Sub-Account](/api-reference/sub-accounts/create-sub-account)"
+          description: "Sub-account status. In List of Sub-Accounts, `unconfirmed` for a sub-account created with `email` until the end user sets a password from the invitation email, then `active`. A sub-account created without an email (`shareKyc: true`) is `active` from the first list call. `blocked` applies while the sub-account is blocked. The invitation link expires after three days and can be re-sent via the web version only; see the notes of [Create Sub-Account](/api-reference/sub-accounts/create-sub-account)"
           enum:
             - unconfirmed
             - active
+            - blocked
           example: "active"
         color:
           type: string
