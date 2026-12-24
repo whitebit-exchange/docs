@@ -381,6 +381,13 @@ paths:
                   confirmations_for_trading:
                     ERC20: 6
                     TRC20: 6
+                  contracts:
+                    ERC20:
+                      address: "0xdac17f958d2ee523a2206206994597c13d831ec7"
+                      explorer_url: "https://etherscan.io/token/0xdac17f958d2ee523a2206206994597c13d831ec7"
+                    TRC20:
+                      address: "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"
+                      explorer_url: "https://tronscan.org/#/token20/TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"
         'default':
           description: Error response
           content:
@@ -1310,6 +1317,34 @@ components:
             type: integer
           example:
             BTC: 1
+        contracts:
+          type: object
+          description: "Coming soon: this field is not yet returned by the endpoint. Token contracts,
+            mapped by network name with the same codes as in networks. A network has an entry
+            when deposits or withdrawals on that network are enabled and the token has a contract
+            there. A native coin has no entry for the coin's own network. Absent for fiat currencies
+            and for assets without a configured contract on any network (e.g., BTC). A contract
+            address is not a deposit address."
+          additionalProperties:
+            type: object
+            required:
+              - address
+            properties:
+              address:
+                type: string
+                description: "Identifier of the token on the network. On most networks, the token
+                  contract address. On networks without token contracts, the native identifier of
+                  the token, such as the issuer account on Stellar."
+                example: "0xdac17f958d2ee523a2206206994597c13d831ec7"
+              explorer_url:
+                type: string
+                description: "Link to the token page in a block explorer. Absent when no link is
+                  configured for the token."
+                example: "https://etherscan.io/token/0xdac17f958d2ee523a2206206994597c13d831ec7"
+          example:
+            ERC20:
+              address: "0xdac17f958d2ee523a2206206994597c13d831ec7"
+              explorer_url: "https://etherscan.io/token/0xdac17f958d2ee523a2206206994597c13d831ec7"
         providers:
           type: object
           description: "Payment provider identifiers for fiat assets (e.g., VISAMASTER,
