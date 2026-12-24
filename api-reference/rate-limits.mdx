@@ -58,7 +58,7 @@ The `code` value does not identify an error on its own. For example, `code: 1` i
 
 ## Authentication error reference
 
-The following errors are returned by private REST endpoints when the request signature or credentials are invalid, when the nonce is refused, when the request comes from an IP address that is not on the key's whitelist, when the key is switched off, or when the key belongs to a sub-account that is blocked or whose main account is blocked.
+The following errors are returned by private REST endpoints when the request signature or credentials are invalid, when the nonce is refused, when the request comes from an IP address that is not on the key's whitelist, when the key is switched off, when the key belongs to a sub-account that is blocked or whose main account is blocked, or when the API cannot load the account behind the key.
 
 <ConceptTable
   columns={[
@@ -92,6 +92,7 @@ The following errors are returned by private REST endpoints when the request sig
 | Validation error | No | Fix the request parameters. Read the `errors` field for field-level feedback. |
 | Insufficient balance | No | Check the account balance and wait for pending operations to settle. For a conversion, transfer the source currency to the Trade balance; see [Convert balances](/platform/convert#balances). |
 | Server error (5xx) on a read-only request | Yes | Exponential backoff. If persistent, check platform status. |
+| `503` with code `10012` (request not sent) | Yes | The API did not execute the request, on order creation included. Resend the request with a new nonce after a short delay. |
 | Timeout or server error on order creation | Only after a check | The exchange may have placed the order. Look the order up by its `clientOrderId` and resend only as described in [Order lookup after a lost response](/guides/client-order-id#order-lookup-after-a-lost-response). |
 | Server error or confirm code `0` on a conversion | Only after a check | The conversion may have executed. Follow [Results and retries](/platform/convert#results-and-retries) before converting again. |
 | Timeout or server error on a transfer between balances | No | [Transfer between balances](/api-reference/account-wallet/transfer-between-balances) takes no idempotency key, and a transfer can still complete after a timeout or a server error. A matching record in [Get transfer history](/api-reference/account-wallet/get-transfer-history) means the transfer completed. No record can also mean the transfer is still queued, so repeat the check and do not resend automatically. A transfer that never shows is a manual check. |

@@ -7643,7 +7643,8 @@ paths:
         `from` and `to` filter rewards by the time WhiteBIT recorded each reward, not
         by the `date` response field, and both bounds are exclusive. The response can
         leave out a reward whose `date` falls inside the range and include a reward
-        whose `date` falls outside the range.
+        whose `date` falls outside the range. Send `from` and `to` together: a request
+        with only one of them returns HTTP `400`.
 
         `payoutTimeFrom` and `payoutTimeTo` filter rewards by payout time, the value
         of the `payoutTime` response field. When a request sets either parameter, the
@@ -7684,14 +7685,14 @@ paths:
                   type: integer
                   minimum: 0
                   description: |
-                    Start of the range, as a Unix timestamp in seconds, exclusive. The filter uses the time
-                    WhiteBIT recorded the reward, not the `date` response field. The value must not exceed `to`.
+                    Start of the range by the time WhiteBIT recorded the reward, as a Unix timestamp in seconds,
+                    exclusive. Requires `to` (without it: HTTP `400`) and must not exceed it.
                   example: 1767225600
                 to:
                   type: integer
                   description: |
-                    End of the range, as a Unix timestamp in seconds, exclusive. The value must not exceed
-                    the current time.
+                    End of the range, as a Unix timestamp in seconds, exclusive. Requires `from` (without it:
+                    HTTP `400`) and must not exceed the current time.
                   example: 1767398400
                 payoutTimeFrom:
                   type: integer
@@ -7848,6 +7849,13 @@ paths:
                     message: "Validation failed"
                     errors:
                       limit: ["The limit must be an integer."]
+                rangeBoundMissing:
+                  summary: 'from without to; the key has no translation (to without from returns "validation.gte.numeric" under to)'
+                  value:
+                    code: 0
+                    message: "Validation failed"
+                    errors:
+                      from: ["validation.lte.numeric"]
                 payoutTimeInvalid:
                   summary: 'payoutTimeTo above the current time; the message includes the current Unix time (not an integer returns "The payout time to must be an integer.", below 0 returns "The payout time to must be at least 0")'
                   value:
@@ -7862,20 +7870,6 @@ paths:
                     message: "Validation failed"
                     errors:
                       payoutTimeFrom: ["The payout time from must be less than or equal to the payout time to."]
-        "422":
-          description: Request validation failed
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  code:
-                    type: integer
-                  message:
-                    type: string
-              example:
-                code: 422
-                message: "Incorrect timestamp"
 
   /api/v4/mining/hashrate:
     post:
@@ -7969,20 +7963,6 @@ paths:
                 message: "Validation failed"
                 errors:
                   account: ["Account not found"]
-        "422":
-          description: Request validation failed
-          content:
-            application/json:
-              schema:
-                type: object
-                properties:
-                  code:
-                    type: integer
-                  message:
-                    type: string
-              example:
-                code: 422
-                message: "Incorrect timestamp"
 
   /api/v4/mining/payout-destination:
     post:
