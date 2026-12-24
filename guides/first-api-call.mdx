@@ -231,7 +231,7 @@ Make a first WhiteBIT API call — public data with no authentication, then a pr
     - The key has **Info + Trading** permissions for balance endpoints.
   </Accordion>
   <Accordion title="IP address not allowed">
-    If the API key has IP whitelisting enabled, the request must come from a whitelisted IP address. Add the current IP at [whitebit.com/settings/api](https://whitebit.com/settings/api).
+    If the API key has IP whitelisting enabled, the request must come from a whitelisted IP address. A request made with the key from any other address returns HTTP `401` with code `3` (`Invalid ip address.`) and switches the key off. Every later request with the key then returns HTTP `412` with code `2`, even from a whitelisted address. Add the current IP at [whitebit.com/settings/api](https://whitebit.com/settings/api), then re-enable the key there. See [IP whitelist violations](/api-reference/authentication#ip-whitelist-violations).
   </Accordion>
   <Accordion title="Nonce is too small">
     The `nonce` must be greater than the previous request's nonce for the same API key. Otherwise, the API returns HTTP `429` with the message `Nonce must be greater than the previous one.`; resend the request with a new nonce. Use `int(time.time() * 1000)` to generate a millisecond-precision Unix timestamp. Avoid reusing nonces across requests.
