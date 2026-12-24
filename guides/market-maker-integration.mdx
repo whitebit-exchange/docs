@@ -59,6 +59,19 @@ Contact the designated account manager for connection details including base URL
 
 See the [Colocation](/platform/colocation) page for additional infrastructure details.
 
+### HTTP keep-alive and reconnects
+
+The server closes a colocation HTTP keep-alive connection in two cases. Both limits apply to every colocation setup:
+
+- **Idle timeout:** 75 seconds with no request on the connection.
+- **Request limit:** 1,000 requests served on the connection, whether or not it is idle.
+
+To keep a connection warm, send any request more often than every 75 seconds, for example one every 30–60 seconds. No particular endpoint is required.
+
+Closed connections are expected even on busy clients, because the request limit ends a connection after 1,000 requests. Handle a close by opening a new connection and continuing, instead of treating it as an error. This is separate from the [WebSocket reconnection](#infrastructure-best-practices) advice below.
+
+If an order-creation request got no response before the close, look the order up by its `clientOrderId` before resending, as described in [Order lookup after a lost response](/guides/client-order-id#order-lookup-after-a-lost-response).
+
 ## Available colocation endpoints
 
 The colocation infrastructure exposes 35 endpoints organized into three categories: spot trading (17), collateral trading for both Margin and Futures (14), and utility (4).
