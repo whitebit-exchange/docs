@@ -497,12 +497,14 @@ Pass `retry_5xx=True` only on read-only requests. Order placement keeps the defa
 | HTTP `429` without a nonce error message | `Too many requests.` (rate limit) | Exponential backoff (1s → 2s → 4s → max 30s, with jitter) | Yes |
 | HTTP `429` + a nonce error message | `Nonce must be greater than the previous one.` | Resend with a new nonce. `send_request_with_retry` handles it, as each attempt signs a new nonce | Yes |
 | HTTP `401` | — | Stop trading, investigate — never auto-retry auth failures | No |
-| HTTP `422` + body `code: 10` | Not enough balance | Log, skip order, re-check balance | No |
+| HTTP `412` + body `code: 2` | The API key is switched off, for example after a request from an IP address outside the whitelist | Stop trading. Fix the IP whitelist, then re-enable the key in the API settings. See [IP whitelist violations](/api-reference/authentication#ip-whitelist-violations) | No |
+| HTTP `422` + body `code: 10`, or `code: 37` with `errors.amount` on a market or stop-market buy | Not enough balance | Log, skip order, re-check balance | No |
 | HTTP `422` + body `code: 30/31/32/33` | Validation failed (field-specific) | Fix the request — inspect the `errors` map | No |
 | HTTP `422` + body `code: 51` | Trading in the market is not allowed | Skip market, check status via REST | No |
 | HTTP `422` + body `code: 10006` | Trading region of the account could not be verified or is not supported | Retry a few times after a short delay with exponential backoff. Do not treat the account or the API key as invalid. Contact support if it persists. The `send_request_with_retry` sample does not retry a `422`: add a check for this code to retry it. See [Order placement error 10006](/api-reference/rate-limits#order-placement-error-10006) | Yes, with a code check |
 | HTTP `5xx` on a read-only request | — | Backoff and retry | Yes |
-| HTTP `5xx` or a timeout on order placement | — | Before resending, look the order up by the `clientOrderId` set in the request. See [Client Order ID](/guides/client-order-id) | No |
+| HTTP `503` + body `code: 10012` | The API did not execute the request | Resend with a new nonce after a short delay, order placement included. The `send_request_with_retry` sample does not retry a `5xx` on order placement: add a check for this code to retry it | Yes, with a code check |
+| Any other HTTP `5xx` or a timeout on order placement | — | Before resending, look the order up by the `clientOrderId` set in the request. See [Client Order ID](/guides/client-order-id) | No |
 
 <Warning>
   Never auto-retry `401` authentication errors. A failed auth indicates an incorrect signature, expired key, IP whitelist mismatch, or a block on the key's sub-account or its main account (`This user is blocked`) — retrying floods the API without resolving the root cause.
