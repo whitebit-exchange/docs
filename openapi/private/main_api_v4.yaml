@@ -2874,9 +2874,6 @@ paths:
 
             Additional account-state outcomes are returned here with `code: 0` (the message is
             localized — match on the condition, not the exact string):
-            - **Collateral transfer unavailable** — the [collateral](/glossary#balance-collateral)
-              (margin) feature is not available to this account; on field `error`, e.g.
-              `Unavailable for legal reasons`.
             - **Operation not permitted for a sub-account** — on field `error`, e.g.
               `Not permitted for sub-account`.
             - **Maximum collateral balance exceeded** — the transfer would push the
@@ -2914,6 +2911,25 @@ paths:
                       currency: ["Deposit to this currency is disabled"]
         "429":
           description: "Rate limit exceeded. Retry with exponential backoff; see [Rate limits](/api-reference/rate-limits)."
+        "451":
+          description: |
+            A transfer to the [collateral](/glossary#balance-collateral) balance is not permitted for the account, because the account has no margin approval. The body carries no numeric `code`.
+
+            The restriction depends on the verification country of the account as well as the country of the connection, so connecting from another country, or through a VPN, does not change the result.
+
+            Only transfers to the collateral balance are refused. Spot orders, transfers between the [main](/glossary#balance-main) and [spot](/glossary#balance-spot-balance-trade) balances, and withdrawals keep working. Perpetual orders draw from the collateral balance and keep working only with funds already on that balance.
+
+            The website and the mobile app show this refusal as `Error 1007`. The API never returns `1007`, and it is unrelated to the `10007` code returned on trading requests.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorInner"
+              examples:
+                collateralTransferNotPermitted:
+                  summary: "Transfer to collateral not permitted in the account's country"
+                  value:
+                    errors:
+                      error: ["This action is not permitted in your country"]
 
   /api/v4/main-account/transfer/history:
     post:
