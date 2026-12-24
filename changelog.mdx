@@ -5,29 +5,18 @@ description: "Track updates, improvements, and fixes to the WhiteBIT API platfor
 ---
 
 
-<Update label="Coming soon">
-## Closing a position despite trading restrictions
-**`POST /api/v4/collateral-account/position/close` closes a position whose market the account can no longer trade**
-
-When the trading restrictions on an account change after it opened a position, for example when futures trading is disabled for it, the endpoint still closes that position at the market price. Until now the close was rejected like a new order. Only the close is allowed: new orders on that market are still rejected.
-
-<CardGroup cols={2}>
-  <Card title="Close Position" href="/api-reference/trading/close-position" icon="xmark" horizontal/>
-</CardGroup>
-</Update>
-
-<Update label="Coming soon">
+<Update label="December 17, 2026">
 ## AML wait status in deposit and withdrawal history
 **Breaking change: `POST /api/v4/main-account/history` returns status 26 for transactions waiting for an AML check**
 
-The endpoint returns deposits and withdrawals that wait for the AML check result as `Pending` (15 for deposits, 2 for withdrawals). From December 3, 2026, it returns these transactions with status 26 (`AML wait`). The `status` filter accepts 26, and a filter on `Pending` codes alone does not return these transactions. While a deposit waits for the result, `deposit.accepted` carries status 26 instead of 2 (`Pending`). The OAuth2 route `POST /api/v4/accounts/transactions` returns the same codes.
+The endpoint returns deposits and withdrawals that wait for the AML check result with status 26 (`AML wait`). Until this release, it returned these transactions as `Pending` (15 for deposits, 2 for withdrawals). The `status` filter accepts 26, and a filter on `Pending` codes alone does not return these transactions. While a deposit waits for the result, `deposit.accepted` carries status 26 instead of 2 (`Pending`). The OAuth2 route `POST /api/v4/accounts/transactions` returns the same codes.
 
 **Migration guide:**
 - Handle status 26 as a non-final status for deposits and withdrawals, and wait for a final status.
 - To find transactions that wait for an AML check, filter on 26 or omit `status`. Do not rely on 15 or 2.
 - Expect status 26 instead of 2 in `deposit.accepted`.
 
-**Sunset date:** December 3, 2026. Until then, the endpoint returns 15 and 2 for these transactions.
+**Sunset date:** December 17, 2026. From that date, the endpoint no longer returns 15 or 2 for these transactions.
 
 **Replacement:** status 26 in [Get deposit/withdraw history](/api-reference/account-wallet/get-deposit-withdraw-history).
 
@@ -37,9 +26,7 @@ The endpoint returns deposits and withdrawals that wait for the AML check result
   <Card title="Get deposit/withdraw history" href="/api-reference/account-wallet/get-deposit-withdraw-history" icon="clock-rotate-left" horizontal/>
   <Card title="Deposit and withdrawal status codes" href="/platform/webhook#deposit-and-withdrawal-status-codes" icon="bell" horizontal/>
 </CardGroup>
-</Update>
 
-<Update label="December 17, 2026">
 ## Payout time in mining rewards
 **Breaking change: `payoutTime` in `POST /api/v4/mining/rewards` holds the payout send time and is `null` until a payout to an external address completes successfully**
 
@@ -58,9 +45,7 @@ The `payoutTime` response field holds the time the payout to the external addres
 <CardGroup cols={2}>
   <Card title="Get Rewards" href="/api-reference/mining-pool/get-rewards" icon="coins" horizontal/>
 </CardGroup>
-</Update>
 
-<Update label="December 17, 2026">
 ## Payout time filter for mining rewards
 **`POST /api/v4/mining/rewards` filters rewards by payout time with `payoutTimeFrom` and `payoutTimeTo`**
 
@@ -68,6 +53,25 @@ The optional `payoutTimeFrom` and `payoutTimeTo` parameters take Unix timestamps
 
 <CardGroup cols={2}>
   <Card title="Get Rewards" href="/api-reference/mining-pool/get-rewards" icon="coins" horizontal/>
+</CardGroup>
+
+## Position close despite trading restrictions
+**`POST /api/v4/collateral-account/position/close` closes a position whose market the account can no longer trade**
+
+When the trading restrictions on an account change after it opened a position, for example when futures trading is disabled for it, the endpoint still closes that position at the market price. Only the close is allowed: new orders on that market are still rejected.
+
+<CardGroup cols={2}>
+  <Card title="Close Position" href="/api-reference/trading/close-position" icon="xmark" horizontal/>
+</CardGroup>
+
+## Account-level maximum leverage on Collateral Trading
+**`POST /api/v4/collateral-account/leverage` can accept a lower maximum per account**
+
+The accepted `leverage` values stay `1`, `2`, `3`, `5`, `10`, `20`, `50` and `100`, but trading restrictions on an account can set a lower maximum. A request above the account's maximum returns HTTP 422 with error code `30` and the message under `errors.leverage`. Leverage already set above the new maximum stays in effect until the next change, so read the current value before assuming a request will be accepted.
+
+<CardGroup cols={2}>
+  <Card title="Change collateral account leverage" href="/api-reference/trading/change-collateral-account-leverage" icon="sliders" horizontal/>
+  <Card title="Collateral account summary" href="/api-reference/trading/collateral-account-summary" icon="wallet" horizontal/>
 </CardGroup>
 </Update>
 
@@ -111,9 +115,6 @@ The webhook API now sends `deposit.virtual_account_status` when a [virtual accou
 <Update label="October 26, 2026">
 ## Collateral account summary: `marginFraction` definition and new fields
 **`POST /api/v4/collateral-account/summary` documents `maintenanceMarginFraction`, `futuresEquity`, and `futuresFreeMargin`**
-  
-## Collateral account summary: `marginFraction` definition and new fields
-**`POST /api/v4/collateral-account/summary` documents `maintenanceMarginFraction`, `futuresEquity`, and `futuresFreeMargin`**  
 
 The Collateral account summary reference now documents three response fields: `maintenanceMarginFraction`, `futuresEquity`, and `futuresFreeMargin`. The reference defines `marginFraction` as the ratio of account value (`equity` + `pnl`) to the total notional value of open positions, so a lower value means higher risk. Earlier documentation described the field as used margin divided by equity. The reference defines `equity` as the sum of the collateral balances, excluding `pnl` and the USDTB bonus balance, and `freeMargin` as `equity` + `pnl` − `margin`. Review any risk alert built on `marginFraction` against the definition above.
 
@@ -245,21 +246,6 @@ A limit order may now set both `rpi=true` and `retail=true`; the API no longer r
   <Card title="Create Limit Order" href="/api-reference/trading/create-limit-order" icon="chart-line" horizontal/>
   <Card title="Retail flag" href="/glossary#retail-flag" icon="tag" horizontal/>
 </CardGroup>
-
-  
-## Account-level maximum leverage on Collateral Trading
-**`POST /api/v4/collateral-account/leverage` can accept a lower maximum per account**
-
-<Note>
-Coming soon: the account-level maximum is not yet enforced by the endpoint.
-</Note>
-
-The accepted `leverage` values stay `1`, `2`, `3`, `5`, `10`, `20`, `50` and `100`, but trading restrictions on an account can set a lower maximum. A request above the account's maximum returns HTTP 422 with error code `30` and the message under `errors.leverage`. Leverage already set above the new maximum stays in effect until the next change, so read the current value before assuming a request will be accepted.
-
-<CardGroup cols={2}>
-  <Card title="Change collateral account leverage" href="/api-reference/trading/change-collateral-account-leverage" icon="sliders" horizontal/>
-  <Card title="Collateral account summary" href="/api-reference/trading/collateral-account-summary" icon="wallet" horizontal/>
-</CardGroup>  
 </Update>
 
 <Update label="September 18, 2026">
