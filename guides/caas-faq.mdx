@@ -62,7 +62,9 @@ address after a timeout, and request a new one. See
 
 On memo networks, each `create-new-address` call returns the same address with a new memo, so the memo
 identifies the end user. Store the memo together with the address, show both exactly as issued, and match each
-deposit by address plus memo. A deposit with a wrong memo is credited to whichever account owns that memo; a
+deposit by address plus memo. For deposits of some memo assets, such as USDT on TON, the history returns the memo
+in `address` and `null` in `memo`; see [Deposits and crediting](/guides/caas-integration#deposits-and-crediting).
+A deposit with a wrong memo is credited to whichever account owns that memo; a
 deposit without a memo, or with a memo no account owns, is not credited to any account and appears in no history. See the [Integration guide](/guides/caas-integration#address-issuance-and-end-user-mapping).
 
 ### End-user offboarding
@@ -85,7 +87,7 @@ network fully confirms it — see [Held deposits](#held-deposits) and
 ### Missed webhooks
 
 Webhooks have no replay. Page the deposit and withdrawal history on a schedule and match the records
-locally against the stored addresses. See
+locally against the stored addresses and memos. See [Memo networks](#memo-networks) and
 [Operating the integration](/guides/caas-integration#operating-the-integration).
 
 ### Held deposits
