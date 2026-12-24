@@ -474,10 +474,9 @@ for (const dir of SPEC_DIRS) {
       const meta = {};
       if (authRequired !== undefined) meta.authRequired = Boolean(authRequired);
       if (rateLimits) {
-        meta.rateLimits = {};
-        if (rateLimits['new-connections-per-second-per-ip'] !== undefined) {
-          meta.rateLimits.newConnectionsPerSecondPerIp = rateLimits['new-connections-per-second-per-ip'];
-        }
+        meta.rateLimits = {
+          connectionsPerMinute: rateLimits['connections-per-minute'] || 1000,
+        };
         if (rateLimits['order-placements-per-10-seconds'] !== undefined) {
           meta.rateLimits.orderPlacementsPer10Seconds = rateLimits['order-placements-per-10-seconds'];
         }
