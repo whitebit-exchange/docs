@@ -38,6 +38,23 @@ A crypto network can have two confirmation counts, and a deposit becomes usable 
 
 Both maps always carry the same network keys, so a network listed in `confirmations` is listed in `confirmations_for_trading` too. Where a network has no earlier threshold, or while the platform has early trading availability switched off, the two values are equal — trading then opens at the same point as withdrawal. Compare the values rather than checking whether the field is there, and read the values on every poll rather than caching the thresholds as a static setting.
 
+### Token contracts
+
+Coming soon: the `contracts` field is not yet returned by the endpoint.
+
+The `contracts` object maps a network code to the token on that network. Compare `address` with the contract shown by a wallet or a block explorer before sending a deposit: a token with the same ticker but another contract is a different token. On EVM networks (e.g., `ERC20`, `BEP20`), addresses are case-insensitive. On networks without token contracts, `address` holds the native identifier of the token, such as the issuer account on Stellar.
+
+| Case | What the response contains |
+|---|---|
+| Token (e.g., `USDT`, `LINK`) | One entry per network with a configured contract and with deposits or withdrawals enabled |
+| Token without a configured explorer link | `address` only, without `explorer_url` |
+| Native coin (e.g., `ETH`) | No entry for the coin's own network; one entry per other network where the coin has a configured token contract and deposits or withdrawals are enabled |
+| Fiat currency, fiat payment method, or asset without a configured contract on any network (e.g., `BTC`) | No `contracts` field |
+
+<Warning>
+A contract address is not a deposit address. Funds sent to a contract address can be lost. Request a deposit address through [Get cryptocurrency deposit address](/api-reference/account-wallet/get-cryptocurrency-deposit-address).
+</Warning>
+
 ## Used in these guides
 
 - [On/Off-Ramp integration](/guides/on-off-ramp-integration) — corporate fiat ↔ crypto over EUR/SEPA rails.
