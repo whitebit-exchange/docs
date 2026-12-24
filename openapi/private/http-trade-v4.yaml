@@ -411,7 +411,7 @@ paths:
                   type:
                     type: string
                     description: Order type
-                    example: "limit"
+                    example: "margin limit"
                   timestamp:
                     type: number
                     description: "Unix timestamp in seconds (UTC) of order creation, with microsecond precision."
@@ -493,7 +493,7 @@ paths:
                 clientOrderId: "order1987111"
                 market: "BTC_USDT"
                 side: "buy"
-                type: "limit"
+                type: "margin limit"
                 timestamp: 1595792396.165973
                 dealMoney: "0"
                 dealStock: "0"
@@ -753,7 +753,7 @@ paths:
                         type:
                           type: string
                           description: Order type
-                          example: "limit"
+                          example: "margin limit"
                         timestamp:
                           type: number
                           description: "Unix timestamp in seconds (UTC) of order creation, with microsecond precision."
@@ -845,7 +845,7 @@ paths:
                         clientOrderId: ""
                         market: "BTC_USDT"
                         side: "buy"
-                        type: "limit"
+                        type: "margin limit"
                         timestamp: 1684916268.825564
                         dealMoney: "641.988"
                         dealStock: "0.02"
@@ -872,7 +872,7 @@ paths:
                         clientOrderId: ""
                         market: "BTC_USDT"
                         side: "sell"
-                        type: "limit"
+                        type: "margin limit"
                         timestamp: 1684916268.825564
                         dealMoney: "641.988"
                         dealStock: "0.02"
@@ -1072,7 +1072,7 @@ paths:
                   type:
                     type: string
                     description: Order type
-                    example: "market"
+                    example: "margin market"
                   timestamp:
                     type: number
                     description: "Unix timestamp in seconds (UTC) of order creation, with microsecond precision."
@@ -1134,7 +1134,7 @@ paths:
                 clientOrderId: "order1987111"
                 market: "BTC_USDT"
                 side: "sell"
-                type: "market"
+                type: "margin market"
                 timestamp: 1595792396.165973
                 dealMoney: "0"
                 dealStock: "0"
@@ -1317,7 +1317,7 @@ paths:
                   type:
                     type: string
                     description: Order type
-                    example: "stop limit"
+                    example: "margin stop limit"
                   timestamp:
                     type: number
                     description: "Unix timestamp in seconds (UTC) of order creation, with microsecond precision."
@@ -1387,7 +1387,7 @@ paths:
                 clientOrderId: "order1987111"
                 market: "BTC_USDT"
                 side: "buy"
-                type: "stop limit"
+                type: "margin stop limit"
                 timestamp: 1595792396.165973
                 dealMoney: "0"
                 dealStock: "0"
@@ -1570,7 +1570,7 @@ paths:
                   type:
                     type: string
                     description: Order type
-                    example: "stop market"
+                    example: "trigger margin market"
                   timestamp:
                     type: number
                     description: "Unix timestamp in seconds (UTC) of order creation, with microsecond precision."
@@ -1636,7 +1636,7 @@ paths:
                 clientOrderId: "order1987111"
                 market: "BTC_USDT"
                 side: "sell"
-                type: "stop market"
+                type: "trigger margin market"
                 timestamp: 1595792396.165973
                 dealMoney: "0"
                 dealStock: "0"
@@ -3524,7 +3524,7 @@ paths:
                       type:
                         type: string
                         description: Order type
-                        example: "stop limit"
+                        example: "margin stop limit"
                       timestamp:
                         type: number
                         description: "Unix timestamp in seconds (UTC) of order creation, with microsecond precision."
@@ -3619,7 +3619,7 @@ paths:
                       type:
                         type: string
                         description: Order type
-                        example: "limit"
+                        example: "margin limit"
                       timestamp:
                         type: number
                         description: "Unix timestamp in seconds (UTC) of order creation, with microsecond precision."
@@ -3684,7 +3684,7 @@ paths:
                   clientOrderId: ""
                   market: "BTC_USDT"
                   side: "buy"
-                  type: "stop limit"
+                  type: "margin stop limit"
                   timestamp: 1594605801.49815
                   dealMoney: "0"
                   dealStock: "0"
@@ -3707,7 +3707,7 @@ paths:
                   clientOrderId: ""
                   market: "BTC_USDT"
                   side: "buy"
-                  type: "limit"
+                  type: "margin limit"
                   timestamp: 1662478154.941582
                   dealMoney: "0"
                   dealStock: "0"
@@ -7307,7 +7307,7 @@ paths:
                         example: "40000"
                       type:
                         type: string
-                        description: "Order type. Possible values: `limit`, `market`, `stock market`, `stop limit`, `stop market`."
+                        description: "Order type. Spot values: `limit`, `market`, `stock market`, `stop limit`, `stop market`. Margin orders return margin values, such as `margin limit`, `margin market` or `margin stop limit`."
                         example: "limit"
                       id:
                         type: integer
@@ -8111,7 +8111,7 @@ components:
           description: "Fee charged for the deal, denominated in the asset specified by `feeAsset`."
         orderId:
           type: integer
-          description: "Identifier of the parent order that produced the deal."
+          description: "Identifier of the parent order that produced the deal. The deal carries no order type: to tell a spot fill from a margin fill on the same market, look up this order with [Query executed orders](/api-reference/trading/query-executed-orders) or, while it is still open, [Query unexecuted orders](/api-reference/trading/query-unexecuted-orders), and read its `type`. Margin orders return values such as `margin limit`, `margin market`, or `margin stop limit`."
         feeAsset:
           type: string
           description: "Currency ticker of the asset used to pay the trading fee."
