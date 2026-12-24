@@ -5,6 +5,8 @@ sidebarTitle: "Overview"
 ---
 
 import RegionHostRest from '/snippets/region-host-rest.mdx';
+import SubAccountFlagPrecondition from '/snippets/text/sub-account-flag-precondition.mdx';
+import SubAccountFlagsNotReturned from '/snippets/text/sub-account-flags-not-returned.mdx';
 
 <RegionHostRest />
 
@@ -47,6 +49,12 @@ The Sub-Accounts API provides full programmatic control over multi-account archi
   [Create Sub-Account](/api-reference/sub-accounts/create-sub-account) for a sub-account created without an email,
   otherwise with [Edit Sub-Account](/api-reference/sub-accounts/edit-sub-account) after activation.
 </Note>
+
+Edit Sub-Account sets an omitted flag to off, so every edit sends all four.
+
+<SubAccountFlagPrecondition />
+
+<SubAccountFlagsNotReturned />
 
 **Prop Trading Firm** -- Create isolated sub-accounts per trading strategy or desk. Assign different risk budgets by controlling the balance in each sub-account. Use per-sub-account API keys to run independent trading bots — traders, risk managers, operations, and finance teams can each have separately permissioned access. Block or unblock sub-accounts via API to enforce risk controls. *(Source: [institutional.whitebit.com/sub-accounts](https://institutional.whitebit.com/sub-accounts))* A block refuses every request signed with the sub-account's API keys (`401`, `This user is blocked`), and a block on the main account does the same for the keys of all its sub-accounts. A block does not cancel the sub-account's open orders or pending withdrawals, and after the block a cancel request signed with the sub-account's key is refused too, so a risk-control bot cancels any order that must not fill before sending the block; see [Block Sub-Account](/api-reference/sub-accounts/block-sub-account).
 
