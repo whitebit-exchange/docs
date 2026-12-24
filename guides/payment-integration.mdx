@@ -228,7 +228,7 @@ The endpoint creates the address when none exists and returns the same address f
     def send_request(endpoint, payload):
         payload["request"] = endpoint
         payload["nonce"] = int(time.time() * 1000)
-        body = json.dumps(payload)
+        body = json.dumps(payload, separators=(",", ":"))
         encoded = base64.b64encode(body.encode()).decode()
         signature = hmac.new(
             API_SECRET.encode(), encoded.encode(), hashlib.sha512
