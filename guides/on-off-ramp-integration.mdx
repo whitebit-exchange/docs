@@ -274,7 +274,7 @@ The request body below sends an EUR IBAN transfer (SEPA), which goes only to the
 ```
 
 - **Partial withdrawals.** `partialEnable: true` raises the maximum limit for fiat withdrawals; the application must then handle the `Partially successful` status (18) and reconcile `requestAmount` against `processedAmount` in the history record.
-- **KYC.** Fiat withdrawals require KYC verification. In exceptional, documented cases the institutional team can arrange a per-account override — see [Fiat withdrawal](/guides/payment-integration#fiat-withdrawal).
+- **KYC.** Fiat deposits and withdrawals require KYC verification. In exceptional, documented cases the account manager can arrange a per-account override for fiat withdrawals — see [Fiat withdrawal](/guides/payment-integration#fiat-withdrawal).
 
 <Warning>
   Withdrawals are irreversible once processed. Validate the destination details and amounts before submitting, and test the flow with minimum amounts first — no public testnet or sandbox is available.
@@ -315,7 +315,7 @@ Build handling for each of these before go-live:
 | Partial fiat withdrawal (status 18, with `partialEnable`) | Part of the withdrawal succeeds | Reconcile `requestAmount` against `processedAmount` and surface the remainder to operations |
 | Conversion returns `400` code `0` or a `5xx` | The conversion may have executed | Follow [Results and retries](/platform/convert#results-and-retries) before converting again |
 | Quote expires before the confirm request, or the platform refuses the confirm request after a price move (rare) | Nothing converts | Request a new estimate — see [Conversion flow](/platform/convert#conversion-flow) and [Results and retries](/platform/convert#results-and-retries) |
-| Fiat withdrawal without KYC | The request fails validation with an account-verification error | Complete KYC, or arrange the exception-only override with the institutional team |
+| Fiat withdrawal without KYC | The request fails validation with an account-verification error | Complete KYC, or arrange the exception-only override with the account manager |
 | VISAMASTER invoice link opened without a `Referer` header | The end user lands on the WhiteBIT homepage instead of the payment provider | Test the redirect in the real delivery surface — messengers and email clients strip the header |
 
 ## What's next
