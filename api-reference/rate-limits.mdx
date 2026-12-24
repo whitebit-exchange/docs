@@ -83,9 +83,9 @@ REST order placement can return HTTP `422` with code `10006` when the trading re
 
 It is the same error on REST and WebSocket, and only the message differs: REST returns the text above, and WebSocket returns `region is unknown or not supported`. See [WebSocket Order Management](/websocket/order-management/overview#regional-availability). The error is separate from the regional refusals `10007`–`10010`.
 
-The check can fail temporarily on the platform side. Retry a few times after a short delay with exponential backoff, as in [Exponential backoff](#exponential-backoff). Do not treat the account or the API key as invalid. Contact support if the error persists after the retries.
+The check can fail temporarily on the platform side. For REST requests, retry a few times after a short delay with exponential backoff, as in [Exponential backoff](#exponential-backoff). Do not treat the account or the API key as invalid. Contact support if the error persists after the retries.
 
-Order placement returns `10006` on spot and collateral order endpoints. [Bulk Limit Order](/api-reference/trading/bulk-limit-order) does not return `422` for it: a rejected item comes back with HTTP `200`, and its integer `code` is inside that item's `error` object. Withdrawal endpoints never return `10006`.
+The spot and collateral endpoints that create one order, and [Create collateral OCO order](/api-reference/trading/create-collateral-oco-order), return `10006` with HTTP `422`. [Bulk Limit Order](/api-reference/trading/bulk-limit-order) does not return `422` for it: a rejected item comes back with HTTP `200`, and its integer `code` is inside that item's `error` object. Withdrawal endpoints never return `10006`.
 
 ## HTTP status codes
 
