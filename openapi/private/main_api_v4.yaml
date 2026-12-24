@@ -2874,9 +2874,6 @@ paths:
 
             Additional account-state outcomes are returned here with `code: 0` (the message is
             localized — match on the condition, not the exact string):
-            - **Collateral transfer unavailable** — the [collateral](/glossary#balance-collateral)
-              (margin) feature is not available to this account; on field `error`, e.g.
-              `Unavailable for legal reasons`.
             - **Operation not permitted for a sub-account** — on field `error`, e.g.
               `Not permitted for sub-account`.
             - **Maximum collateral balance exceeded** — the transfer would push the
@@ -2914,6 +2911,25 @@ paths:
                       currency: ["Deposit to this currency is disabled"]
         "429":
           description: "Rate limit exceeded. Retry with exponential backoff; see [Rate limits](/api-reference/rate-limits)."
+        "451":
+          description: |
+            A transfer to the [collateral](/glossary#balance-collateral) balance is not permitted for the account, because the account has no margin approval. The body carries no numeric `code`.
+
+            The restriction depends on the verification country of the account as well as the country of the connection, so connecting from another country, or through a VPN, does not change the result.
+
+            Only transfers to the collateral balance are refused. Spot orders, transfers between the [main](/glossary#balance-main) and [spot](/glossary#balance-spot-balance-trade) balances, and withdrawals keep working. Perpetual orders draw from the collateral balance and keep working only with funds already on that balance.
+
+            The website and the mobile app show this refusal as `Error 1007`. The API never returns `1007`, and it is unrelated to the `10007` code returned on trading requests.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/ErrorInner"
+              examples:
+                collateralTransferNotPermitted:
+                  summary: "Transfer to collateral not permitted in the account's country"
+                  value:
+                    errors:
+                      error: ["This action is not permitted in your country"]
 
   /api/v4/main-account/transfer/history:
     post:
@@ -5888,7 +5904,7 @@ paths:
 
         <Note>
         The `email` field, not `shareKyc`, decides whether the sub-account is active at creation:
-        - When `shareKyc` is `false` or not provided: `email` is **required**. WhiteBIT sends an invitation to that email, and the sub-account stays inactive until the end user opens the link and sets a password. The link expires after three days and can be re-sent on whitebit.com, not through the API.
+        - When `shareKyc` is `false` or not provided: `email` is **required**. WhiteBIT sends an invitation to that email, and the sub-account stays inactive until the end user opens the link and sets a password. The link expires after three days and can be re-sent via the web version, not through the API.
         - When `shareKyc` is `true`: leave `email` out. The sub-account is active as soon as the request succeeds and shares the main account's verification.
         - A request with `email` starts the invitation flow even when `shareKyc` is `true`.
         </Note>
@@ -5899,12 +5915,14 @@ paths:
         Until the end user activates a sub-account created with `email`, sub-account balances, transfers, transfer history and the [KYC URL](/api-reference/sub-accounts/kyc-url) return `422` with "Account is not confirmed". Create the sub-account's API key once [List of Sub-Accounts](/api-reference/sub-accounts/list-of-sub-accounts) shows its `status` as `active`. Activation is a separate step from KYC: transfers from the main account to a sub-account created with `shareKyc: false` are refused until the end user's KYC is approved.
         </Note>
 
-        On a request with `email`, `spotEnabled` and `collateralEnabled` are kept after activation. Set `depositsEnabled` and `withdrawsEnabled` with [Edit Sub-Account](/api-reference/sub-accounts/edit-sub-account) once [List of Sub-Accounts](/api-reference/sub-accounts/list-of-sub-accounts) shows the sub-account's `status` as `active`; Edit is refused before activation. Send the sub-account's `alias` and the full `permissions` object: `spotEnabled` and `collateralEnabled` with the values used at creation, plus `depositsEnabled` and `withdrawsEnabled`. With `shareKyc: true` and no `email`, `spotEnabled` and `collateralEnabled` apply at creation, and `depositsEnabled` and `withdrawsEnabled` go in the same request. See [FAQ](/faq).
+        On a request with `email`, `spotEnabled` and `collateralEnabled` are kept after activation. Set `depositsEnabled` and `withdrawsEnabled` with [Edit Sub-Account](/api-reference/sub-accounts/edit-sub-account) once [List of Sub-Accounts](/api-reference/sub-accounts/list-of-sub-accounts) shows the sub-account's `status` as `active`; Edit is refused before activation. Send the sub-account's `alias` and the full `permissions` object: `spotEnabled` and `collateralEnabled` with the values used at creation, plus `depositsEnabled` and `withdrawsEnabled`. With `shareKyc: true` and no `email`, the request accepts `depositsEnabled` and `withdrawsEnabled` together with `spotEnabled` and `collateralEnabled`. See [FAQ](/faq).
+
+        No endpoint returns `depositsEnabled` or `withdrawsEnabled`: `permissions` in responses holds only `spotEnabled` and `collateralEnabled`, although WhiteBIT applies both flags. The two flags are a separate permission, not a standard sub-account attribute, and no change to the responses is planned. The partner's own configuration is the source of truth for the flag values.
+
+        `depositsEnabled` and `withdrawsEnabled` have no effect until WhiteBIT enables sub-account deposits and withdrawals for the main account; without that, both flags are ignored. The API cannot turn this on, so the partner requests it from the assigned account manager.
 
         <Note>
-        Crypto deposits to sub-accounts are disabled by default. Enablement for the account is not
-        available via API. To request it, contact the assigned account manager.
-        Once enabled, a sub-account generates deposit addresses through the standard
+        Crypto deposits to sub-accounts are disabled by default. Once enabled for the main account, a sub-account generates deposit addresses through the standard
         [deposit-address endpoint](/api-reference/account-wallet/get-cryptocurrency-deposit-address)
         using its own `type: 2` API key, after `/api/v4/main-account/address` is enabled on the key with
         [Edit Sub-Account API Key](/api-reference/sub-accounts/edit-sub-account-api-key) (every URL group starts switched off on a new key).
@@ -6083,6 +6101,14 @@ paths:
         Use this endpoint to set `depositsEnabled` and `withdrawsEnabled` on a sub-account created with `email`, once [List of Sub-Accounts](/api-reference/sub-accounts/list-of-sub-accounts) shows the sub-account's `status` as `active`. The endpoint refuses the edit before activation. Send the sub-account's `alias` and the full `permissions` object: `spotEnabled` and `collateralEnabled` with the values used at creation, plus `depositsEnabled` and `withdrawsEnabled`.
 
         <Warning>
+        An omitted `depositsEnabled` or `withdrawsEnabled` falls back to off. An edit that only renames the sub-account or changes `spotEnabled` silently switches deposits and withdrawals off. Always send the `alias` and all four flags.
+        </Warning>
+
+        `depositsEnabled` and `withdrawsEnabled` have no effect until WhiteBIT enables sub-account deposits and withdrawals for the main account; without that, both flags are ignored. The API cannot turn this on, so the partner requests it from the assigned account manager.
+
+        No endpoint returns `depositsEnabled` or `withdrawsEnabled`: `permissions` in responses holds only `spotEnabled` and `collateralEnabled`, although WhiteBIT applies both flags. The two flags are a separate permission, not a standard sub-account attribute, and no change to the responses is planned. The partner's own configuration is the source of truth for the flag values.
+
+        <Warning>
         Rate limit: 1000 requests/10 sec.
         </Warning>
         
@@ -6162,7 +6188,11 @@ paths:
       description: |
         The endpoint returns list of current user [sub-accounts](/glossary#sub-account).
 
-        A sub-account created with `email` shows `status` `active` once the end user has set the password from the invitation email; until then `userId` is `null`. Poll this endpoint for `active` before editing the sub-account's permissions, creating its API key or requesting its KYC URL. A sub-account created without an email (`shareKyc: true`) is `active` from the first call.
+        A sub-account created with `email` has `status` `unconfirmed` until the end user sets a password from the invitation email, then `active`; until then `userId` is `null`. The invitation link expires after three days and can be re-sent via the web version only, not through the API, so the sub-account stays `unconfirmed` until the end user uses a valid link. A sub-account created without an email (`shareKyc: true`) is `active` from the first call. The invitation flow is described in the notes of [Create Sub-Account](/api-reference/sub-accounts/create-sub-account).
+
+        While `status` is `unconfirmed`, sub-account balances, transfers and transfer history return `422` with "Account is not confirmed", and [Edit Sub-Account](/api-reference/sub-accounts/edit-sub-account) is refused. Poll this endpoint for `active` before editing the sub-account's permissions, creating its API key or requesting its KYC URL.
+
+        No endpoint returns `depositsEnabled` or `withdrawsEnabled`: `permissions` in responses holds only `spotEnabled` and `collateralEnabled`, although WhiteBIT applies both flags. The two flags are a separate permission, not a standard sub-account attribute, and no change to the responses is planned. The partner's own configuration is the source of truth for the flag values.
 
         <Warning>
         Rate limit: 1000 requests/10 sec.
@@ -6345,6 +6375,8 @@ paths:
 
         A block does not cancel the sub-account's open orders or pending withdrawals. After the block, a cancel request signed with the sub-account's key is refused too, so cancel any order that must not fill before sending the block. Deposits to the sub-account's addresses are still credited, and a transfer from the main account to the sub-account is not refused.
 
+        Blocking a sub-account pauses all of its auto-invest plans.
+
         The endpoint refuses to block a sub-account that was never activated. A block on the main account applies to every one of its sub-accounts, and requests signed with the key of any of its sub-accounts are refused the same way.
 
         <Warning>
@@ -6394,6 +6426,8 @@ paths:
         The endpoint unblocks [sub-account](/glossary#sub-account).
 
         The endpoint clears a block set by [Block Sub-Account](/api-reference/sub-accounts/block-sub-account).
+
+        Unblocking does not resume the auto-invest plans that the block paused. They stay paused until they are resumed manually.
 
         <Warning>
         Rate limit: 1000 requests/10 sec.
@@ -9435,7 +9469,8 @@ components:
       properties:
         address:
           type: string
-          description: Deposit/Withdraw address
+          description: |
+            Deposit/Withdraw address. For a deposit, the wallet address, except for deposits of USDT on TON, USDC on Stellar, DYDX on dYdX and INJ on Injective: for those, `address` holds the [memo](/glossary#memo-destination-tag) and `memo` is `null`. A deposit of any other asset that requires a memo returns the wallet in `address` and the memo in `memo`. The exception applies to deposits only, and does not depend on whether the deposit arrived on-chain or as an internal transfer. A withdrawal always returns the destination address. The [deposit webhook](/platform/webhook#whitebit-deposit-to-main-balance) returns the wallet and the memo in separate fields for every memo asset.
           example: "3ApEASLcrQtZpg1TsssFgYF5V5YQJAKvuE"
         unique_id:
           type: string
@@ -9468,7 +9503,9 @@ components:
           example: ""
         memo:
           type: string
-          description: "[Memo](/glossary#memodestination-tag) for deposit/withdraw"
+          nullable: true
+          description: |
+            [Memo](/glossary#memo-destination-tag) for deposit/withdraw. For a deposit of USDT on TON, USDC on Stellar, DYDX on dYdX or INJ on Injective, `memo` is `null` and the memo is in `address`. For a deposit of any other asset that requires a memo (for example XRP, XLM, ATOM or LUNA), `memo` holds the memo and `address` holds the wallet.
           example: ""
         fee:
           type: string
@@ -9970,7 +10007,11 @@ components:
           example: "s***@example.com"
         status:
           type: string
-          description: "Sub-account status. In List of Sub-Accounts, `active` once the end user of a sub-account created with `email` has set the password; a sub-account created without an email (`shareKyc: true`) is `active` from the first list call"
+          description: "Sub-account status. In List of Sub-Accounts, `unconfirmed` for a sub-account created with `email` until the end user sets a password from the invitation email, then `active`. A sub-account created without an email (`shareKyc: true`) is `active` from the first list call. `blocked` applies while the sub-account is blocked. The invitation link expires after three days and can be re-sent via the web version only; see the notes of [Create Sub-Account](/api-reference/sub-accounts/create-sub-account)"
+          enum:
+            - unconfirmed
+            - active
+            - blocked
           example: "active"
         color:
           type: string
@@ -9990,7 +10031,7 @@ components:
               example: "verified"
         permissions:
           type: object
-          description: "Sub-account permissions"
+          description: "Sub-account permissions. No endpoint returns `depositsEnabled` or `withdrawsEnabled`: `permissions` in responses holds only `spotEnabled` and `collateralEnabled`, although WhiteBIT applies both flags. The two flags are a separate permission, not a standard sub-account attribute, and no change to the responses is planned. The partner's own configuration is the source of truth for the flag values."
           properties:
             spotEnabled:
               type: boolean
@@ -10242,15 +10283,29 @@ components:
           example: "0.5"
         currentLtv:
           type: string
+          description: |
+            Current loan-to-value (LTV) ratio, in percent. The value is recalculated every minute.
+
+            Formula: `currentLtv = (loanAmountInUsdt / totalCollateralValue) × 100`.
+
+            - `loanAmountInUsdt` is the outstanding borrowed principal. A borrowed asset other than USDT is converted to USDT at `last_price`.
+            - `totalCollateralValue` is the USDT equivalent of the following balances, summed across the main account and all its sub-accounts:
+              - Main balance.
+              - Trade (spot) balance, including funds locked in orders.
+              - Free Collateral balance, excluding borrowed and margin-locked funds.
+
+            Each asset is valued at `amount × collateral weight × last_price` in USDT, using the weights in the [collateral weight table](https://whitebit.com/trading-data/collateral-weight). An asset that is not in the table has a weight of `0` and adds nothing to `totalCollateralValue`.
           example: "25"
         initialLtv:
           type: string
           example: "60"
         marginCallLtv:
           type: string
+          description: "Margin call threshold, in percent. When `currentLtv` reaches or exceeds this value, the account owner receives an email alert and has 24 hours to bring the LTV back down. A reminder is sent 1 hour before the deadline."
           example: "75"
         liquidationLtv:
           type: string
+          description: "Liquidation threshold, in percent. When `currentLtv` reaches or exceeds this value, the credit line becomes subject to liquidation in accordance with the institutional loan agreement. Liquidation is an operational risk procedure, and the matching engine does not carry it out instantly."
           example: "85"
         createdAt:
           type: integer

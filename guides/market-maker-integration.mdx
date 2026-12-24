@@ -39,7 +39,7 @@ Rates and volume breakpoints change over time and are not duplicated here. For c
 
 Colocation provides low-latency API access from AWS infrastructure co-located with the WhiteBIT matching engine.
 
-The account manager provides the specific AWS region, availability zone, and connection endpoints during onboarding.
+Colocation runs in a single European location. The account manager provides the specific AWS region, availability zone, and connection endpoints during onboarding.
 
 **EC2 sizing recommendations:**
 
@@ -47,11 +47,11 @@ The account manager provides the specific AWS region, availability zone, and con
 - CPU: minimum **4 vCPU cores**
 - Low-performance VPS instances result in higher latency
 
-Colocation provides REST API access and one WebSocket stream in closed beta, [Order book L2](/websocket/market-streams/orderbook-l2#colocation-endpoint) (`orderbook_l2`), through the colocation base URL. Every other WebSocket method uses the standard public WebSocket endpoint.
+Colocation provides REST API access and one WebSocket stream in closed beta, [Order book L2](/websocket/market-streams/orderbook-l2#colocation-endpoint) (`orderbook_l2`). The REST API is reached through the colocation base URL; `orderbook_l2` is served from a separate colocation market-data host, not from that base URL. Subscribing to `orderbook_l2` on the colocation base URL returns error code `4` (`method not found`), also after authorization. Every other WebSocket method uses the standard public WebSocket endpoint.
 
 To measure order latency over colocation and report the results, follow [Order performance measurement](/best-practices/performance-measurement).
 
-Contact the designated account manager for connection details including base URLs and availability zone placement.
+Contact the designated account manager for connection details including base URLs, the `orderbook_l2` market-data host and availability zone placement.
 
 <Warning>
   Colocation endpoints are a SUBSET of the full WhiteBIT API. Only the 35 endpoints listed below, plus the `orderbook_l2` WebSocket stream, are available via colocation infrastructure. All other API endpoints must be accessed through the standard public API.
@@ -307,7 +307,7 @@ The server answers with one frame echoing `id`: `result` holds the order object 
 
 Three pieces are load-bearing in production: how the account is partitioned across strategies, how the socket recovers when it drops, and how requests stay under per-endpoint limits.
 
-**Sub-accounts for strategy separation:** Use [sub-accounts](/products/sub-accounts/overview) to isolate different trading strategies or pair groups. Each sub-account has independent balances and can have dedicated API keys; transfers between sub-accounts are fee-free.
+**Sub-accounts for strategy separation:** Use [sub-accounts](/products/sub-accounts/overview) to isolate different trading strategies or pair groups. Each sub-account has independent balances and can have dedicated API keys; transfers between the main account and a sub-account are fee-free.
 
 Worked example: run the BTC_USDT spot MM book in one sub-account funded with its own USDT balance, and a directional ETH_USDT swing book in a second sub-account with its own balance and leverage limit. A drawdown that wipes the swing book's collateral cannot pull capital from the MM book — the MM bot keeps quoting on its untouched balance, and the swing book's API key has no authority over the MM sub-account.
 

@@ -411,7 +411,7 @@ paths:
                   type:
                     type: string
                     description: Order type
-                    example: "limit"
+                    example: "margin limit"
                   timestamp:
                     type: number
                     description: "Unix timestamp in seconds (UTC) of order creation, with microsecond precision."
@@ -493,7 +493,7 @@ paths:
                 clientOrderId: "order1987111"
                 market: "BTC_USDT"
                 side: "buy"
-                type: "limit"
+                type: "margin limit"
                 timestamp: 1595792396.165973
                 dealMoney: "0"
                 dealStock: "0"
@@ -534,11 +534,21 @@ paths:
             - `114` - hedge mode position side does not match (sent `BOTH` or omitted `positionSide` in hedge mode, or sent `LONG`/`SHORT` in one-way mode)
             - `115` - order would open a position in the opposite direction (one-way mode)
             - `116` - reduce-only validation failed (no position exists or order side matches position direction)
+            - `10006` - the trading region of the account could not be verified or is not supported. It is the same error as `10006` on WebSocket, which returns the message `region is unknown or not supported`, and it is separate from the regional refusals `10007`–`10010`. The check can fail temporarily on the platform side: retry a few times after a short delay with exponential backoff, and contact support if the error persists. Do not treat the account or the API key as invalid. Order placement only. See [Order placement error 10006](/api-reference/rate-limits#order-placement-error-10006)
             - `10011` - the market is a TradFi market and TradFi trading is restricted for the account
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                trading10006:
+                  summary: "Region could not be verified"
+                  value:
+                    code: 10006
+                    message: Validation failed
+                    errors:
+                      error:
+                      - We could not verify trading restrictions for your account. Please contact support.
         '503':
           description: Service temporarily unavailable
 
@@ -753,7 +763,7 @@ paths:
                         type:
                           type: string
                           description: Order type
-                          example: "limit"
+                          example: "margin limit"
                         timestamp:
                           type: number
                           description: "Unix timestamp in seconds (UTC) of order creation, with microsecond precision."
@@ -845,7 +855,7 @@ paths:
                         clientOrderId: ""
                         market: "BTC_USDT"
                         side: "buy"
-                        type: "limit"
+                        type: "margin limit"
                         timestamp: 1684916268.825564
                         dealMoney: "641.988"
                         dealStock: "0.02"
@@ -872,7 +882,7 @@ paths:
                         clientOrderId: ""
                         market: "BTC_USDT"
                         side: "sell"
-                        type: "limit"
+                        type: "margin limit"
                         timestamp: 1684916268.825564
                         dealMoney: "641.988"
                         dealStock: "0.02"
@@ -1072,7 +1082,7 @@ paths:
                   type:
                     type: string
                     description: Order type
-                    example: "market"
+                    example: "margin market"
                   timestamp:
                     type: number
                     description: "Unix timestamp in seconds (UTC) of order creation, with microsecond precision."
@@ -1134,7 +1144,7 @@ paths:
                 clientOrderId: "order1987111"
                 market: "BTC_USDT"
                 side: "sell"
-                type: "market"
+                type: "margin market"
                 timestamp: 1595792396.165973
                 dealMoney: "0"
                 dealStock: "0"
@@ -1165,11 +1175,21 @@ paths:
             - `114` - hedge mode position side does not match (sent `BOTH` or omitted `positionSide` in hedge mode, or sent `LONG`/`SHORT` in one-way mode)
             - `115` - order would open a position in the opposite direction (one-way mode)
             - `116` - reduce-only validation failed (no position exists or order side matches position direction)
+            - `10006` - the trading region of the account could not be verified or is not supported. It is the same error as `10006` on WebSocket, which returns the message `region is unknown or not supported`, and it is separate from the regional refusals `10007`–`10010`. The check can fail temporarily on the platform side: retry a few times after a short delay with exponential backoff, and contact support if the error persists. Do not treat the account or the API key as invalid. Order placement only. See [Order placement error 10006](/api-reference/rate-limits#order-placement-error-10006)
             - `10011` - the market is a TradFi market and TradFi trading is restricted for the account
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                trading10006:
+                  summary: "Region could not be verified"
+                  value:
+                    code: 10006
+                    message: Validation failed
+                    errors:
+                      error:
+                      - We could not verify trading restrictions for your account. Please contact support.
         '503':
           description: Service temporarily unavailable
 
@@ -1317,7 +1337,7 @@ paths:
                   type:
                     type: string
                     description: Order type
-                    example: "stop limit"
+                    example: "margin stop limit"
                   timestamp:
                     type: number
                     description: "Unix timestamp in seconds (UTC) of order creation, with microsecond precision."
@@ -1387,7 +1407,7 @@ paths:
                 clientOrderId: "order1987111"
                 market: "BTC_USDT"
                 side: "buy"
-                type: "stop limit"
+                type: "margin stop limit"
                 timestamp: 1595792396.165973
                 dealMoney: "0"
                 dealStock: "0"
@@ -1427,11 +1447,24 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '422':
-          description: Request validation failed
+          description: |
+            Request validation failed
+
+            Error codes:
+            - `10006` - the trading region of the account could not be verified or is not supported. It is the same error as `10006` on WebSocket, which returns the message `region is unknown or not supported`, and it is separate from the regional refusals `10007`–`10010`. The check can fail temporarily on the platform side: retry a few times after a short delay with exponential backoff, and contact support if the error persists. Do not treat the account or the API key as invalid. Order placement only. See [Order placement error 10006](/api-reference/rate-limits#order-placement-error-10006)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                trading10006:
+                  summary: "Region could not be verified"
+                  value:
+                    code: 10006
+                    message: Validation failed
+                    errors:
+                      error:
+                      - We could not verify trading restrictions for your account. Please contact support.
         '503':
           description: Service temporarily unavailable
 
@@ -1570,7 +1603,7 @@ paths:
                   type:
                     type: string
                     description: Order type
-                    example: "stop market"
+                    example: "trigger margin market"
                   timestamp:
                     type: number
                     description: "Unix timestamp in seconds (UTC) of order creation, with microsecond precision."
@@ -1636,7 +1669,7 @@ paths:
                 clientOrderId: "order1987111"
                 market: "BTC_USDT"
                 side: "sell"
-                type: "stop market"
+                type: "trigger margin market"
                 timestamp: 1595792396.165973
                 dealMoney: "0"
                 dealStock: "0"
@@ -1668,11 +1701,21 @@ paths:
             - `114` - hedge mode position side does not match (sent `BOTH` or omitted `positionSide` in hedge mode, or sent `LONG`/`SHORT` in one-way mode)
             - `115` - order would open a position in the opposite direction (one-way mode)
             - `116` - reduce-only validation failed (no position exists or order side matches position direction)
+            - `10006` - the trading region of the account could not be verified or is not supported. It is the same error as `10006` on WebSocket, which returns the message `region is unknown or not supported`, and it is separate from the regional refusals `10007`–`10010`. The check can fail temporarily on the platform side: retry a few times after a short delay with exponential backoff, and contact support if the error persists. Do not treat the account or the API key as invalid. Order placement only. See [Order placement error 10006](/api-reference/rate-limits#order-placement-error-10006)
             - `10011` - the market is a TradFi market and TradFi trading is restricted for the account
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                trading10006:
+                  summary: "Region could not be verified"
+                  value:
+                    code: 10006
+                    message: Validation failed
+                    errors:
+                      error:
+                      - We could not verify trading restrictions for your account. Please contact support.
         '503':
           description: Service temporarily unavailable
 
@@ -1848,14 +1891,13 @@ paths:
                       example: "45658.349"
                     pnl:
                       type: string
-                      description: "Realized profit and loss accumulated from partial position
-                        closes, in money currency. Zero for newly opened positions that have not
-                        been partially closed."
+                      description: "Unrealized (mark-to-market) profit and loss of the open
+                        position, in the market's money currency."
                       example: "-168.42"
                     pnlPercent:
                       type: string
                       description: Unrealized profit and loss in percentage
-                      example: "-0.43"
+                      example: "-3.69"
                     margin:
                       type: string
                       description: Amount of funds in open position money
@@ -1871,11 +1913,6 @@ paths:
                         and other _PERP pairs), the value is always \"0\" — futures funding is
                         applied via periodic balance updates rather than being tracked per position."
                       example: "0"
-                    unrealizedPnl:
-                      type: string
-                      description: "Floating (mark-to-market) unrealized profit and loss in
-                        money currency. Updates continuously as the market price changes."
-                      example: "0.0019142920201966"
                     positionSide:
                       type: string
                       description: Position side
@@ -1940,7 +1977,7 @@ paths:
                   liquidationPrice: null
                   liquidationState: margin_call
                   pnl: "-168.42"
-                  pnlPercent: "-0.43"
+                  pnlPercent: "-3.69"
                   margin: "8316.74"
                   freeMargin: "619385.67"
                   funding: "0"
@@ -1960,7 +1997,7 @@ paths:
                   liquidationPrice: null
                   liquidationState: margin_call
                   pnl: "-168.42"
-                  pnlPercent: "-0.43"
+                  pnlPercent: "-29.77"
                   margin: "8316.74"
                   freeMargin: "19385.67"
                   funding: "0"
@@ -3530,7 +3567,7 @@ paths:
                       type:
                         type: string
                         description: Order type
-                        example: "stop limit"
+                        example: "margin stop limit"
                       timestamp:
                         type: number
                         description: "Unix timestamp in seconds (UTC) of order creation, with microsecond precision."
@@ -3625,7 +3662,7 @@ paths:
                       type:
                         type: string
                         description: Order type
-                        example: "limit"
+                        example: "margin limit"
                       timestamp:
                         type: number
                         description: "Unix timestamp in seconds (UTC) of order creation, with microsecond precision."
@@ -3690,7 +3727,7 @@ paths:
                   clientOrderId: ""
                   market: "BTC_USDT"
                   side: "buy"
-                  type: "stop limit"
+                  type: "margin stop limit"
                   timestamp: 1594605801.49815
                   dealMoney: "0"
                   dealStock: "0"
@@ -3713,7 +3750,7 @@ paths:
                   clientOrderId: ""
                   market: "BTC_USDT"
                   side: "buy"
-                  type: "limit"
+                  type: "margin limit"
                   timestamp: 1662478154.941582
                   dealMoney: "0"
                   dealStock: "0"
@@ -3751,11 +3788,24 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '422':
-          description: Request validation failed
+          description: |
+            Request validation failed
+
+            Error codes:
+            - `10006` - the trading region of the account could not be verified or is not supported. It is the same error as `10006` on WebSocket, which returns the message `region is unknown or not supported`, and it is separate from the regional refusals `10007`–`10010`. The check can fail temporarily on the platform side: retry a few times after a short delay with exponential backoff, and contact support if the error persists. Do not treat the account or the API key as invalid. Order placement only. See [Order placement error 10006](/api-reference/rate-limits#order-placement-error-10006)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                trading10006:
+                  summary: "Region could not be verified"
+                  value:
+                    code: 10006
+                    message: Validation failed
+                    errors:
+                      error:
+                      - We could not verify trading restrictions for your account. Please contact support.
         '503':
           description: Service temporarily unavailable
 
@@ -4354,7 +4404,7 @@ paths:
         </Note>
 
         <Warning>
-        After a `400` with code `0` or any `5xx`, the conversion may have executed. Look up the `quoteId` in [Convert History](/api-reference/convert/convert-history) before converting the same funds again; a record means the conversion executed.
+        After a `400` with code `0` or any `5xx`, the conversion may have executed. Look up the `quoteId` in [Convert History](/api-reference/convert/convert-history) before converting the same funds again; a record means the conversion executed. A missing record does not prove that the conversion failed: the record can take a short time to appear, with no guaranteed window, so treat the outcome as open and look the `quoteId` up again.
         </Warning>
 
         <Warning>
@@ -4517,7 +4567,7 @@ paths:
         </Note>
 
         <Warning>
-        After a `500` or a `502`, the conversion may have executed, and a retry with a new key can convert a second time. Check [Convert History](/api-reference/convert/convert-history) before converting again: a record means the conversion executed and the converted amount is on the trade balance.
+        After a `500` or a `502`, the conversion may have executed, and a retry with a new key can convert a second time. Check [Convert History](/api-reference/convert/convert-history) before converting again: a record means the conversion executed and the converted amount is on the trade balance. A missing record does not prove that the conversion failed: the record can take a short time to appear, with no guaranteed window, so treat the outcome as open and check again before converting.
         </Warning>
 
         <Note>
@@ -4709,10 +4759,10 @@ paths:
                       from: ["Conversion markets not available"]
         '500':
           description: |
-            The API timed out before the conversion service returned an outcome, and the conversion can still complete. With an idempotency key, resend the identical request with the same key: the endpoint returns the recorded response, or `409` while the conversion is still running. If processing stops without recording an outcome, the claim on the key lapses after 60 seconds, and a retry with the same key can then convert a second time. Check [Convert History](/api-reference/convert/convert-history) by time window, pair, and amounts before any resend that comes more than 60 seconds after the first request. Without a key, search [Convert History](/api-reference/convert/convert-history) by time window, pair, and amounts before converting again.
+            The API timed out before the conversion service returned an outcome, and the conversion can still complete. With an idempotency key, resend the identical request with the same key: the endpoint returns the recorded response, or `409` while the conversion is still running. If processing stops without recording an outcome, the claim on the key lapses after 60 seconds, and a retry with the same key can then convert a second time. Check [Convert History](/api-reference/convert/convert-history) by time window, pair, and amounts before any resend that comes more than 60 seconds after the first request. Without a key, search [Convert History](/api-reference/convert/convert-history) by time window, pair, and amounts before converting again. A missing record leaves the outcome open: the record has no guaranteed window to appear.
         '502':
           description: |
-            The conversion service returned no outcome, and the conversion may have executed. A retry with the same key returns the same `502`; a retry with a new key can convert a second time. Search Convert History by time window, pair, and amounts before converting again. A record means the conversion executed. The error text in `errors.request` is not part of the contract and does not change the instruction.
+            The conversion service returned no outcome, and the conversion may have executed. A retry with the same key returns the same `502`; a retry with a new key can convert a second time. Search Convert History by time window, pair, and amounts before converting again. A record means the conversion executed. A missing record leaves the outcome open: the record has no guaranteed window to appear. The error text in `errors.request` is not part of the contract and does not change the instruction.
           content:
             application/json:
               schema:
@@ -4741,7 +4791,7 @@ paths:
 
         The endpoint does not filter by idempotency key. Filter by `quoteId`, time window, or pair; the `quoteId` filter accepts the `id` returned by [Convert Auto Confirm](/api-reference/convert/convert-auto-confirm).
 
-        The platform writes the record when the conversion executes, so a conversion that executed appears in the history at once.
+        A conversion executes [atomically](/glossary#atomic-execution), but its record in Convert History is written separately and can take a short time to appear, for example under high load or after an uncertain response. There is no guaranteed window for the record to appear. A missing record therefore does not prove that the conversion failed: treat the outcome as open and look up the `quoteId` again before converting the same funds.
 
         <Warning>
         Rate limit: 10000 requests/10 sec.
@@ -5339,6 +5389,7 @@ paths:
             - `43` - `rpi=true` is not allowed for the account
             - `51` - trading in the market is not allowed
             - `250` - `price` is outside the market price bands
+            - `10006` - the trading region of the account could not be verified or is not supported. It is the same error as `10006` on WebSocket, which returns the message `region is unknown or not supported`, and it is separate from the regional refusals `10007`–`10010`. The check can fail temporarily on the platform side: retry a few times after a short delay with exponential backoff, and contact support if the error persists. Do not treat the account or the API key as invalid. Order placement only. See [Order placement error 10006](/api-reference/rate-limits#order-placement-error-10006)
           content:
             application/json:
               schema:
@@ -5495,6 +5546,14 @@ paths:
                     errors:
                       retail:
                       - api.validation.retail.not_allowed
+                trading10006:
+                  summary: "Region could not be verified"
+                  value:
+                    code: 10006
+                    message: Validation failed
+                    errors:
+                      error:
+                      - We could not verify trading restrictions for your account. Please contact support.
         '429':
           description: |
             The trading engine rate limit is exceeded.
@@ -5634,6 +5693,8 @@ paths:
             Orders processed. The request returns HTTP 200 even when some orders fail. The response is an array with one item per processed order, in request order: one item per submitted order when `stopOnFail` is `false`, and items up to the order where processing stopped when `stopOnFail` is `true`. Each item contains a `result` (order created) and an `error`. A successful item has an empty `error` object (`{}`).
 
             A failed item carries an `error` object in the standard error shape. Items do not carry an HTTP status. Per-item error codes are the same as the HTTP 422 codes of [Create limit order](/api-reference/trading/create-limit-order), plus trading engine codes. When the trading engine rejects an item, the item's `message` is `Inner validation failed`.
+
+            Error `10006` (the trading region of the account could not be verified or is not supported) is returned this way too: the item carries the integer `code` `10006` in its `error` object, and the response stays HTTP 200.
           content:
             application/json:
               schema:
@@ -5939,6 +6000,7 @@ paths:
             - `10` - insufficient balance for a sell order
             - `32` - amount validation failed
             - `37` - insufficient balance for a buy order
+            - `10006` - the trading region of the account could not be verified or is not supported. It is the same error as `10006` on WebSocket, which returns the message `region is unknown or not supported`, and it is separate from the regional refusals `10007`–`10010`. The check can fail temporarily on the platform side: retry a few times after a short delay with exponential backoff, and contact support if the error persists. Do not treat the account or the API key as invalid. Order placement only. See [Order placement error 10006](/api-reference/rate-limits#order-placement-error-10006)
           content:
             application/json:
               schema:
@@ -5952,6 +6014,14 @@ paths:
                     errors:
                       amount:
                       - Not enough balance.
+                trading10006:
+                  summary: "Region could not be verified"
+                  value:
+                    code: 10006
+                    message: Validation failed
+                    errors:
+                      error:
+                      - We could not verify trading restrictions for your account. Please contact support.
         '503':
           description: |
             Service temporarily unavailable
@@ -6086,11 +6156,24 @@ paths:
                       clientOrderId:
                       - ClientOrderId field should be a string.
         '422':
-          description: Request validation failed
+          description: |
+            Request validation failed
+
+            Error codes:
+            - `10006` - the trading region of the account could not be verified or is not supported. It is the same error as `10006` on WebSocket, which returns the message `region is unknown or not supported`, and it is separate from the regional refusals `10007`–`10010`. The check can fail temporarily on the platform side: retry a few times after a short delay with exponential backoff, and contact support if the error persists. Do not treat the account or the API key as invalid. Order placement only. See [Order placement error 10006](/api-reference/rate-limits#order-placement-error-10006)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                trading10006:
+                  summary: "Region could not be verified"
+                  value:
+                    code: 10006
+                    message: Validation failed
+                    errors:
+                      error:
+                      - We could not verify trading restrictions for your account. Please contact support.
         '503':
           description: Service temporarily unavailable
 
@@ -6238,11 +6321,24 @@ paths:
                       clientOrderId:
                       - ClientOrderId field should contain only latin letters, numbers and dashes.
         '422':
-          description: Request validation failed
+          description: |
+            Request validation failed
+
+            Error codes:
+            - `10006` - the trading region of the account could not be verified or is not supported. It is the same error as `10006` on WebSocket, which returns the message `region is unknown or not supported`, and it is separate from the regional refusals `10007`–`10010`. The check can fail temporarily on the platform side: retry a few times after a short delay with exponential backoff, and contact support if the error persists. Do not treat the account or the API key as invalid. Order placement only. See [Order placement error 10006](/api-reference/rate-limits#order-placement-error-10006)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                trading10006:
+                  summary: "Region could not be verified"
+                  value:
+                    code: 10006
+                    message: Validation failed
+                    errors:
+                      error:
+                      - We could not verify trading restrictions for your account. Please contact support.
         '503':
           description: Service temporarily unavailable
 
@@ -6296,6 +6392,7 @@ paths:
             - `32` - amount validation failed
             - `36` - clientOrderId validation failed
             - `37` - insufficient balance for a buy order
+            - `10006` - the trading region of the account could not be verified or is not supported. It is the same error as `10006` on WebSocket, which returns the message `region is unknown or not supported`, and it is separate from the regional refusals `10007`–`10010`. The check can fail temporarily on the platform side: retry a few times after a short delay with exponential backoff, and contact support if the error persists. Do not treat the account or the API key as invalid. Order placement only. See [Order placement error 10006](/api-reference/rate-limits#order-placement-error-10006)
           content:
             application/json:
               schema:
@@ -6404,6 +6501,14 @@ paths:
                     errors:
                       amount:
                       - Not enough balance.
+                trading10006:
+                  summary: "Region could not be verified"
+                  value:
+                    code: 10006
+                    message: Validation failed
+                    errors:
+                      error:
+                      - We could not verify trading restrictions for your account. Please contact support.
         '503':
           description: |
             Service temporarily unavailable
@@ -7313,7 +7418,7 @@ paths:
                         example: "40000"
                       type:
                         type: string
-                        description: "Order type. Possible values: `limit`, `market`, `stock market`, `stop limit`, `stop market`."
+                        description: "Order type. Spot values: `limit`, `market`, `stock market`, `stop limit`, `stop market`. Margin orders return margin values, such as `margin limit`, `margin market` or `margin stop limit`."
                         example: "limit"
                       id:
                         type: integer
@@ -8117,7 +8222,7 @@ components:
           description: "Fee charged for the deal, denominated in the asset specified by `feeAsset`."
         orderId:
           type: integer
-          description: "Identifier of the parent order that produced the deal."
+          description: "Identifier of the parent order that produced the deal. The deal carries no order type: to tell a spot fill from a margin fill on the same market, look up this order with [Query executed orders](/api-reference/trading/query-executed-orders) or, while it is still open, [Query unexecuted orders](/api-reference/trading/query-unexecuted-orders), and read its `type`. Margin orders return values such as `margin limit`, `margin market`, or `margin stop limit`."
         feeAsset:
           type: string
           description: "Currency ticker of the asset used to pay the trading fee."
