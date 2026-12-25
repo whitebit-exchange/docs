@@ -488,7 +488,7 @@ def send_request_with_retry(path, data=None, max_retries=5, retry_5xx=False):
     raise Exception(f"Max retries exceeded for {path}")
 ```
 
-Pass `retry_5xx=True` only on read-only requests. Order placement keeps the default: after a `5xx` or a timeout on order placement, look the order up by `clientOrderId` before resending, as described in [Client Order ID](/guides/client-order-id).
+Pass `retry_5xx=True` only on read-only requests. Order placement keeps the default: after a timeout or a `5xx` on order placement, other than a `503` with code `10012`, look the order up by `clientOrderId` before resending, as described in [Client Order ID](/guides/client-order-id).
 
 ### Error classification
 
@@ -497,7 +497,7 @@ Pass `retry_5xx=True` only on read-only requests. Order placement keeps the defa
 | HTTP `429` without a nonce error message | `Too many requests.` (rate limit) | Exponential backoff (1s → 2s → 4s → max 30s, with jitter) | Yes |
 | HTTP `429` + a nonce error message | `Nonce must be greater than the previous one.` | Resend with a new nonce. `send_request_with_retry` handles it, as each attempt signs a new nonce | Yes |
 | HTTP `401` | — | Stop trading, investigate — never auto-retry auth failures | No |
-| HTTP `412` + body `code: 2` | The API key is switched off, for example after a request from an IP address outside the whitelist | Stop trading. Fix the IP whitelist, then re-enable the key in the API settings. See [IP whitelist violations](/api-reference/authentication#ip-whitelist-violations) | No |
+| HTTP `412` + body `code: 2` | The API key is switched off, for example after a request from an IP address outside the whitelist | Stop trading. If a `401` with code `3` came before the first `412`, fix the IP whitelist. Then re-enable the key in the API settings. See [IP whitelist violations](/api-reference/authentication#ip-whitelist-violations) | No |
 | HTTP `422` + body `code: 10`, or `code: 37` with `errors.amount` on a market or stop-market buy | Not enough balance | Log, skip order, re-check balance | No |
 | HTTP `422` + body `code: 30/31/32/33` | Validation failed (field-specific) | Fix the request — inspect the `errors` map | No |
 | HTTP `422` + body `code: 51` | Trading in the market is not allowed | Skip market, check status via REST | No |
