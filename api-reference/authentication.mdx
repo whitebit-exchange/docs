@@ -47,6 +47,19 @@ Generate a new API key
   Enable 2FA before key creation, and use separate keys per application with minimal permissions.
 </Note>
 
+### API key scope
+
+An API key is a credential of one account. A private REST request operates on the account that owns the signing key. The [Sub-Account endpoints](/api-reference/sub-accounts/overview) let a main-account key manage sub-accounts.
+
+| Setting or data | Belongs to |
+| --- | --- |
+| Permissions and endpoint access | Each API key |
+| IP whitelist | Each API key |
+| Nonce sequence | Each API key |
+| Balances, orders, fills, and positions | The account |
+
+Separate API keys allow revoking one leaked key without affecting other applications. Separate API keys do not separate trading activity: two bots with two keys on one account trade from the same balances and change the same positions. To keep products or strategies apart, use one [sub-account](/products/sub-accounts/overview) for each. Every sub-account has separate balances and separate API keys.
+
 ## Authentication Requirements
 
 All authenticated requests must:
@@ -66,7 +79,9 @@ The request body must be a JSON object containing:
 | `nonceWindow` | Optional boolean to enable time-based nonce validation | `true` |
 | Request-specific parameters | Additional parameters required by the endpoint | `"ticker": "BTC"` |
 
-**Example Request Body:**
+`X-TXC-PAYLOAD` must be the Base64 encoding of the request body serialized as compact JSON, with no whitespace between tokens. Otherwise the request is rejected with HTTP `400`, code `9`, message `Invalid rawPayload.` Serialize once and use the same string for both.
+
+**Example Request Body** (formatted for reading):
 
 ```json
 {
@@ -106,7 +121,7 @@ Create the signature using: `hex(HMAC_SHA512(payload, key=api_secret))`
 
 ## Implementation Examples
 
-For a raw HMAC-SHA512 signing walkthrough with curl and Python examples, see [First API Call](/guides/first-api-call). Official SDKs for Go, Python, and PHP are listed on the [SDKs page](/sdks).
+For a raw HMAC-SHA512 signing walkthrough with curl and Python examples, see [First API Call](/guides/first-api-call). Official SDKs for Go, Python, PHP, TypeScript and Rust are listed on the [SDKs page](/sdks).
 
 ## Common Errors
 
@@ -120,6 +135,20 @@ For a raw HMAC-SHA512 signing walkthrough with curl and Python examples, see [Fi
 />
 
 For rate limits and REST error format, see [Rate limits and error codes](/api-reference/rate-limits).
+
+## IP whitelist violations
+
+A key with an IP whitelist accepts requests only from the listed addresses. A single request made with the key from any other address is refused and switches the key off.
+
+1. The request from the non-listed IP address returns HTTP `401` with `code: 3` (invalid IP address). The key is switched off at once.
+2. Every later request with that key returns HTTP `412` with `code: 2` (enable the key in API settings). This holds for any IP address, a listed one included.
+3. The key stays off until it is re-enabled in the API settings at [whitebit.com/settings/api](https://whitebit.com/settings/api). Fixing the whitelist alone does not switch the key back on.
+
+<Warning>
+  A `401` with code `3` followed by `412` with code `2` in the logs means an IP whitelist violation switched the key off. Do not retry: every retry with the key fails until it is re-enabled.
+</Warning>
+
+A server without a fixed outgoing IP address, such as a bot behind a changing NAT address, hits this on its first request from a new address. Route requests through a gateway with a static IP address, such as a NAT gateway, and whitelist that address. Without one, add every address the server can use, up to 50 per key. The whitelist takes exact addresses only, not ranges or subnets. Turn the IP restriction off only when neither option is possible. After the change, re-enable the key.
 
 ## Testing in the API playground
 

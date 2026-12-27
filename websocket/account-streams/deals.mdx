@@ -69,7 +69,7 @@ Fetch historical deal records for a market without subscribing.
 />
 
 <Note>
-`deals_update` also delivers fills of system-generated [balance normalization](/concepts/balances#balance-normalization) orders, which have an empty client order ID (`params[7]`). The update carries no order type. To identify these fills, match the order ID in `params[3]` to `ordersExecuted_update`, where the order has `type` 14.
+Deals carry no order type, so a spot fill and a margin fill on the same market look alike. To classify a fill, match the order ID (`params[3]` in `deals_update`, `order_id` in `deals_request` records) to the order's `type` in [Orders Pending](/websocket/account-streams/orders-pending) or [Orders Executed](/websocket/account-streams/orders-executed); the [order types](/websocket/account-streams/overview#order-types) table lists the values. `deals_update` also delivers fills of system-generated [balance normalization](/concepts/balances#balance-normalization) orders, which have an empty client order ID (`params[7]`) and `type` 14 in `ordersExecuted_update`.
 </Note>
 
 <Note>

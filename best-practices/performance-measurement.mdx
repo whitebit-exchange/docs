@@ -179,6 +179,7 @@ Prepare the following before the first test order:
 - **Order amount:** the smallest amount the market accepts at the test price. `GET /api/v4/public/markets` returns `minAmount`, and `minTotal` for the amount multiplied by the price.
 - **Connection:** a persistent connection, opened before the first sample. A WebSocket connection is also authorized before the first sample. REST requests are signed per request; see [Private HTTP API Authentication](/api-reference/authentication).
 - **Keep-alive (WebSocket):** a `ping` request every 50 seconds on every WebSocket connection, the stream connection included. The server closes a WebSocket connection after 60 seconds with no message from the client. A keep-alive `ping` is not a sample and not a network check. See [WebSocket Rate Limits](/websocket/rate-limits).
+- **Keep-alive (REST over colocation):** the colocation server closes an HTTP keep-alive connection after 75 seconds with no request and after 1,000 requests on it. Test requests sent more often than every 75 seconds hold the connection open. After 1,000 requests the server closes it and the client opens a new one, so a long run over colocation shows some reconnects even when keep-alive holds. See [HTTP keep-alive and reconnects](/guides/market-maker-integration#http-keep-alive-and-reconnects).
 - **Request rate:** a rate inside the documented limits. See [REST API rate limits](/api-reference/rate-limits) and [WebSocket Rate Limits](/websocket/rate-limits). A test spends request budget. Live trading on the same account, on the sub-accounts of the account, or from the same IP address may share the budget.
 - **Safeguard (optional):** a [kill-switch timer](/glossary#kill-switch-timer) on the tested market (`POST /api/v4/order/kill-switch`), reset by the test client. The timer cancels the open test orders if the client stops.
 
@@ -2204,7 +2205,7 @@ The `cleanup` lines in the RUN block of the summary read as follows:
 
 ### Result tables
 
-The script prints the summary on the screen and writes the same summary to the summary file. The block shows the layout of the summary of a REST Create + cancel test with the default endpoints and settings. Placeholders stand in for the measured values and the times; the `reconnects` row shows `0`, the value of a run in which keep-alive held.
+The script prints the summary on the screen and writes the same summary to the summary file. The block shows the layout of the summary of a REST Create + cancel test with the default endpoints and settings. Placeholders stand in for the measured values and the times; the `reconnects` row shows `0`, the value of a run in which keep-alive held. Over colocation, the server closes a connection after 1,000 requests, so a long run shows about one reconnect per 1,000 HTTP requests sent on a connection, the Create and cancel requests included. That count is expected and is not a keep-alive fault; a higher count, or any reconnect on a connection that sent fewer than 1,000 HTTP requests, points to a broken keep-alive.
 
 <div data-wb-static="true">
 
@@ -2287,7 +2288,7 @@ For the details of a colocation address, contact the account manager.
 
 ## Colocation
 
-Per the [Colocation](/platform/colocation) page, colocation serves REST and, in closed beta, the `orderbook_l2` stream through the colocation base URL. Every other WebSocket method, order requests and the account streams included, uses the public WebSocket endpoint.
+Per the [Colocation](/platform/colocation) page, colocation serves REST and, in closed beta, the `orderbook_l2` stream from a separate colocation market-data host. Every other WebSocket method, order requests and the account streams included, uses the public WebSocket endpoint.
 
 [Available colocation endpoints](/guides/market-maker-integration#available-colocation-endpoints) lists the REST endpoints served through colocation, including the create, cancel, bulk, collateral, active-orders, and server-time endpoints of the scenarios. Endpoints outside the list, such as `GET /api/v4/public/markets` for the market rules, use the public REST API.
 

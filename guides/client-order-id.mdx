@@ -327,6 +327,63 @@ The lookup needs a `clientOrderId` on every order, including each order of a bul
 
 On [B2B](/glossary#b2b-partner-account) accounts, order history leaves out canceled orders that had no execution, so the lookups do not find such orders. Such an order did not trade. Order history includes orders that executed at least partly, and WhiteBIT always records trades on every account type. The account manager can enable recording of canceled orders with no execution for the account.
 
+## Attributing fills on a shared account
+
+Bots or strategies that trade on one account share the balances and positions of the account (see [API key scope](/api-reference/authentication#api-key-scope)). A `clientOrderId` prefix for each flow records which flow placed an order. To keep balances and positions apart as well, use one [sub-account](/products/sub-accounts/overview) per flow.
+
+### Order tags on fills
+
+Start each `clientOrderId` with a prefix that names the flow, such as `mm1-` for a market-making bot and `hedge1-` for a hedging bot, and keep the rest of the value unique. Match the prefix in the client application. The tag of an order appears on the fills of the order:
+
+| Source of fills | Field with the tag |
+|-----------------|--------------------|
+| [Executed order history](/api-reference/trading/query-executed-order-history), `POST /api/v4/trade-account/executed-history` | `clientOrderId` |
+| [Order deals](/api-reference/trading/query-executed-order-deals), `POST /api/v4/trade-account/order` | `clientOrderId` |
+| [Deals](/websocket/account-streams/deals) stream, `deals_update` | `params[7]` |
+| [Deals](/websocket/account-streams/deals) query, `deals_request` | `client_order_id` |
+
+An order placed without a `clientOrderId` leaves the field empty.
+
+### Fills without a flow tag
+
+The fills of the following orders cannot carry a tag chosen by the flow:
+
+| Order | Client order ID |
+|-------|-----------------|
+| Take-profit and stop-loss legs from [`collateral_order_tpsl_place`](/websocket/order-management/collateral-order-tpsl-place) | The request has no client order ID parameter |
+| Orders from [Close Position](/api-reference/trading/close-position), `POST /api/v4/collateral-account/position/close` | The request has no `clientOrderId` parameter |
+| Liquidation orders | System value `liquidation_<order_id>_!` |
+| Auto-Deleveraging (ADL) orders | System value `adl_<order_id>_!` |
+| [Balance normalization](/concepts/balances#balance-normalization) orders | Empty |
+| Reverse close orders at a market delisting | System value with the `delisting-` prefix |
+
+For the channels that carry the liquidation and ADL values, see [Identifying liquidation and ADL fills](/concepts/auto-deleveraging#identifying-liquidation-and-adl-fills).
+
+### Close the position share of one flow
+
+[Close Position](/api-reference/trading/close-position) closes the whole position, including any amount that other flows opened. To close only the share of one flow on a margin or futures market, send a [collateral market order](/api-reference/trading/collateral-market-order) or [collateral limit order](/api-reference/trading/collateral-limit-order) with the following values:
+
+- `reduceOnly` set to `true`
+- `side` opposite to the position
+- `amount` equal to the amount that the flow holds, taken from the fills of the flow
+- `clientOrderId` with the prefix of the flow
+- `positionSide` set to `LONG` or `SHORT`, on futures markets in [hedge mode](/glossary#hedge-mode) only
+
+A [reduce-only order](/concepts/order-types#reduce-only-orders) cannot include `stopLoss` or `takeProfit`.
+
+In [one-way mode](/glossary#one-way-mode), opposite positions of two flows offset each other, so the account position can be smaller than the share of one flow. A reduce-only `amount` larger than the position is reduced to the position size. The request fails with error code `116` when no position exists or the `side` matches the position direction. When no position exists or the `side` matches the position direction, an order without `reduceOnly` changes the net position by the whole share.
+
+A take-profit or stop-loss attached to a position exits the whole position, including the shares of other flows.
+
+### Classification of untagged fills
+
+Record the `orderId` that each order-creation response returns, and the `id` of each leg in the `collateral_order_tpsl_place` response. A [modify request](/api-reference/trading/modify-order) replaces the order under a new order ID, so record the new ID too. Then classify a fill without a known prefix:
+
+1. Read the order ID of the fill: `orderId` in executed order history, `params[3]` in `deals_update`, or `order_id` in `deals_request` records.
+2. When a flow recorded the order ID, assign the fill to the flow.
+3. Otherwise, look up the order record in [Orders Pending](/websocket/account-streams/orders-pending), [Orders Executed](/websocket/account-streams/orders-executed), [Query executed orders](/api-reference/trading/query-executed-orders), or, for a delisted market, [Query delisting and maintenance orders](/api-reference/trading/query-delisting-orders). A client order ID with a `liquidation_`, `adl_`, or `delisting-` value, or [type `14`](/websocket/account-streams/overview#order-types), marks a system-generated order.
+4. Keep any other fill unassigned. Do not assume that the order record arrives before the fill.
+
 ## Example: Account-operator implementation
 
 For the full Embedded Trading integration guide — program enrollment, sub-account setup,

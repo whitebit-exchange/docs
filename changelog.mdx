@@ -5,6 +5,52 @@ description: "Track updates, improvements, and fixes to the WhiteBIT API platfor
 ---
 
 
+<Update label="Coming soon">
+## Token contracts in the asset status list
+**`GET /api/v4/public/assets` returns the token contract address and block explorer link per network**
+
+The new `contracts` response field maps a network code to an object with the token `address` and, when a link is configured, `explorer_url`. Use the field to check that a token matches the one WhiteBIT accepts before sending a deposit. Fiat currencies and assets without a configured contract have no `contracts` field. Existing response fields do not change.
+
+<CardGroup cols={2}>
+  <Card title="Asset status list" href="/api-reference/market-data/asset-status-list" icon="coins" horizontal/>
+</CardGroup>
+</Update>
+
+<Update label="Coming soon">
+## Bulk limit order: request order and `stopOnFail`
+**`POST /api/v4/order/bulk` and `POST /api/v4/order/collateral/bulk` return items in request order and reject a non-object item before placing any order**
+
+Item *i* of the response belongs to order *i* of the request. A request with an item of `orders` that is not a JSON object returns HTTP 422 with code `30` and places no order. With `stopOnFail=true`, orders are placed one at a time, and no order after the first failed one reaches the trading engine. Processing also stops when 10 seconds have passed since the first order was sent; the last item then carries the error message `Bulk processing time limit exceeded`, and the orders from that item on are not placed.
+
+<CardGroup cols={2}>
+  <Card title="Bulk limit order" href="/api-reference/trading/bulk-limit-order" icon="layer-group" horizontal/>
+  <Card title="Collateral bulk limit order" href="/api-reference/trading/collateral-bulk-limit-order" icon="layer-group" horizontal/>
+</CardGroup>
+</Update>
+
+<Update label="Coming soon">
+## Request not sent error on private endpoints
+**Private REST endpoints return `503` with code `10012` when the API did not execute the request**
+
+A private endpoint returns HTTP `503` with code `10012` and the message `The request was not sent. Please retry.` when a temporary failure prevents the API from loading the account behind the API key. The API rejects the request before executing it, so no order, cancellation, or other action takes place. Resend the request with a new nonce after a short delay. Market and stop-market buy orders also return code `10012` when the balance read fails, as the next entry describes.
+
+<CardGroup cols={2}>
+  <Card title="Rate limits and error codes" href="/api-reference/rate-limits#http-status-codes" icon="triangle-exclamation" horizontal/>
+</CardGroup>
+</Update>
+
+<Update label="Coming soon">
+## Market buy orders and the available balance
+**`POST /api/v4/order/market` and `POST /api/v4/order/stop_market` send a buy for the whole balance at the full amount**
+
+A buy `amount` with at most `moneyPrec` decimal places goes to the matching engine without a balance check first, so a buy for the whole available balance is no longer reduced by the taker fee in advance. When the matching engine rejects a buy for insufficient balance and `amount` equals the balance, the endpoint resends the order once reduced by the taker fee, so a `200` response can carry a smaller amount than requested. Insufficient balance on a buy returns `422` with code `37` instead of the matching engine code `10`, and validation errors such as an amount below `minTotal` or an invalid `activation_price` come before it. When the endpoint cannot read the balance, it returns `503` with code `10012` and places no order. Sell orders do not change.
+
+<CardGroup cols={2}>
+  <Card title="Create market order" href="/api-reference/trading/create-market-order" icon="cart-shopping" horizontal/>
+  <Card title="Create stop-market order" href="/api-reference/trading/create-stop-market-order" icon="cart-shopping" horizontal/>
+</CardGroup>
+</Update>
+
 <Update label="December 17, 2026">
 ## AML wait status in deposit and withdrawal history
 **Breaking change: `POST /api/v4/main-account/history` returns status 26 for transactions waiting for an AML check**

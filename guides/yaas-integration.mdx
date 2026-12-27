@@ -33,6 +33,10 @@ signing key (the sub-account's own key) and lending enablement per sub-account.
 ## Prerequisites
 
 - **Crypto Lending enabled where it runs.** Lending is available on the main account with B2B access; on sub-accounts it is **not enabled by default** — request enablement for each end-user sub-account via the account manager (see the [overview](/guides/yaas-overview#how-to-get-started)). Until it is enabled, the lending endpoints are not available on that sub-account.
+  - **Error before enablement:** requests signed with that sub-account's key can return HTTP `451` with `"not permitted in your country"`. On a sub-account this means lending is off for it, not that the IP address or the KYC country is restricted.
+  - **Diagnosis:** if the main account's key works from the same IP address, the IP address itself is not the cause.
+  - **Fix:** request enablement through the account manager and retry, with no change to the key or IP whitelist.
+  - **Not the same as `403`:** the same endpoints return `403` when the account has no Crypto Lending permission at all (see the [Crypto Lending overview](/products/lending/overview)).
 - **A sub-account per end user**, each with its own **type:2** API key (info, trading, deposits, withdraws) — type:2 is required to run lending on a sub-account.
 - **Funds in the main account's Main balance** to allocate to each sub-account.
 - **HMAC-signed requests** — see [Authentication](/api-reference/authentication).
@@ -254,7 +258,7 @@ the WaaS [payment and payout flows](/guides/waas-integration#payment-and-payout-
 - **Crypto withdrawal** — created with the sub-account's key and confirmed by the main account, as in
   [Sub-account withdrawal approval](/products/sub-accounts/quickstart#sub-account-withdrawal-approval). Available where
   the account manager has enabled sub-account withdrawals. The sub-account also needs its own withdrawal permission,
-  `withdrawsEnabled`.
+  `withdrawsEnabled`. No endpoint returns `depositsEnabled` or `withdrawsEnabled`: `permissions` in responses holds only `spotEnabled` and `collateralEnabled`, although WhiteBIT applies both flags. The two flags are a separate permission, not a standard sub-account attribute, and no change to the responses is planned. The partner's own configuration is the source of truth for the flag values.
 - **Payout in another currency** — [Convert](/platform/convert) on the sub-account first, as in
   [Conversion](/guides/waas-integration#conversion).
 

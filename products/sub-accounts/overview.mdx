@@ -5,6 +5,8 @@ sidebarTitle: "Overview"
 ---
 
 import RegionHostRest from '/snippets/region-host-rest.mdx';
+import SubAccountFlagPrecondition from '/snippets/text/sub-account-flag-precondition.mdx';
+import SubAccountFlagsNotReturned from '/snippets/text/sub-account-flags-not-returned.mdx';
 
 <RegionHostRest />
 
@@ -14,7 +16,7 @@ Create and manage separate trading accounts under one umbrella -- each with inde
 
 The Sub-Accounts API provides full programmatic control over multi-account architectures.
 
-- **Account CRUD** -- create, edit, delete, and list sub-accounts. Each sub-account gets a unique identifier and independent settings. A main account holds up to 50 sub-accounts by default; the assigned account manager raises the limit on request.
+- **Account CRUD** -- create, edit, delete, and list sub-accounts. Each sub-account gets a unique identifier and independent settings. A main account holds up to 50 sub-accounts by default; the assigned account manager raises the limit on request. In create and edit requests, `permissions.spotEnabled` enables transfers to the sub-account's Trade balance, and `permissions.collateralEnabled` enables transfers to the Collateral balance.
 - **Fee-free transfers** -- move assets between the main account and the Main balance of any sub-account without fees via `POST /api/v4/sub-account/transfer`
 - **Per-sub-account API keys** -- generate dedicated API keys for each sub-account with independent IP whitelists (up to 50 IPs per key). The 50-key limit applies per sub-account, independent from the main account and from other sub-accounts. Supports create, edit, delete, reset, and IP management. The [14-day deactivation of unused keys](/best-practices/security#key-rotation) applies to sub-account keys too: an unused key is disabled, not deleted, and [Reset Sub-Account API Key](/api-reference/sub-accounts/reset-sub-account-api-key) switches it back on with the same key, secret, enabled URLs, and IP whitelist.
 - **KYC URL generation** -- generate temporary KYC verification links for sub-account users via `POST /api/v4/sub-account/kyc-url`. Requirements: sub-account must be activated (the end user has opened the WhiteBIT invitation email and set a password, and [List of Sub-Accounts](/api-reference/sub-accounts/list-of-sub-accounts) shows `status` `active`), not blocked, and not using shared KYC.
@@ -48,7 +50,15 @@ The Sub-Accounts API provides full programmatic control over multi-account archi
   otherwise with [Edit Sub-Account](/api-reference/sub-accounts/edit-sub-account) after activation.
 </Note>
 
+Edit Sub-Account sets an omitted flag to off, so every edit sends all four.
+
+<SubAccountFlagPrecondition />
+
+<SubAccountFlagsNotReturned />
+
 **Prop Trading Firm** -- Create isolated sub-accounts per trading strategy or desk. Assign different risk budgets by controlling the balance in each sub-account. Use per-sub-account API keys to run independent trading bots — traders, risk managers, operations, and finance teams can each have separately permissioned access. Block or unblock sub-accounts via API to enforce risk controls. *(Source: [institutional.whitebit.com/sub-accounts](https://institutional.whitebit.com/sub-accounts))* A block refuses every request signed with the sub-account's API keys (`401`, `This user is blocked`), and a block on the main account does the same for the keys of all its sub-accounts. A block does not cancel the sub-account's open orders or pending withdrawals, and after the block a cancel request signed with the sub-account's key is refused too, so a risk-control bot cancels any order that must not fill before sending the block; see [Block Sub-Account](/api-reference/sub-accounts/block-sub-account).
+
+**Separate flows in one firm** -- API keys split credentials, not data: strategies that trade on one account share the balances, orders, and positions of the account ([API key scope](/api-reference/authentication#api-key-scope)). In [one-way mode](/glossary#one-way-mode), the default, the account holds one netted position per market, so an opposite order from one strategy reduces the position that another strategy opened on the same market. [Hedge mode](/glossary#hedge-mode), available on futures markets only, holds a long and a short position side by side; two strategies that trade the same side still share one position. Create one sub-account for each flow or product, such as spot market making and margin hedging.
 
 ## Technical Overview
 
