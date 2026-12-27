@@ -361,7 +361,7 @@ The kill-switch cancels every active order on the configured market after a time
 
 ### Heartbeat refresh loop
 
-The bot must refresh the kill-switch before the timer expires. If the bot fails to refresh, all orders cancel automatically. Retry a failed refresh after a short delay instead of waiting the full interval — with a 45-second interval and a 60-second timeout, one skipped refresh expires the timer before the next scheduled attempt. A refresh only sets the timer again, so retrying it after a `5xx` is safe, unlike a retry of order placement.
+The bot must refresh the kill-switch before the timer expires. If the bot fails to refresh, all orders cancel automatically. Except after a `401` or `412`, retry a failed refresh after a short delay instead of waiting the full interval — with a 45-second interval and a 60-second timeout, one skipped refresh expires the timer before the next scheduled attempt. A refresh only sets the timer again, so retrying it after a `5xx` is safe, unlike a retry of order placement.
 
 ```python
 import threading
@@ -377,6 +377,10 @@ def kill_switch_heartbeat(market, timeout_seconds, refresh_interval):
                 "timeout": timeout_str,
             })
         except Exception as e:
+            status = getattr(getattr(e, "response", None), "status_code", None)
+            if status in (401, 412):
+                print(f"Kill-switch refresh refused: HTTP {status} — stopping")
+                return  # auth failure: the timer expires and cancels the orders
             print(f"Kill-switch refresh failed: {e} — retrying in 5s")
             time.sleep(5)
             continue
@@ -507,7 +511,7 @@ Pass `retry_5xx=True` only on read-only requests. Order placement keeps the defa
 | Any other HTTP `5xx` or a timeout on order placement | — | Before resending, look the order up by the `clientOrderId` set in the request. See [Client Order ID](/guides/client-order-id) | No |
 
 <Warning>
-  Never auto-retry `401` authentication errors. A failed auth indicates an incorrect signature, expired key, IP whitelist mismatch, or a block on the key's sub-account or its main account (`This user is blocked`) — retrying floods the API without resolving the root cause.
+  Never auto-retry `401` authentication errors. A failed auth indicates an incorrect signature, IP whitelist mismatch, or a block on the key's sub-account or its main account (`This user is blocked`) — retrying floods the API without resolving the root cause.
 </Warning>
 
 See [Rate Limits & Error Codes](/api-reference/rate-limits) for the complete error reference.

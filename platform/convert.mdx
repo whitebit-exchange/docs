@@ -60,7 +60,7 @@ The following responses leave the outcome open, and the conversion may have exec
 
 | Response | Find the outcome |
 |----------|------------------|
-| Confirm: `400` with code `0`, or any `5xx` | Look up the `quoteId` in [Convert History](/api-reference/convert/convert-history). A missing record leaves the outcome open. |
+| Confirm: `400` with code `0`, or any `5xx` other than a `503` with code `10012` | Look up the `quoteId` in [Convert History](/api-reference/convert/convert-history). A missing record leaves the outcome open. |
 | Auto Confirm: `500` (the API timed out before the conversion service returned an outcome; the conversion can still complete) | With an idempotency key, resend the identical request with the same key, as the rules below the table describe. Without a key, search Convert History by time window, pair, and amounts. A missing record leaves the outcome open. |
 | Auto Confirm: `502` (the conversion service returned no outcome) | Search Convert History by time window, pair, and amounts. A missing record leaves the outcome open. A retry with the same key returns the same `502`. |
 
