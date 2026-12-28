@@ -6870,6 +6870,11 @@ paths:
         and switch a disabled key back on with [Reset Sub-Account API Key](/api-reference/sub-accounts/reset-sub-account-api-key).
 
         <Note>
+        Sub-account API key endpoints are not available by default, for both `type: 1` and `type: 2` keys. To request access, contact the assigned account manager.
+        A `404 Not Found` response with an empty message indicates the endpoint is not enabled for the account.
+        </Note>
+
+        <Note>
         Every URL group on a new key starts with its URLs set to `enable: false`, including the deposit, withdrawal,
         convert (`/api/v4/convert/estimate`, `/api/v4/convert/confirm`), and balance transfer (`/api/v4/main-account/transfer`)
         groups. Enable the URLs the key uses with
@@ -6957,14 +6962,14 @@ paths:
                     message: "Type isn't allowed"
         "404":
           description: |
-            The requested key type requires a permission the account does not have. Returned as a bare not-found response with an empty message.
+            Not Found — access to the endpoint is not enabled for the account. The response has an empty message and applies to both `type: 1` and `type: 2` keys.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
               examples:
-                typeNotPermitted:
-                  summary: "Restricted key type"
+                accessNotEnabled:
+                  summary: "Access not enabled for the account"
                   value:
                     message: ""
 
@@ -6975,6 +6980,11 @@ paths:
       summary: Edit Sub-Account API Key
       description: |
         The endpoint updates an existing [sub-account](/glossary#sub-account) API key.
+
+        <Note>
+        Sub-account API key endpoints are not available by default. To request access, contact the assigned account manager.
+        A `404 Not Found` response with an empty message indicates the endpoint is not enabled for the account.
+        </Note>
 
         <Warning>
         Rate limit: 1000 requests/10 sec.
@@ -7060,7 +7070,8 @@ paths:
                     code: 5
                     message: "The following URLs are restricted for sub-account API keys: /api/v4/main-account/address"
         "404":
-          description: API key not found
+          description: |
+            Not Found — the API key does not exist, or access to the endpoint is not enabled for the account. Without access, the message is empty.
           content:
             application/json:
               schema:
@@ -7070,6 +7081,10 @@ paths:
                   summary: "API key not found"
                   value:
                     message: "API key not found"
+                accessNotEnabled:
+                  summary: "Access not enabled for the account"
+                  value:
+                    message: ""
 
   /api/v4/sub-account/api-key/delete:
     post:
@@ -7078,6 +7093,11 @@ paths:
       summary: Delete Sub-Account API Key
       description: |
         The endpoint deletes a [sub-account](/glossary#sub-account) API key.
+
+        <Note>
+        Sub-account API key endpoints are not available by default. To request access, contact the assigned account manager.
+        A `404 Not Found` response with an empty message indicates the endpoint is not enabled for the account.
+        </Note>
 
         <Warning>
         Rate limit: 1000 requests/10 sec.
@@ -7129,7 +7149,8 @@ paths:
                     errors:
                       apiKeyId: ["validation.required"]
         "404":
-          description: API key not found
+          description: |
+            Not Found — the API key does not exist, or access to the endpoint is not enabled for the account. Without access, the message is empty.
           content:
             application/json:
               schema:
@@ -7139,6 +7160,10 @@ paths:
                   summary: "API key not found"
                   value:
                     message: "API key not found"
+                accessNotEnabled:
+                  summary: "Access not enabled for the account"
+                  value:
+                    message: ""
 
   /api/v4/sub-account/api-key/list:
     post:
@@ -7148,6 +7173,11 @@ paths:
       description: |
         The endpoint retrieves a list of API keys for a [sub-account](/glossary#sub-account).
         Note: For security reasons, the apiSecret field returns an empty string.
+
+        <Note>
+        Sub-account API key endpoints are not available by default. To request access, contact the assigned account manager.
+        A `404 Not Found` response with an empty message indicates the endpoint is not enabled for the account.
+        </Note>
 
         <Warning>
         Rate limit: 1000 requests/10 sec.
@@ -7219,6 +7249,17 @@ paths:
                     errors:
                       limit: ["validation.integer"]
                       offset: ["validation.integer"]
+        "404":
+          description: Not Found — access to the endpoint is not enabled for the account
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Error"
+              examples:
+                accessNotEnabled:
+                  summary: "Access not enabled for the account"
+                  value:
+                    message: ""
 
   /api/v4/sub-account/api-key/reset:
     post:
@@ -7230,6 +7271,11 @@ paths:
         [14-day deactivation of unused keys](/best-practices/security#key-rotation), and restarts the key's 14-day inactivity period.
         The call does not issue a new secret: the key, its secret, its URL access settings, and its IP whitelist stay the
         same, and the integration needs no replacement key.
+
+        <Note>
+        Sub-account API key endpoints are not available by default. To request access, contact the assigned account manager.
+        A `404 Not Found` response with an empty message indicates the endpoint is not enabled for the account.
+        </Note>
 
         <Warning>
         Rate limit: 1000 requests/10 sec.
@@ -7281,7 +7327,8 @@ paths:
                     errors:
                       apiKeyId: ["validation.required"]
         "404":
-          description: API key not found
+          description: |
+            Not Found — the API key does not exist, or access to the endpoint is not enabled for the account. Without access, the message is empty.
           content:
             application/json:
               schema:
@@ -7291,6 +7338,10 @@ paths:
                   summary: "API key not found"
                   value:
                     message: "API key not found"
+                accessNotEnabled:
+                  summary: "Access not enabled for the account"
+                  value:
+                    message: ""
 
   /api/v4/sub-account/api-key/ip-address/list:
     post:
@@ -7299,6 +7350,11 @@ paths:
       summary: List Sub-Account API Key IP Addresses
       description: |
         The endpoint retrieves the list of IP addresses allowed for a [sub-account](/glossary#sub-account) API key.
+
+        <Note>
+        Sub-account API key endpoints are not available by default. To request access, contact the assigned account manager.
+        A `404 Not Found` response with an empty message indicates the endpoint is not enabled for the account.
+        </Note>
 
         <Warning>
         Rate limit: 1000 requests/10 sec.
@@ -7352,7 +7408,8 @@ paths:
                     errors:
                       apiKeyId: ["validation.required"]
         "404":
-          description: API key not found
+          description: |
+            Not Found — the API key does not exist, or access to the endpoint is not enabled for the account. Without access, the message is empty.
           content:
             application/json:
               schema:
@@ -7362,6 +7419,10 @@ paths:
                   summary: "API key not found"
                   value:
                     message: "API key not found"
+                accessNotEnabled:
+                  summary: "Access not enabled for the account"
+                  value:
+                    message: ""
 
   /api/v4/sub-account/api-key/ip-address/create:
     post:
@@ -7370,6 +7431,11 @@ paths:
       summary: Create Sub-Account API Key IP Address
       description: |
         The endpoint adds a new IP address to the allowed list for a [sub-account](/glossary#sub-account) API key.
+
+        <Note>
+        Sub-account API key endpoints are not available by default. To request access, contact the assigned account manager.
+        A `404 Not Found` response with an empty message indicates the endpoint is not enabled for the account.
+        </Note>
 
         <Warning>
         Rate limit: 1000 requests/10 sec.
@@ -7447,7 +7513,8 @@ paths:
                     code: 5
                     message: "You have reached the maximum number of allowed IPs: 50"
         "404":
-          description: API key not found
+          description: |
+            Not Found — the API key does not exist, or access to the endpoint is not enabled for the account. Without access, the message is empty.
           content:
             application/json:
               schema:
@@ -7457,6 +7524,10 @@ paths:
                   summary: "API key not found"
                   value:
                     message: "API key not found"
+                accessNotEnabled:
+                  summary: "Access not enabled for the account"
+                  value:
+                    message: ""
 
   /api/v4/sub-account/api-key/ip-address/delete:
     post:
@@ -7465,6 +7536,11 @@ paths:
       summary: Delete Sub-Account API Key IP Address
       description: |
         The endpoint removes an IP address from the allowed list for a [sub-account](/glossary#sub-account) API key.
+
+        <Note>
+        Sub-account API key endpoints are not available by default. To request access, contact the assigned account manager.
+        A `404 Not Found` response with an empty message indicates the endpoint is not enabled for the account.
+        </Note>
 
         <Warning>
         Rate limit: 1000 requests/10 sec.
@@ -7537,7 +7613,8 @@ paths:
                     code: 5
                     message: "IP address 192.168.1.100 is not in the allowlist"
         "404":
-          description: API key not found
+          description: |
+            Not Found — the API key does not exist, or access to the endpoint is not enabled for the account. Without access, the message is empty.
           content:
             application/json:
               schema:
@@ -7547,6 +7624,10 @@ paths:
                   summary: "API key not found"
                   value:
                     message: "API key not found"
+                accessNotEnabled:
+                  summary: "Access not enabled for the account"
+                  value:
+                    message: ""
 
   /api/v4/sub-account/kyc-url:
     post:
@@ -7555,6 +7636,11 @@ paths:
       summary: Get Sub-Account KYC URL
       description: |
         The endpoint generates a temporary KYC verification link for a [sub-account](/glossary#sub-account).
+
+        <Note>
+        The sub-account KYC URL endpoint is not available by default. To request access, contact the assigned account manager.
+        A `404 Not Found` response with an empty message indicates the endpoint is not enabled for the account.
+        </Note>
 
         <Note>
         The sub-account must meet all of the following conditions before a KYC URL can be generated:
@@ -7642,7 +7728,7 @@ paths:
                 code: 0
                 message: "Invalid API key, signature, or nonce"
         "404":
-          description: Not found
+          description: Not Found — access to the endpoint is not enabled for the account
           content:
             application/json:
               schema:
