@@ -152,8 +152,9 @@ interface OrderBook {
 const ws = new WebSocket("{{wsHost}}");
 const orderBook: OrderBook = { asks: [], bids: [] };
 const LIMIT = 100;
+let lastUpdateId: number | null = null; // null until a snapshot arrives
 
-ws.addEventListener("open", () => {
+function subscribe() {
     ws.send(
         JSON.stringify({
             id: 1,
@@ -161,33 +162,47 @@ ws.addEventListener("open", () => {
             params: ["ETH_BTC", LIMIT, "0", true]
         }),
     );
-});
+}
+
+ws.addEventListener("open", subscribe);
 
 ws.addEventListener("message", (event: MessageEvent) => {
     const message = JSON.parse(event.data.toString());
 
-    if (message.method === "depth_update") {
-        const updateData = message.params[0] as Partial<OrderBook & { past_update_id?: number }>;
-        const isFirstMessage = !updateData.past_update_id;
+    if (message.method !== "depth_update") return;
 
-        if (isFirstMessage) {
-            // First message or keepalive snapshot is a full snapshot - replace order book
-            orderBook.asks = updateData.asks ?? [];
-            orderBook.bids = updateData.bids ?? [];
-        } else {
-            // Subsequent messages are incremental updates
-            applyUpdates(orderBook.asks, updateData.asks, "ask");
-            applyUpdates(orderBook.bids, updateData.bids, "bid");
-            truncateOrderBook(orderBook.asks);
-            truncateOrderBook(orderBook.bids);
+    const [isSnapshot, data] = message.params as [
+        boolean,
+        Partial<OrderBook> & { update_id: number; past_update_id?: number },
+    ];
+
+    if (isSnapshot) {
+        // First message or keepalive snapshot: replace the order book
+        orderBook.asks = data.asks ?? [];
+        orderBook.bids = data.bids ?? [];
+    } else {
+        if (lastUpdateId === null) return; // waiting for a new snapshot
+
+        if (data.past_update_id !== lastUpdateId) {
+            // Missed a message: re-subscribe to get a new snapshot
+            lastUpdateId = null;
+            subscribe();
+            return;
         }
+
+        applyUpdates(orderBook.asks, data.asks, "ask");
+        applyUpdates(orderBook.bids, data.bids, "bid");
+        truncateOrderBook(orderBook.asks);
+        truncateOrderBook(orderBook.bids);
     }
+
+    lastUpdateId = data.update_id;
 });
 
 function applyUpdates(orderBookSide: IDepth[], updates: IDepth[] | undefined, side: "ask" | "bid") {
     if (updates === undefined) return;
     for (const [price, amount] of updates) {
-        const priceIndex = orderBookSide.findIndex((level) => level[0] === price);
+        const priceIndex = orderBookSide.findIndex((level) => Number(level[0]) === Number(price));
 
         if (amount === "0") {
             if (priceIndex !== -1) {
@@ -196,7 +211,9 @@ function applyUpdates(orderBookSide: IDepth[], updates: IDepth[] | undefined, si
         } else {
             if (priceIndex === -1) {
                const insertIndex = orderBookSide.findIndex((level) =>
-                    side === "ask" ? level[0] > price : level[0] < price
+                    side === "ask"
+                        ? Number(level[0]) > Number(price)
+                        : Number(level[0]) < Number(price)
                 );
 
                 if (insertIndex === -1) {
@@ -221,47 +238,69 @@ function truncateOrderBook(orderBookSide: IDepth[]) {
 ```python Python
 import asyncio
 import json
+from decimal import Decimal
 import websockets
 
 class OrderBook:
     def __init__(self):
         self.asks = []
         self.bids = []
+        self.last_update_id = None  # None until a snapshot arrives
 
 LIMIT = 100
 
+async def keepalive(ws):
+    while True:
+        await asyncio.sleep(50)
+        await ws.send(json.dumps({'id': 0, 'method': 'ping', 'params': []}))
+
 async def depth_subscribe():
-    async with websockets.connect('{{wsHost}}') as ws:
-        await ws.send(json.dumps({
+    # The server does not answer protocol-level pings: turn them off and send "ping" messages
+    async with websockets.connect('{{wsHost}}', ping_interval=None) as ws:
+        ping_task = asyncio.create_task(keepalive(ws))
+        subscribe_message = json.dumps({
             'id': 1,
             'method': 'depth_subscribe',
             'params': ['ETH_BTC', LIMIT, '0', True]
-        }))
+        })
+        await ws.send(subscribe_message)
 
         async for message in ws:
             data = json.loads(message)
             if data.get('method') == 'depth_update':
-                handle_depth_update(data['params'])
+                if not handle_depth_update(data['params']):
+                    # Missed a message: re-subscribe to get a new snapshot
+                    await ws.send(subscribe_message)
 
 def handle_depth_update(params):
-    update_data = params[0]
-    is_first_message = update_data.get('past_update_id') is None
+    """Return False if a gap requires a new subscription."""
+    is_snapshot, update_data = params[0], params[1]
 
-    if is_first_message:
+    if is_snapshot:
         order_book.asks = update_data.get('asks', [])
         order_book.bids = update_data.get('bids', [])
     else:
+        if order_book.last_update_id is None:
+            return True  # waiting for a new snapshot
+
+        if update_data.get('past_update_id') != order_book.last_update_id:
+            order_book.last_update_id = None
+            return False
+
         apply_updates(order_book.asks, update_data.get('asks', []), "ask")
         apply_updates(order_book.bids, update_data.get('bids', []), "bid")
         truncate_order_book(order_book.asks)
         truncate_order_book(order_book.bids)
+
+    order_book.last_update_id = update_data['update_id']
+    return True
 
 def apply_updates(order_book_side, updates, side):
     for price, amount in updates:
         price = str(price)
         amount = str(amount)
 
-        price_index = next((i for i, level in enumerate(order_book_side) if level[0] == price), -1)
+        price_index = next((i for i, level in enumerate(order_book_side) if Decimal(level[0]) == Decimal(price)), -1)
 
         if amount == '0':
             if price_index != -1:
@@ -269,8 +308,8 @@ def apply_updates(order_book_side, updates, side):
         else:
             if price_index == -1:
                 insert_index = next((i for i, level in enumerate(order_book_side)
-                                     if (side == "ask" and level[0] > price) or
-                                     (side == "bid" and level[0] < price)), -1)
+                                     if (side == "ask" and Decimal(level[0]) > Decimal(price)) or
+                                     (side == "bid" and Decimal(level[0]) < Decimal(price))), -1)
                 if insert_index == -1:
                     order_book_side.append([price, amount])
                 else:
@@ -284,11 +323,13 @@ def truncate_order_book(order_book_side):
 
 order_book = OrderBook()
 
-asyncio.get_event_loop().run_until_complete(depth_subscribe())
+asyncio.run(depth_subscribe())
 ```
 
 ```java Java
 import java.io.ByteArrayInputStream;
+import java.io.IOException;
+import java.math.BigDecimal;
 import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
@@ -305,17 +346,27 @@ public class OrderBookClient {
     private static List<IDepth> asks = new ArrayList<>();
     private static List<IDepth> bids = new ArrayList<>();
     private static CountDownLatch latch;
+    private static Long lastUpdateId; // null until a snapshot arrives
 
     public static void main(String[] args) throws URISyntaxException, InterruptedException {
         latch = new CountDownLatch(1);
         WebSocketContainer container = ContainerProvider.getWebSocketContainer();
         URI uri = new URI("{{wsHost}}");
-        container.connectToServer(OrderBookClient.class, uri);
+        try {
+            container.connectToServer(OrderBookClient.class, uri);
+        } catch (DeploymentException | IOException e) {
+            System.err.println("Connection failed: " + e.getMessage());
+            return;
+        }
         latch.await(1, TimeUnit.MINUTES);
     }
 
     @OnOpen
-    public void onOpen(Session session) throws Exception {
+    public void onOpen(Session session) throws IOException {
+        subscribe(session);
+    }
+
+    private static void subscribe(Session session) throws IOException {
         JsonObject message = Json.createObjectBuilder()
                 .add("id", 1)
                 .add("method", "depth_subscribe")
@@ -330,26 +381,40 @@ public class OrderBookClient {
     }
 
     @OnMessage
-    public void onMessage(String message, Session session) {
+    public void onMessage(String message, Session session) throws IOException {
         JsonReader reader = Json.createReader(new ByteArrayInputStream(message.getBytes(StandardCharsets.UTF_8)));
         JsonObject jsonMessage = reader.readObject();
 
-        if ("depth_update".equals(jsonMessage.getString("method"))) {
-            JsonArray params = jsonMessage.getJsonArray("params");
-            JsonObject updateData = params.getJsonObject(0);
-            boolean isFirstMessage = !updateData.containsKey("past_update_id") ||
-                                     updateData.isNull("past_update_id");
-
-            if (isFirstMessage) {
-                asks = parseOrderBookSide(updateData.getJsonArray("asks"));
-                bids = parseOrderBookSide(updateData.getJsonArray("bids"));
-            } else {
-                applyUpdates(asks, updateData.getJsonArray("asks"), "ask");
-                applyUpdates(bids, updateData.getJsonArray("bids"), "bid");
-                truncateOrderBook(asks);
-                truncateOrderBook(bids);
-            }
+        // The subscription confirmation has no "method" field
+        if (!jsonMessage.containsKey("method") ||
+            !"depth_update".equals(jsonMessage.getString("method"))) {
+            return;
         }
+
+        JsonArray params = jsonMessage.getJsonArray("params");
+        boolean isSnapshot = params.getBoolean(0);
+        JsonObject updateData = params.getJsonObject(1);
+
+        if (isSnapshot) {
+            asks = parseOrderBookSide(updateData.getJsonArray("asks"));
+            bids = parseOrderBookSide(updateData.getJsonArray("bids"));
+        } else {
+            if (lastUpdateId == null) return; // waiting for a new snapshot
+
+            if (updateData.getJsonNumber("past_update_id").longValue() != lastUpdateId) {
+                // Missed a message: re-subscribe to get a new snapshot
+                lastUpdateId = null;
+                subscribe(session);
+                return;
+            }
+
+            applyUpdates(asks, updateData.getJsonArray("asks"), "ask");
+            applyUpdates(bids, updateData.getJsonArray("bids"), "bid");
+            truncateOrderBook(asks);
+            truncateOrderBook(bids);
+        }
+
+        lastUpdateId = updateData.getJsonNumber("update_id").longValue();
     }
 
     @OnClose
@@ -366,6 +431,7 @@ public class OrderBookClient {
 
     private static List<IDepth> parseOrderBookSide(JsonArray jsonArray) {
         List<IDepth> orderBookSide = new ArrayList<>();
+        if (jsonArray == null) return orderBookSide; // an empty side can be omitted
         for (JsonValue value : jsonArray) {
             JsonArray level = value.asJsonArray();
             orderBookSide.add(new IDepth(level.getString(0), level.getString(1)));
@@ -374,14 +440,16 @@ public class OrderBookClient {
     }
 
     private static void applyUpdates(List<IDepth> orderBookSide, JsonArray updates, String side) {
+        if (updates == null) return; // this side did not change
         for (JsonValue value : updates) {
             JsonArray level = value.asJsonArray();
             String price = level.getString(0);
             String amount = level.getString(1);
+            BigDecimal priceValue = new BigDecimal(price);
 
             int priceIndex = -1;
             for (int i = 0; i < orderBookSide.size(); i++) {
-                if (orderBookSide.get(i).getPrice().equals(price)) {
+                if (new BigDecimal(orderBookSide.get(i).getPrice()).compareTo(priceValue) == 0) {
                     priceIndex = i;
                     break;
                 }
@@ -393,8 +461,8 @@ public class OrderBookClient {
                 if (priceIndex == -1) {
                     int insertIndex = -1;
                     for (int i = 0; i < orderBookSide.size(); i++) {
-                        if ((side.equals("ask") && orderBookSide.get(i).getPrice().compareTo(price) > 0) ||
-                            (side.equals("bid") && orderBookSide.get(i).getPrice().compareTo(price) < 0)) {
+                        int order = new BigDecimal(orderBookSide.get(i).getPrice()).compareTo(priceValue);
+                        if ((side.equals("ask") && order > 0) || (side.equals("bid") && order < 0)) {
                             insertIndex = i;
                             break;
                         }
