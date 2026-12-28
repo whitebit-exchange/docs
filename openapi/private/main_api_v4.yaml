@@ -2269,13 +2269,26 @@ paths:
               example: []
         "400":
           description: |
-            Request validation failed. Request-shape errors always carry `code: 0`; the
-            business-rule codes 1–9 are returned with HTTP 422 (see below), not 400.
+            Request validation failed, or the account has no fiat withdrawal access for the currency.
+            Request-shape errors carry `code: 0`; the business-rule codes 1–9 are returned with
+            HTTP 422 (see below), not 400.
+
+            **Fiat withdrawal not enabled.** A [fiat](/glossary#fiat) `ticker` returns
+            `You don't have permission to use this endpoint. Please contact support for more details`
+            when the account has no fiat withdrawal access for that currency. WhiteBIT enables fiat
+            withdrawal over the API separately for each currency, outside standard API access. The
+            message does not indicate a problem with authentication or with the API key, and a change
+            to the key settings has no effect. Request access through the account manager.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
               examples:
+                fiatWithdrawalNotEnabled:
+                  summary: "Fiat withdrawal over the API not enabled for the currency"
+                  value:
+                    code: 0
+                    message: "You don't have permission to use this endpoint. Please contact support for more details"
                 missingFields:
                   summary: "Missing required fields"
                   value:
@@ -2463,13 +2476,26 @@ paths:
               example: []
         "400":
           description: |
-            Request validation failed. Request-shape errors always carry `code: 0`; the
-            business-rule codes 1–9 are returned with HTTP 422 (see below), not 400.
+            Request validation failed, or the account has no fiat withdrawal access for the currency.
+            Request-shape errors carry `code: 0`; the business-rule codes 1–9 are returned with
+            HTTP 422 (see below), not 400.
+
+            **Fiat withdrawal not enabled.** A [fiat](/glossary#fiat) `ticker` returns
+            `You don't have permission to use this endpoint. Please contact support for more details`
+            when the account has no fiat withdrawal access for that currency. WhiteBIT enables fiat
+            withdrawal over the API separately for each currency, outside standard API access. The
+            message does not indicate a problem with authentication or with the API key, and a change
+            to the key settings has no effect. Request access through the account manager.
           content:
             application/json:
               schema:
                 $ref: "#/components/schemas/Error"
               examples:
+                fiatWithdrawalNotEnabled:
+                  summary: "Fiat withdrawal over the API not enabled for the currency"
+                  value:
+                    code: 0
+                    message: "You don't have permission to use this endpoint. Please contact support for more details"
                 missingFields:
                   summary: "Missing required fields"
                   value:
