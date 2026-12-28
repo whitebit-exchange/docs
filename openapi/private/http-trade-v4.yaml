@@ -6600,12 +6600,13 @@ paths:
             Inner validation failed
 
             Error codes:
+            - `1` - `amount` is not a multiple of `stepSize`, or `activation_price` is not a multiple of `tickSize`
             - `10` - insufficient balance
             - `11` - `amount` is below `minAmount`, or `activation_price` multiplied by `amount` is below `minTotal`
             - `30` - default validation error code
             - `31` - market validation failed
-            - `32` - amount validation failed, including an `amount` that is not a multiple of `stepSize`
-            - `33` - activation price validation failed
+            - `32` - amount validation failed, including an `amount` with more decimal places than `stockPrec`
+            - `33` - activation price validation failed, including an `activation_price` with more decimal places than `tickSize`
             - `36` - clientOrderId validation failed
             - `10006` - the trading region of the account could not be verified or is not supported. It is the same error as `10006` on WebSocket, which returns the message `region is unknown or not supported`, and it is separate from the regional refusals `10007`–`10010`. The check can fail temporarily on the platform side: retry a few times after a short delay with exponential backoff, and contact support if the error persists. Do not treat the account or the API key as invalid. Order placement only. See [Order placement error 10006](/api-reference/rate-limits#order-placement-error-10006)
           content:
@@ -6635,6 +6636,14 @@ paths:
                     errors:
                       side:
                       - Side field should contain only 'buy' or 'sell' values.
+                amountStep1:
+                  summary: "Amount is not a multiple of the step"
+                  value:
+                    code: 1
+                    message: Validation failed
+                    errors:
+                      amount:
+                      - Amount must be a multiple of 0.001.
                 amount11:
                   summary: "Amount is below the market minimum"
                   value:
