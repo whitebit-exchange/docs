@@ -19,8 +19,8 @@ export const depthUpdateData = [
   { name: "timestamp", type: "number", required: true, description: "Timestamp from matchengine" },
   { name: "update_id", type: "integer", description: "Per-market sequence counter. Increments on any change to the full order book for this market, including changes that do not produce a `depth_update` on this subscription. On a keepalive snapshot the value may exceed the last incremental delta's `update_id`." },
   { name: "past_update_id", type: "integer", description: "Previous update ID (present in incremental updates only, not in first snapshot)" },
-  { name: "asks", type: "array", required: true, description: "" },
-  { name: "bids", type: "array", required: true, description: "" },
+  { name: "asks", type: "array", description: "Ask price levels. A full snapshot sends an empty side as `[]`. An incremental update omits the field when no ask level changed." },
+  { name: "bids", type: "array", description: "Bid price levels. A full snapshot sends an empty side as `[]`. An incremental update omits the field when no bid level changed." },
   { name: "event_time", type: "number", required: true, description: "Event time" },
 ];
 

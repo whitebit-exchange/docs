@@ -121,12 +121,17 @@ To maintain an accurate local order book:
 
 **Subsequent messages** (`past_update_id` present): Incremental deltas. Apply each price level change to the local book.
 
+**Empty side**: a full snapshot and the `depth_request` response send a side with no orders as `[]`.
+
+**Missing side**: an incremental delta omits a side with no changes. A missing side means "no changes", not "empty", so keep the local levels for that side. When the last order on a side is removed, the delta sends the price level with amount `"0"`.
+
 ## Ordering guarantees
 
 - Updates arrive in `update_id` order. Each incremental message's `past_update_id` matches the previous message's `update_id`.
 - If 10 seconds pass without an emitted `depth_update` on this subscription, the server sends a full snapshot (`params[0]` is `true`, no `past_update_id`) as a keepalive. Treat this as a full reset.
 - `update_id` reflects changes to the full order book for this market. A keepalive snapshot may carry an `update_id` greater than the last delta's `update_id` — this is expected and reflects book activity that did not produce a `depth_update` on this subscription, not a missed message.
 - A gap between an incremental delta's `past_update_id` and the stored `update_id` indicates a missed message — re-subscribe to resync.
+- Gaps can occur in busy markets. Market makers that need a continuous book should use the [Order book L2](/websocket/market-streams/orderbook-l2) stream. Order book L2 is in closed beta; see [Colocation setup](/guides/market-maker-integration#colocation-setup) in the Market Maker integration guide.
 
 ## Order book data object
 
@@ -167,7 +172,7 @@ ws.addEventListener("message", (event: MessageEvent) => {
     const message = JSON.parse(event.data.toString());
 
     if (message.method === "depth_update") {
-        const updateData = message.params[0] as Partial<OrderBook & { past_update_id?: number }>;
+        const updateData = message.params[1] as Partial<OrderBook & { past_update_id?: number }>;
         const isFirstMessage = !updateData.past_update_id;
 
         if (isFirstMessage) {
@@ -244,7 +249,7 @@ async def depth_subscribe():
                 handle_depth_update(data['params'])
 
 def handle_depth_update(params):
-    update_data = params[0]
+    update_data = params[1]
     is_first_message = update_data.get('past_update_id') is None
 
     if is_first_message:
@@ -334,9 +339,9 @@ public class OrderBookClient {
         JsonReader reader = Json.createReader(new ByteArrayInputStream(message.getBytes(StandardCharsets.UTF_8)));
         JsonObject jsonMessage = reader.readObject();
 
-        if ("depth_update".equals(jsonMessage.getString("method"))) {
+        if ("depth_update".equals(jsonMessage.getString("method", ""))) {
             JsonArray params = jsonMessage.getJsonArray("params");
-            JsonObject updateData = params.getJsonObject(0);
+            JsonObject updateData = params.getJsonObject(1);
             boolean isFirstMessage = !updateData.containsKey("past_update_id") ||
                                      updateData.isNull("past_update_id");
 
@@ -374,6 +379,8 @@ public class OrderBookClient {
     }
 
     private static void applyUpdates(List<IDepth> orderBookSide, JsonArray updates, String side) {
+        if (updates == null) return; // a side with no changes is omitted
+
         for (JsonValue value : updates) {
             JsonArray level = value.asJsonArray();
             String price = level.getString(0);
