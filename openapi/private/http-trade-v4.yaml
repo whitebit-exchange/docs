@@ -6528,6 +6528,156 @@ paths:
                       error:
                       - The request was not sent. Please retry.
 
+  /api/v4/order/stop_market_stock:
+    post:
+      summary: Create stop-market order in stock
+      operationId: createStopMarketStockOrder
+      description: |
+        Coming soon: this endpoint is not yet available.
+
+        The endpoint creates a [stop-market trading order](/glossary#stop-market-order) on a spot market. Unlike `POST /api/v4/order/stop_market`, the `amount` parameter always represents the quantity in the base ([stock](/glossary#stock)) currency for both buy and sell orders. The order remains inactive until the market price reaches the `activation_price`, at which point the system executes a market order immediately at the best available price. The `activationCondition` response field shows the trigger direction: `gte` when the order activates at or above `activation_price`, `lte` when it activates at or below. Minimum values are market-dependent. Query `GET /api/v4/public/markets` for `minAmount` and `minTotal`.
+
+        **Price and amount steps:** `activation_price` must be a multiple of the market `tickSize`, and `amount` must be a multiple of `stepSize`, on both sides. See [Price and amount steps](/concepts/markets#price-and-amount-steps).
+
+        **Minimum order value:** `activation_price` multiplied by `amount` must reach the market `minTotal` on both sides.
+
+        **Insufficient balance:** the endpoint does not reduce `amount` by the taker fee. When the matching engine rejects the order for insufficient balance, the endpoint returns `422` with code `10` on both sides.
+
+        <Warning>
+        Rate limit: 10000 requests/10 sec.
+        </Warning>
+      tags:
+        - Spot Trading
+      security:
+        - ApiKeyAuth: []
+          PayloadAuth: []
+          SignatureAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StopMarketStockOrderRequest'
+      responses:
+        '200':
+          description: Order created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderResponse'
+              example:
+                orderId: 2547880327552
+                clientOrderId: "order1987111"
+                market: "BTC_USDT"
+                side: "buy"
+                type: "stop market stock"
+                timestamp: 1795629129.609734
+                dealMoney: "0"
+                dealStock: "0"
+                amount: "0.01"
+                left: "0.01"
+                dealFee: "0"
+                ioc: false
+                status: "OPEN"
+                postOnly: false
+                stp: "no"
+                rpi: false
+                activated: 0
+                activation_price: "60000"
+                activationCondition: "gte"
+        '400':
+          description: |
+            The matching engine rejected the activation price
+
+            Error codes:
+            - `101` - `activation_price` equals the last price of the market
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: |
+            Inner validation failed
+
+            Error codes:
+            - `10` - insufficient balance
+            - `11` - `amount` is below `minAmount`, or `activation_price` multiplied by `amount` is below `minTotal`
+            - `30` - default validation error code
+            - `31` - market validation failed
+            - `32` - amount validation failed, including an `amount` that is not a multiple of `stepSize`
+            - `33` - activation price validation failed
+            - `36` - clientOrderId validation failed
+            - `10006` - the trading region of the account could not be verified or is not supported. It is the same error as `10006` on WebSocket, which returns the message `region is unknown or not supported`, and it is separate from the regional refusals `10007`–`10010`. The check can fail temporarily on the platform side: retry a few times after a short delay with exponential backoff, and contact support if the error persists. Do not treat the account or the API key as invalid. Order placement only. See [Order placement error 10006](/api-reference/rate-limits#order-placement-error-10006)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                activationPrice30:
+                  summary: "Activation price field is required"
+                  value:
+                    code: 30
+                    message: Validation failed
+                    errors:
+                      activation_price:
+                      - Activation price field is required.
+                      amount:
+                      - Amount field is required.
+                      market:
+                      - Market field is required.
+                      side:
+                      - Side field is required.
+                side30:
+                  summary: "Side field should contain only"
+                  value:
+                    code: 30
+                    message: Validation failed
+                    errors:
+                      side:
+                      - Side field should contain only 'buy' or 'sell' values.
+                amount11:
+                  summary: "Amount is below the market minimum"
+                  value:
+                    code: 11
+                    message: Validation failed
+                    errors:
+                      amount:
+                      - Given amount is less than min amount 0.001
+                balance10:
+                  summary: "Not enough balance"
+                  value:
+                    code: 10
+                    message: Validation failed
+                    errors:
+                      amount:
+                      - Not enough balance.
+                trading10006:
+                  summary: "Region could not be verified"
+                  value:
+                    code: 10006
+                    message: Validation failed
+                    errors:
+                      error:
+                      - We could not verify trading restrictions for your account. Please contact support.
+        '453':
+          description: |
+            The order type is not available in the account's region.
+
+            Error codes:
+            - `30` - order type not available in the region
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: 30
+                message: Validation failed
+                errors:
+                  orderType:
+                  - This order type is not available
+        '503':
+          description: Service temporarily unavailable. Code `10012` can come from authentication on any private endpoint; see [HTTP status codes](/api-reference/rate-limits#http-status-codes).
+
   /api/v4/order/cancel:
     post:
       summary: Cancel order
@@ -8524,6 +8674,55 @@ components:
           type: integer
           example: 1594297865000
 
+    StopMarketStockOrderRequest:
+      type: object
+      required:
+        - market
+        - side
+        - amount
+        - activation_price
+        - request
+        - nonce
+      properties:
+        market:
+          type: string
+          description: "Trading pair. Format: `BASE_QUOTE` (e.g., `BTC_USDT`). Query `GET /api/v4/public/markets` for available markets."
+          example: "BTC_USDT"
+        side:
+          type: string
+          enum: [buy, sell]
+          description: "Order side. Allowed values: `buy`, `sell`."
+          example: "buy"
+        amount:
+          type: string
+          description: "Quantity in base (stock) currency for both buy and sell orders. Must be a multiple of the market `stepSize`. Query `GET /api/v4/public/markets` for `minAmount`, `minTotal` and `stepSize`."
+          example: "0.01"
+        activation_price:
+          type: string
+          description: "Trigger price in quote (money) currency. Must be a multiple of the market `tickSize` and differ from the last price of the market."
+          example: "60000"
+        clientOrderId:
+          type: string
+          description: "Custom client order identifier. Uniqueness is enforced only among the account's open (pending) orders on the same market — once a previous order is filled or canceled, the same identifier can be reused, including on the same market. Contains only letters, numbers, dashes, dots, or underscores."
+          example: "order1987111"
+        stp:
+          type: string
+          enum: [no, cb, cn, co]
+          default: no
+          description: |
+            Self-trade prevention mode. Allowed values: `no` (self-trades allowed), `cb` (cancel both the new and the existing order), `cn` (cancel the new order, keep the existing), `co` (cancel the existing order, place the new one). Default: `no`.
+
+            Legacy values `cancel_both`, `cancel_new`, `cancel_old` are deprecated: the API accepts the legacy values with identical behavior until a deprecation deadline is announced, then rejects the legacy values. Responses always return the abbreviated form, regardless of which variant the request used.
+
+            See [Self-Trade Prevention](/platform/self-trade-prevention).
+          example: "no"
+        request:
+          type: string
+          example: "{{request}}"
+        nonce:
+          type: integer
+          example: 1594297865000
+
     BulkOrderItem:
       type: object
       required:
@@ -8633,7 +8832,7 @@ components:
           example: "buy"
         type:
           type: string
-          description: "Order type. Possible values: `limit`, `market`, `stock market`, `stop limit`, `stop market`."
+          description: "Order type. Possible values: `limit`, `market`, `stock market`, `stop limit`, `stop market`, `stop market stock`."
           example: "limit"
         timestamp:
           type: number
