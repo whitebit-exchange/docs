@@ -7418,8 +7418,8 @@ paths:
         The endpoint creates a new API key for a [sub-account](/glossary#sub-account). Each sub-account supports up to 50 API keys, independent from the main account and from other sub-accounts.
 
         <Note>
-        The sub-account API key endpoints are not available by default. To request access, contact the assigned account manager.
-        A `404 Not Found` response indicates the endpoint is not enabled for the account, or `subAccountId` does not belong to a sub-account of the main account.
+        The sub-account API key endpoints are not available by default, for both `type: 1` and `type: 2` keys. To request access, contact the assigned account manager.
+        A `404 Not Found` response with an empty `message` indicates the endpoint is not enabled for the account, or `subAccountId` does not belong to a sub-account of the main account.
         </Note>
 
         Create the key once [List of Sub-Accounts](/api-reference/sub-accounts/list-of-sub-accounts) shows the sub-account's `status` as `active`. A sub-account created with `email` becomes `active` when the end user opens the WhiteBIT invitation email and sets a password; a sub-account created with `shareKyc: true` and no `email` is active at creation. Key creation does not depend on the end user's KYC. A create request for a sub-account that is not active yet fails with `500`.
@@ -7428,11 +7428,6 @@ paths:
         unused key is disabled, not deleted, and its `isEnabled` field turns `false`. The notice email goes to the sub-account,
         not to the main account, so read `isEnabled` with [List Sub-Account API Keys](/api-reference/sub-accounts/list-sub-account-api-keys)
         and switch a disabled key back on with [Reset Sub-Account API Key](/api-reference/sub-accounts/reset-sub-account-api-key).
-
-        <Note>
-        Sub-account API key endpoints are not available by default, for both `type: 1` and `type: 2` keys. To request access, contact the assigned account manager.
-        A `404 Not Found` response with an empty message indicates the endpoint is not enabled for the account.
-        </Note>
 
         <Note>
         Every URL group on a new key starts with its URLs set to `enable: false`, including the deposit, withdrawal,
@@ -8228,7 +8223,7 @@ paths:
 
         <Note>
         The sub-account KYC URL endpoint is not available by default. To request access, contact the assigned account manager.
-        A `404 Not Found` response indicates the endpoint is not enabled for the account.
+        A `404 Not Found` response indicates the endpoint is not enabled for the account, the sub-account feature is not available for the account, or the `id` refers to a deleted sub-account.
         </Note>
 
         <Note>
