@@ -4,7 +4,7 @@
 
 export const signerFields = [
   {"name":"ticker","type":"string","required":true,"description":"Currencies ticker. Example: BTC. Currencies ticker must have \"can_withdraw\" status equal to \"true\". Use Asset Status endpoint to know more about currency.","example":"ETH"},
-  {"name":"amount","type":"string","required":true,"description":"Withdraw amount (including fee). To add the fee to the specified amount, use the /main-account/withdraw-pay request","example":"0.9"},
+  {"name":"amount","type":"string","required":true,"description":"Withdraw amount, not including fee (fee charged on top). The receiver gets exactly the specified amount.","example":"0.9"},
   {"name":"address","type":"string","required":true,"description":"Target address: wallet address for cryptocurrencies, account identifier or IBAN for fiat bank rails, or the card token for VISAMASTER. Do not send a card number (PAN). Obtain th…","example":"0x0964A6B8F794A4B8d61b62652dB27ddC9844FB4c"},
   {"name":"memo","type":"string","required":false,"description":"Mandatory for BABY and INIT. For any other asset that uses a memo, send the memo whenever the receiving platform issued one. For the assets listed as optional in the memo table …","example":"48565488244493"},
   {"name":"uniqueId","type":"string","required":true,"description":"Unique transaction identifier. Any string up to 255 characters; not validated as a UUID. ⚠️ Use a separate unique ID for each withdrawal. After a timeout or a 5xx response, look…","example":"24529041"},

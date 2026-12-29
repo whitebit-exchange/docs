@@ -167,7 +167,7 @@ Generate deposit addresses, track the deposit lifecycle, handle refunds, and cle
 
 ## Deposit address generation
 
-This section covers one shared wallet per ticker and network. For a customer's own address, see [Unique address per user](#unique-address-per-user).
+`POST /api/v4/main-account/address` returns one shared wallet address per ticker and network. For a customer's own address, see [Unique address per user](#unique-address-per-user).
 
 Generate a deposit address by calling `POST /api/v4/main-account/address`. See the [API Reference](/api-reference/account-wallet/get-cryptocurrency-deposit-address) for the full endpoint specification.
 
@@ -675,41 +675,76 @@ flowchart TD
 
 ## Fee calculation
 
-Withdrawal fees combine a fixed component and a flexible (percentage-based) component.
+A withdrawal fee combines a fixed fee and a percentage-based [flex fee](/glossary#flex-fee). [`POST /api/v4/main-account/fee`](/api-reference/account-wallet/get-fees) returns the inputs for each currency in the `withdraw` object, as configured and with no calculation or rounding:
 
-**Fee model** (sourced from the deposit address endpoint response and the [Asset Status](/api-reference/market-data/asset-status-list) endpoint):
+- `percentFlex` — percentage rate of the flex fee
+- `minFlex` — minimum flex fee
+- `maxFlex` — maximum flex fee
+- `fixed` — fixed fee
 
-- `fixedFee` — flat fee charged regardless of amount
-- `flexFee` — percentage-based fee with floor and ceiling:
-  - `percent` — percentage rate
-  - `minFee` — minimum fee (floor)
-  - `maxFee` — maximum fee (ceiling)
+A value of `"0"` means the setting is disabled.
 
-**Fee calculation formula:**
+### Flex fee formulas
+
+The two withdrawal endpoints use different formulas.
+
+| | `/withdraw` | `/withdraw-pay` |
+|---|---|---|
+| Flex fee | `amount × percentFlex / 100` | `amount × percentFlex / (100 - percentFlex)` |
+| Receiver gets | `amount - fee` | `amount` |
+| Balance debited | `amount` | `amount + fee` |
+
+On `/withdraw-pay`, the percentage applies to the total debited sum, not to the amount the receiver gets: when no minimum, maximum, or fixed fee affects the result, `fee / (amount + fee)` equals `percentFlex / 100`. A percent value of 100 or higher is invalid and rejected with an error, as the formula has no mathematical solution.
+
+### Limits and fixed fee
+
+WhiteBIT calculates the percentage first, then clamps the result into the range from `minFlex` to `maxFlex`:
+
+- A result lower than or equal to `minFlex` becomes `minFlex`, exactly as stored.
+- A result greater than or equal to `maxFlex` becomes `maxFlex`, exactly as stored.
+- A limit of `"0"` does not apply.
+
+When a fixed fee is enabled for the same asset and direction, WhiteBIT adds `fixed` to the flex fee. `minFlex` and `maxFlex` limit the flex fee only, not the sum.
 
 ```text
-percentFee = amount * (percent / 100)
-flexComponent = clamp(percentFee, minFee, maxFee)
-totalFee = fixedFee + flexComponent
+flexFee  = clamp(percentage, minFlex, maxFlex)
+totalFee = flexFee + fixed
 ```
 
-If `maxFee` is `"0"`, no ceiling applies.
+### Precision
 
-**Worked example — BTC withdrawal of 0.5 BTC:**
+The flex fee calculation applies no rounding. The result is truncated toward zero at 18 decimal places, which equals rounding down for positive amounts. The asset precision does not apply to the fee: WhiteBIT stores and returns the fee with up to 18 decimal places.
+
+### Examples
+
+All flex examples use `percentFlex` of `1` and no fixed fee.
+
+| Case | `/withdraw` | `/withdraw-pay` |
+|---|---|---|
+| **`amount` 3, no limits** | | |
+| Fee | 0.030000000000000000 | 0.030303030303030303 |
+| Receiver gets | 2.97 | 3 |
+| Balance debited | 3 | 3.030303030303030303 |
+| **`amount` 3, `minFlex` 0.05** | | |
+| Fee | 0.05 | 0.05 |
+| Receiver gets | 2.95 | 3 |
+| Balance debited | 3 | 3.05 |
+| **`amount` 1000, `maxFlex` 5** | | |
+| Fee | 5 | 5 |
+| Receiver gets | 995 | 1000 |
+| Balance debited | 1000 | 1005 |
+
+The `/withdraw-pay` fee for `amount` 3 shows the truncation: 3 / 99 is cut at the 18th decimal place, and nothing is rounded up.
+
+**Fixed fee only — BTC withdrawal of 0.5 BTC** (`fixed` = `0.0004`, `percentFlex` = `0`):
 
 ```text
-fixedFee = 0.0004 BTC
-flexFee: percent = 0, minFee = 0, maxFee = 0
-percentFee = 0.5 * 0 = 0
-flexComponent = clamp(0, 0, 0) = 0
-totalFee = 0.0004 + 0 = 0.0004 BTC
-
-Using /withdraw:      Sender sends 0.5 BTC,    receiver gets 0.5 - 0.0004 = 0.4996 BTC
-Using /withdraw-pay:  Sender pays  0.5004 BTC,  receiver gets 0.5 BTC
+/withdraw:     sends 0.5 BTC,    gets 0.4996 BTC
+/withdraw-pay: sends 0.5004 BTC, gets 0.5 BTC
 ```
 
 <Note>
-  Fee parameters vary by currency and network. Query the Asset Status endpoint (`GET /api/v4/public/assets`) for current fee values.
+  Fee parameters vary by currency. Query `POST /api/v4/main-account/fee` for current fee values.
 </Note>
 
 ## Required endpoints for withdrawals
