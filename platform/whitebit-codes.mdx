@@ -53,6 +53,7 @@ WhiteBIT Codes uses 4 authenticated endpoints. All operate on the [Main balance]
 | `amount` | string | Yes | Amount to encapsulate. Up to 18 decimal places. Must be greater than 0, capped at 1e17, and not exceed the Main balance. |
 | `passphrase` | string | No | Optional protection. Latin letters, numbers, symbols only. Max 25 characters. No whitespace. |
 | `description` | string | No | Internal note visible only to the creator. Max 280 characters. |
+| `async` | boolean | No | If `true`, the endpoint responds right after the code creation starts, without waiting until the code becomes active. If omitted or `false`, the endpoint waits for the code to become active and responds with `400` when the code is not active in time. |
 
 ## Code example
 
@@ -139,18 +140,10 @@ For Go and PHP examples, see [SDKs](/sdks).
 
 ## Error codes
 
-Create endpoint error codes:
-
-| Code | Description |
-|------|-------------|
-| 0 | Fiat currencies available on the front-end only |
-| 1 | Currency is not withdrawable |
-| 3 | Amount is too small |
-| 5 | Not enough balance |
-| 6 | Amount is less than or equal to fee |
+A create request that fails field validation returns HTTP `400` with `code` `0` and the message `Validation failed`, for example for an unknown ticker, a passphrase in a wrong format, or a currency with code creation disabled. A request refused by the withdrawal checks returns HTTP `422` with `code` `0`, the message `Inner validation failed` and the reason in `errors`, usually under the field name: for example amount below the minimum for the currency, amount not greater than the fee, not enough balance, or a currency that cannot be withdrawn. An account-level refusal, such as missing identity verification, comes under `error`. An amount held back by deposits that await full network confirmation returns `code` `20` on `amount` instead of `code` `0`; see [Withdrawable balance](/api-reference/account-wallet/withdrawable-balance). A temporary withdrawal restriction after a password or 2FA change fails field validation instead: HTTP `400` with the message `Validation failed` and the reason under `error`. When the code does not become active in time, the endpoint returns HTTP `400` with the message `Errors while creating code`. The `400` body carries the created code in `code`, and the created code can still become active later. Store the code, and do not treat this `400` as a failed creation.
 
 <Note>
-  For apply errors, the most common is "Incorrect code or passphrase" — verify the code string and passphrase are correct.
+  For apply errors, the most common is a generic rejection on the `code` field — the code is unknown, expired, or already applied, or the passphrase does not match. The apply endpoint does not tell these cases apart.
 </Note>
 
 ## Regional restrictions

@@ -181,7 +181,14 @@ paths:
                   summary: Insufficient balance
                   value:
                     errors:
-                      - "balance": "Insufficient balance"
+                      balance: "Insufficient balance"
+        '400':
+          description: |
+            Request validation failed. The `errors` object lists each invalid field with a list of messages.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
         '401':
           description: |
             The system returns this error when the API key does not have permission to access Address Checker endpoints. Enable the Address Checker permission in API key settings and retry the request.
@@ -194,12 +201,25 @@ paths:
                 message: "This API Key is not authorized to perform this action."
         '404':
           description: |
-            The account does not include access to the Address Screening API. Contact Support to request information about access options.
+            The account does not include access to the Address Screening API, or the asset, or the asset and network pair, is not available for the region of the account. Contact Support to request information about access options.
           content:
             application/json:
               schema:
                 type: object
-              example: {}
+                properties:
+                  code:
+                    type: integer
+                  message:
+                    type: string
+              examples:
+                noAccess:
+                  summary: Account without access
+                  value: {}
+                assetNotFound:
+                  summary: Asset not found
+                  value:
+                    code: 0
+                    message: "Asset not found"
 
   /api/v4/aml/checks/result:
     post:
@@ -260,6 +280,19 @@ paths:
                 status: "Success"
                 riskLevel: "low"
                 riskDescription: "string"
+        '400':
+          description: |
+            Request validation failed: `id` is missing, is not a string, or is not a known identifier (`Request not found`). The `errors` object lists the invalid field with a list of messages. An identifier that exists but is not a check of the account returns HTTP `404`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
+              example:
+                code: 0
+                message: "Validation failed"
+                errors:
+                  id:
+                    - "Request not found"
         '401':
           description: |
             The system returns this error when the API key does not include permission to access Address Checker endpoints. Enable the Address Checker permission in API key settings and retry the request.
@@ -272,12 +305,25 @@ paths:
                 message: "This API Key is not authorized to perform this action."
         '404':
           description: |
-            The account does not include access to the Address Screening API. Contact Support to request information about access options.
+            The account does not include access to the Address Screening API, or the check does not belong to the account. Contact Support to request information about access options.
           content:
             application/json:
               schema:
                 type: object
-              example: {}
+                properties:
+                  code:
+                    type: integer
+                  message:
+                    type: string
+              examples:
+                noAccess:
+                  summary: Account without access
+                  value: {}
+                checkNotOwned:
+                  summary: Check does not belong to the account
+                  value:
+                    code: 0
+                    message: ""
 
   /api/v4/aml/checks/history:
     post:
@@ -302,19 +348,23 @@ paths:
               properties:
                 limit:
                   type: integer
-                  description: "Default: 100."
+                  minimum: 1
+                  maximum: 100
+                  description: "Default: 100. Maximum: 100."
                   example: 50
                 offset:
                   type: integer
-                  description: "Default: 0."
+                  minimum: 0
+                  maximum: 10000
+                  description: "Default: 0. Maximum: 10000."
                   example: 0
                 from:
                   type: integer
-                  description: Start timestamp (Unix).
+                  description: Start of the check creation time range (Unix timestamp).
                   example: 1704067200
                 to:
                   type: integer
-                  description: End timestamp (Unix).
+                  description: End of the check creation time range (Unix timestamp).
                   example: 1706745599
                 status:
                   type: array
@@ -382,10 +432,17 @@ paths:
                     address: "0x7e4F2a9B3D6cE1A0F8b5C2D9E4a6F0b7c8D1e2Af"
                     riskLevel: "low"
                     riskDescription: "The address is verified as secure and suitable for fund transfers."
-                    status: "success"
+                    status: "Success"
                     checkedAt: 1704067200
-                limit: 100
+                limit: 50
                 offset: 0
+        '400':
+          description: |
+            Request validation failed. The `errors` object lists each invalid field with a list of messages.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationError'
         '401':
           description: |
             The system returns this error when the API key does not have permission to access Address Checker endpoints. Enable the Address Checker permission in API key settings and retry the request.
@@ -437,6 +494,8 @@ components:
           example: "string"
     CreateCheckResponse:
       type: object
+      required:
+        - id
       properties:
         id:
           type: string
@@ -445,16 +504,17 @@ components:
     CreateCheckBalanceError:
       type: object
       description: Returned with HTTP 200 when the main balance is insufficient to perform the address check. The account is not charged.
+      required:
+        - errors
       properties:
         errors:
-          type: array
-          description: Validation errors.
-          items:
-            type: object
-            additionalProperties:
+          type: object
+          description: Error messages by field.
+          properties:
+            balance:
               type: string
           example:
-            - "balance": "Insufficient balance"
+            balance: "Insufficient balance"
     CheckResultResponse:
       type: object
       properties:
@@ -494,6 +554,8 @@ components:
           example: "ETH"
         network:
           type: string
+          nullable: true
+          description: Network identifier. Returns `null` when not applicable.
           example: "ERC20"
         address:
           type: string
@@ -501,16 +563,23 @@ components:
         riskLevel:
           type: string
           enum: [low, medium, high]
+          nullable: true
+          description: "Possible values: `low`, `medium`, `high`. Returns `null` when the risk level is not determined."
           example: "low"
         riskDescription:
           type: string
+          nullable: true
+          description: Risk explanation. Returns `null` when the risk level is not determined.
           example: "The address is verified as secure and suitable for fund transfers."
         status:
           type: string
-          enum: [in_progress, success, failed]
-          example: "success"
+          enum: ["In progress", "Failed", "Success"]
+          description: "Possible values: `In progress`, `Failed`, `Success`."
+          example: "Success"
         checkedAt:
           type: integer
+          nullable: true
+          description: UNIX timestamp of the check creation.
           example: 1704067200
     CheckHistoryResponse:
       type: object
@@ -525,6 +594,23 @@ components:
         offset:
           type: integer
           example: 0
+    ValidationError:
+      type: object
+      properties:
+        code:
+          type: integer
+          description: Always `0` for a validation failure.
+          example: 0
+        message:
+          type: string
+          example: "Validation failed"
+        errors:
+          type: object
+          description: Each invalid field mapped to a list of messages.
+          additionalProperties:
+            type: array
+            items:
+              type: string
     EndpointAuthError:
       type: object
       properties:

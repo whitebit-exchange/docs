@@ -4,9 +4,9 @@
 
 errorCodes:
   - code: 0
-    httpStatus: 422
+    httpStatus: "400 or 422"
     meaning: "Validation failed"
-    action: "Check the `errors` field for field-level details"
+    action: "Check the `errors` field for field-level details. Field validation on the main account, sub-account, Mining Pool, Travel Rule and Address Checker endpoints returns HTTP 400; the trade endpoints return HTTP 422 or 400, depending on the endpoint"
   - code: 1
     httpStatus: 422
     meaning: "Currency not withdrawable"
@@ -22,7 +22,7 @@ errorCodes:
   - code: 5
     httpStatus: 422
     meaning: "Not enough balance"
-    action: "Check the available balance before a withdrawal or before creating a WhiteBIT code"
+    action: "Check the available balance before a withdrawal"
   - code: 6
     httpStatus: 422
     meaning: "Amount less than or equal to fee"
@@ -38,7 +38,7 @@ errorCodes:
   - code: 20
     httpStatus: 422
     meaning: "Amount held back by a deposit awaiting full network confirmation"
-    action: "Returned on the `amount` field by withdrawals and by transfers from a sub-account to its main account. Wait for the deposit to confirm (status 3 or 7), or send a smaller amount: for a withdrawal, check `POST /api/v4/main-account/withdrawable-balance`; for a sub-account transfer, send at most `main_balance` minus `pending_deposit_amount` from `POST /api/v4/main-account/balance` (sub-account key, with that URL switched on for the key)"
+    action: "Returned on the `amount` field by withdrawals, by WhiteBIT code creation and by transfers from a sub-account to its main account. Wait for the deposit to confirm (status 3 or 7), or send a smaller amount: for a withdrawal, check `POST /api/v4/main-account/withdrawable-balance`; for a sub-account transfer, send at most `main_balance` minus `pending_deposit_amount` from `POST /api/v4/main-account/balance` (sub-account key, with that URL switched on for the key)"
   - code: 37
     httpStatus: 422
     meaning: "IOC and post-only conflict, or not enough balance for a market or stop-market buy order"

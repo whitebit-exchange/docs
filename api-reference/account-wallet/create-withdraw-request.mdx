@@ -117,7 +117,7 @@ Check current fees via [Get Fees endpoint](/api-reference/account-wallet/get-fee
 ### ⚠️ Unique ID Management
 
 <Warning>
-**Critical**: Generate a **NEW** `uniqueId` for each withdrawal request. 
+**Critical**: Use a separate `uniqueId` for each withdrawal, and store it before sending the request. After a timeout, a `5xx` response or the error below, the first request may already have created the withdrawal. Look up the stored `uniqueId` in the [deposit/withdraw history](/api-reference/account-wallet/get-deposit-withdraw-history) before sending any new withdrawal request; see [Retry strategy by error type](/api-reference/rate-limits#retry-strategy-by-error-type).
 
 Reusing the same `uniqueId` will result in:
 ```json
@@ -251,76 +251,6 @@ For multi-network currencies (USDT, USDC, etc.), choosing the right network is c
 <Tip>
 **Default network**: If the `network` parameter is omitted, the default network is used (typically ERC20 for USDT). Always specify the network explicitly to avoid confusion.
 </Tip>
-
----
-
-## Error Handling
-
-### Common validation errors (400):
-
-**Missing required fields**:
-```json
-{
-  "code": 0,
-  "message": "Validation failed",
-  "errors": {
-    "address": ["The address field is required."],
-    "amount": ["The amount field is required."],
-    "ticker": ["The ticker field is required."],
-    "uniqueId": ["The unique id field is required."]
-  }
-}
-```
-
-**Invalid ticker**:
-```json
-{
-  "code": 0,
-  "message": "Validation failed",
-  "errors": {
-    "ticker": ["The selected ticker is invalid."]
-  }
-}
-```
-
-**KYC required**:
-```json
-{
-  "code": 0,
-  "message": "Validation failed",
-  "errors": {
-    "amount": [
-      "This currency has no active pairs or it may have been delisted.",
-      "Current limit exceeded"
-    ]
-  }
-}
-```
-
-### Inner validation errors (422):
-
-**Error codes**:
-- `1` - Currency is not withdrawable
-- `2` - Specified address is invalid  
-- `3` - Amount is too small
-- `4` - Amount is too small for the payment system
-- `5` - Not enough balance
-- `6` - Amount is less than or equals fee
-- `7` - Amount should be integer (zero precision currencies like NEO)
-- `8` - Target withdraw amount without fee equals zero
-- `9` - Address is unavailable (withdrawal to own address blocked)
-- `20` - Amount is not withdrawable yet: deposits credited before full network confirmation are still held back; see [Withdrawable balance](/api-reference/account-wallet/withdrawable-balance)
-
-**Example**:
-```json
-{
-  "code": 5,
-  "message": "Inner validation failed",
-  "errors": {
-    "amount": ["Not enough money, Ethereum balance = 1"]
-  }
-}
-```
 
 ---
 
