@@ -107,7 +107,8 @@ For real-time data, subscribe to WebSocket market streams:
 import json, asyncio, websockets
 
 async def stream_market_data():
-    async with websockets.connect("{{wsHost}}") as ws:
+    # The server does not answer protocol-level pings: turn them off and send "ping" messages
+    async with websockets.connect("{{wsHost}}", ping_interval=None) as ws:
         # Subscribe to last price updates
         await ws.send(json.dumps({
             "id": 1,
@@ -552,7 +553,8 @@ async def connect_with_retry(url, max_delay=60):
     delay = 1
     while True:
         try:
-            ws = await websockets.connect(url)
+            # The server does not answer protocol-level pings; the keepalive above sends "ping" messages
+            ws = await websockets.connect(url, ping_interval=None)
             print("WebSocket connected")
             return ws
         except Exception as e:
