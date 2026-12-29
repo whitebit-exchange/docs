@@ -7,6 +7,7 @@ pageType: "integration"
 program: "payments"
 ---
 
+import FiatWithdrawalAccess from '/snippets/text/fiat-withdrawal-access.mdx';
 import RegionHostRest from '/snippets/region-host-rest.mdx';
 import SubAccountFlagPrecondition from '/snippets/text/sub-account-flag-precondition.mdx';
 
@@ -849,6 +850,12 @@ Common synchronous rejections from `/fiat-deposit-url` and the recovery for each
 ## Fiat withdrawal
 
 Create a fiat withdrawal using the same `POST /api/v4/main-account/withdraw` endpoint used for crypto, specifying a fiat ticker.
+
+<Note>
+  <FiatWithdrawalAccess />
+
+  Without access, `POST /api/v4/main-account/withdraw` and `/withdraw-pay` return HTTP `400` with `You don't have permission to use this endpoint. Please contact support for more details`.
+</Note>
 
 The same withdrawal endpoints apply (`/withdraw` and `/withdraw-pay`). Pass the currency in `ticker` (for example `EUR` or `USD`) and the payment provider from the [Asset Status](/api-reference/market-data/asset-status-list) response in `provider` (for example `VISAMASTER`). Do not pass `USD_VISAMASTER` or `EUR_VISAMASTER` as `ticker`.
 
