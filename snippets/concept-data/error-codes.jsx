@@ -5,15 +5,15 @@
 //   import { errorCodes, authErrors, depositStatusCodes, ... } from '/snippets/concept-data/error-codes.jsx'
 
 export const errorCodes = [
-  { code: 0, httpStatus: 422, meaning: "Validation failed", action: "Check the `errors` field for field-level details" },
+  { code: 0, httpStatus: "400 or 422", meaning: "Validation failed", action: "Check the `errors` field for field-level details. Field validation on the main account, sub-account, Mining Pool, Travel Rule and Address Checker endpoints returns HTTP 400; the trade endpoints return HTTP 422 or 400, depending on the endpoint" },
   { code: 1, httpStatus: 422, meaning: "Currency not withdrawable", action: "Verify the asset is enabled for withdrawal via `GET /api/v4/public/assets`" },
   { code: 2, httpStatus: 422, meaning: "Invalid address", action: "Check the withdrawal address format for the target network" },
   { code: 3, httpStatus: 422, meaning: "Amount too small", action: "Check `minAmount` and `minTotal` via `GET /api/v4/public/markets`" },
-  { code: 5, httpStatus: 422, meaning: "Not enough balance", action: "Check the available balance before a withdrawal or before creating a WhiteBIT code" },
+  { code: 5, httpStatus: 422, meaning: "Not enough balance", action: "Check the available balance before a withdrawal" },
   { code: 6, httpStatus: 422, meaning: "Amount less than or equal to fee", action: "Increase the withdrawal amount to cover the network fee" },
   { code: 9, httpStatus: 422, meaning: "Address unavailable", action: "Cannot withdraw to own deposit address" },
   { code: 10, httpStatus: 422, meaning: "Not enough balance", action: "Check the available balance before placing the order. Market and stop-market buy orders answer code 37 instead" },
-  { code: 20, httpStatus: 422, meaning: "Amount held back by a deposit awaiting full network confirmation", action: "Returned on the `amount` field by withdrawals and by transfers from a sub-account to its main account. Wait for the deposit to confirm (status 3 or 7), or send a smaller amount: for a withdrawal, check `POST /api/v4/main-account/withdrawable-balance`; for a sub-account transfer, send at most `main_balance` minus `pending_deposit_amount` from `POST /api/v4/main-account/balance` (sub-account key, with that URL switched on for the key)" },
+  { code: 20, httpStatus: 422, meaning: "Amount held back by a deposit awaiting full network confirmation", action: "Returned on the `amount` field by withdrawals, by WhiteBIT code creation and by transfers from a sub-account to its main account. Wait for the deposit to confirm (status 3 or 7), or send a smaller amount: for a withdrawal, check `POST /api/v4/main-account/withdrawable-balance`; for a sub-account transfer, send at most `main_balance` minus `pending_deposit_amount` from `POST /api/v4/main-account/balance` (sub-account key, with that URL switched on for the key)" },
   { code: 37, httpStatus: 422, meaning: "IOC and post-only conflict, or not enough balance for a market or stop-market buy order", action: "`ioc: true` and `postOnly: true` cannot be used together. On a market or stop-market buy order, `errors.amount` reports the balance: check the available balance before placing the order" },
   { code: 51, httpStatus: 422, meaning: "Trading in the market is not allowed", action: "Skip the market and check its status before placing orders there again" },
   { code: 10012, httpStatus: 503, meaning: "The request was not sent", action: "The API did not execute the request. Resend the request with a new nonce after a short delay" },
