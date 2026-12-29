@@ -115,7 +115,15 @@ The following example assumes an authenticated WebSocket session. Private channe
     import json, websockets, asyncio
 
     async def monitor_balance():
-        async with websockets.connect("{{wsHost}}") as ws:
+        # The server does not answer protocol-level pings: turn them off and send "ping" messages
+        async with websockets.connect("{{wsHost}}", ping_interval=None) as ws:
+            async def keepalive():
+                while True:
+                    await asyncio.sleep(50)
+                    await ws.send(json.dumps({"id": 0, "method": "ping", "params": []}))
+
+            ping_task = asyncio.create_task(keepalive())
+
             # Authenticate first — see "Authenticate for private channels"
             # in the WebSocket Quickstart. Private channels require
             # authorization before subscribing.
