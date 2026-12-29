@@ -4404,7 +4404,7 @@ paths:
         </Note>
 
         <Warning>
-        After a `400` with code `0` or any `5xx`, the conversion may have executed. Look up the `quoteId` in [Convert History](/api-reference/convert/convert-history) before converting the same funds again; a record means the conversion executed. A missing record does not prove that the conversion failed: the record can take a short time to appear, with no guaranteed window, so treat the outcome as open and look the `quoteId` up again.
+        After a `400` with code `0` or any `5xx` other than a `503` with code `10012`, the conversion may have executed. Look up the `quoteId` in [Convert History](/api-reference/convert/convert-history) before converting the same funds again; a record means the conversion executed. A missing record does not prove that the conversion failed: the record can take a short time to appear, with no guaranteed window, so treat the outcome as open and look the `quoteId` up again.
         </Warning>
 
         <Warning>
@@ -5217,7 +5217,7 @@ paths:
       summary: Trading Balance
       operationId: tradeAccountBalance
       description: |
-        The endpoint retrieves the [trade balance](/glossary#balance-spotbalance-trade) by currency [ticker](/glossary#ticker) or all balances. When the `ticker` parameter is provided, the response contains a single currency entry. When omitted, the response contains all currencies with non-zero balances. Each entry includes the `available` balance (funds ready to trade) and the `freeze` balance (funds locked in open orders).
+        The endpoint retrieves the [trade balance](/glossary#balance-spot-balance-trade) by currency [ticker](/glossary#ticker) or all balances. When the `ticker` parameter is provided, the response contains a single currency entry. When omitted, the response contains all currencies with non-zero balances. Each entry includes the `available` balance (funds ready to trade) and the `freeze` balance (funds locked in open orders).
 
         <Warning>
         Rate limit: 12000 requests/10 sec.
@@ -5959,14 +5959,6 @@ paths:
                     errors:
                       market:
                       - Market field should not be empty string.
-                amount32_2:
-                  summary: "Not enough balance"
-                  value:
-                    code: 32
-                    message: Validation failed
-                    errors:
-                      amount:
-                      - Not enough balance.
                 amount32_3:
                   summary: "Given amount is less than min amount 0.001"
                   value:
@@ -6444,14 +6436,6 @@ paths:
                     errors:
                       market:
                       - Market field should not be empty string.
-                amount32_2:
-                  summary: "Not enough balance"
-                  value:
-                    code: 32
-                    message: Validation failed
-                    errors:
-                      amount:
-                      - Not enough balance.
                 amount32_3:
                   summary: "Given amount is less than min amount 0.001"
                   value:

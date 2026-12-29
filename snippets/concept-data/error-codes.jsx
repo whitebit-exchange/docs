@@ -33,9 +33,9 @@ export const authErrors = [
   { message: "Unauthorized request.", cause: "Request signed incorrectly", resolution: "Verify the signature creation process" },
   { message: "Nonce not provided.", cause: "HTTP 400, code 6. Missing nonce in request body", resolution: "Include nonce in all requests" },
   { message: "Invalid nonce format. It should be a numeric.", cause: "HTTP 400, code 11. The nonce in the request body is not numeric", resolution: "Send the nonce as a number, such as the current Unix time in milliseconds" },
-  { message: "Invalid nonceWindow.", cause: "nonceWindow is not a boolean", resolution: "Set nonceWindow to `true` or `false`" },
+  { message: "Invalid nonceWindow.", cause: "nonceWindow is not a boolean", resolution: "Set nonceWindow to true or false" },
   { message: "Request not provided.", cause: "HTTP 400, code 7. Missing request path in body", resolution: "Include the request path in all requests" },
-  { message: "Invalid request in body.", cause: "HTTP 400, code 8. The request path in the body does not match the endpoint URL", resolution: "Set request to the path of the endpoint called, for example `/api/v4/trade-account/balance`" },
+  { message: "Invalid request in body.", cause: "HTTP 400, code 8. The request path in the body does not match the endpoint URL", resolution: "Set request to the path of the endpoint called, for example /api/v4/trade-account/balance" },
   { message: "This user is blocked", cause: "HTTP 401, code 1. Using a sub-account key while the sub-account or its main account is blocked", resolution: "Do not retry the request. See Block Sub-Account in the API reference" },
   { message: "The request was not sent. Please retry.", cause: "HTTP 503, code 10012. A temporary failure prevented the API from loading the account behind the API key, so the API did not execute the request", resolution: "Resend the request with a new nonce after a short delay" },
 ];
