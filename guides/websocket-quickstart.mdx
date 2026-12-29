@@ -367,7 +367,8 @@ async def listen_with_reconnect():
     delay = 1
     while True:
         try:
-            async with websockets.connect("{{wsHost}}") as ws:
+            # The server does not answer protocol-level pings: turn them off
+            async with websockets.connect("{{wsHost}}", ping_interval=None) as ws:
                 delay = 1  # reset backoff after a successful connection
                 # Private channels: authorize first with a fresh token
                 # ("Authenticate for private channels" above)

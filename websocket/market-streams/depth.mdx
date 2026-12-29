@@ -431,7 +431,7 @@ public class OrderBookClient {
 
     private static List<IDepth> parseOrderBookSide(JsonArray jsonArray) {
         List<IDepth> orderBookSide = new ArrayList<>();
-        if (jsonArray == null) return orderBookSide; // an empty side can be omitted
+        if (jsonArray == null) return orderBookSide; // defensive: a snapshot sends an empty side as []
         for (JsonValue value : jsonArray) {
             JsonArray level = value.asJsonArray();
             orderBookSide.add(new IDepth(level.getString(0), level.getString(1)));
