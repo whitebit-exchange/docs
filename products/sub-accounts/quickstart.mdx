@@ -91,11 +91,11 @@ Each sub-account holds its own balance and API keys. Funds and signing scopes ar
       "id": "8e667b4a-0b71-4988-8af5-9474dbfaeb51",
       "alias": "strategy-alpha",
       "userId": "u-12345",
+      "email": null,
       "status": "active",
-      "color": "#FF5733",
       "kyc": {
-        "shareKyc": true,
-        "kycStatus": "verified"
+        "shared": true,
+        "status": "shared"
       },
       "permissions": {
         "spotEnabled": true,
@@ -147,13 +147,18 @@ Each sub-account holds its own balance and API keys. Funds and signing scopes ar
     **Expected response:**
     ```json
     {
-      "transaction_id": "tx_..."
+      "transactionId": "9f3e0d4c-2b5c-4d3e-8f6a-7a8b9c0d1e2f"
     }
     ```
   </Step>
 
   <Step title="Create an API key for the sub-account">
     Generate a dedicated API key for the sub-account to enable independent trading.
+
+    <Note>
+      The sub-account API key endpoints are not available by default. To request access, contact
+      the assigned account manager. A `404` response means the endpoints are not yet enabled for the account.
+    </Note>
 
     <Tabs>
       <Tab title="cURL">
@@ -188,7 +193,7 @@ Each sub-account holds its own balance and API keys. Funds and signing scopes ar
     **Required fields:** `subAccountId` (UUID), `type` (1 = info and trading, 2 = info, trading, deposits, withdrawals), `title` (key name).
 
     <Warning>
-      Save the `secretKey` immediately -- the API does not return the secret key again after creation.
+      Save the `apiSecret` value immediately -- the API does not return the secret again after creation.
     </Warning>
 
     <Note>
@@ -243,17 +248,16 @@ Each sub-account holds its own balance and API keys. Funds and signing scopes ar
     **Expected response:**
     ```json
     {
-      "USDT": [
-        {
-          "main": "100",
-          "spot": "0",
-          "collateral": "0"
-        }
-      ]
+      "USDT": {
+        "main": "100",
+        "freeze": "0",
+        "spot": "0",
+        "collateral": "0"
+      }
     }
     ```
 
-    The response keys ticker symbols to an array of balance objects. `main`, `spot`, and `collateral` show available funds in each balance type for the sub-account.
+    The response keys ticker symbols to a balance object. `main`, `spot`, and `collateral` show available funds in each balance type for the sub-account, and `freeze` shows the frozen part of the Main balance. The `main` amount includes deposits credited before the network fully confirms the deposits. Currencies with no funds are omitted.
   </Step>
 </Steps>
 

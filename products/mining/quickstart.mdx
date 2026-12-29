@@ -81,7 +81,7 @@ Mining account creation is API-only — no UI flow exists. The four steps below 
 
     For Go and PHP examples, see [SDKs](/sdks).
 
-    **Required field:** `name` (unique, alphanumeric + underscores, max 255 characters). **Optional:** `referralCode`.
+    **Required field:** `name` (unique across all mining accounts on WhiteBIT, including deleted accounts; 4 to 100 characters; Latin letters, digits and underscores only). A name that is already taken returns HTTP `422`. **Optional:** `referralCode`.
 
     **Expected response:**
     ```json
@@ -134,8 +134,8 @@ Mining account creation is API-only — no UI flow exists. The four steps below 
           "low": 0
         },
         "stratum": [
-          {"url": "stratum+tcp://pool.whitebit.com:3333", "workersCount": 0},
-          {"url": "stratum+tcp://pool.whitebit.com:3334", "workersCount": 0}
+          {"url": "stratum+tcp://pool1-eu.whitebit.com:9090", "workersCount": 0},
+          {"url": "stratum+tcp://pool2-eu.whitebit.com:9090", "workersCount": 0}
         ]
       }
     }
@@ -181,7 +181,7 @@ Mining account creation is API-only — no UI flow exists. The four steps below 
       "data": {
         "account": "my_miner_01",
         "hashrate": [
-          {"timestamp": 1709340000, "hashrate": "0", "rejectRate": 0}
+          {"timestamp": 1709340000, "hashrate": "0", "rejectRate": "0"}
         ]
       }
     }
@@ -244,7 +244,7 @@ Mining account creation is API-only — no UI flow exists. The four steps below 
       </Tab>
     </Tabs>
 
-    **Required fields:** `accountName`, `destination` (`main_balance` or `external_address`). When `destination` is `external_address`, the `address` field (BTC address) is also required.
+    **Required fields:** `accountName`, `destination` (`main_balance` or `external_address`). When `destination` is `external_address`, the `address` field (BTC address) is also required. When a required field is missing or `destination` has any other value, the endpoint returns HTTP `200` with `success` set to `false` and the reason in `message`. Check the response body, not only the HTTP status.
 
     **Expected response:**
     ```json
@@ -262,9 +262,9 @@ After connecting mining hardware to the stratum URL from Step 2, hashrate data a
 
 <CardGroup cols={2}>
   <Card title="Mining Pool Overview" icon="book-open" href="/products/mining/overview">
-    Stratum ports 3333 and 3334, hashrate intervals (5m, 1h, 24h), watcher links for shared monitoring, and the WhitePool platform branding.
+    Stratum connection details, hashrate intervals (5m, 1h, 24h), watcher links for shared monitoring, and the WhitePool platform branding.
   </Card>
-  <Card title="API Reference" icon="square-terminal" href="/api-reference/account-wallet/overview">
+  <Card title="API Reference" icon="square-terminal" href="/api-reference/mining-pool/overview">
     Full endpoint documentation for all 11 mining endpoints.
   </Card>
 </CardGroup>

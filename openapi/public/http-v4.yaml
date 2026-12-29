@@ -26,11 +26,12 @@ info:
 
     ## Error responses
 
-    Public V4 endpoints do not share a single error schema. Depending on the endpoint, an error arrives in one of three shapes (there is no `params` field on any public error):
+    Public V4 endpoints do not share a single error schema. Depending on the endpoint, an error arrives in one of four shapes (there is no `params` field on any public error):
 
     - **Flat validation bag (HTTP 422)** — `{ "<field>": ["<message>"] }`. No envelope. Used by the market endpoints (`orderbook`, `orderbook/depth`, `trades`). Example: `{ "market": ["Market is not available."] }`. On `funding-history` most validation values are single strings rather than arrays; the market-not-available case and the upstream `error` key keep the array shape.
     - **Wrapped, HTTP 200 even on validation errors** — `{ "success": false, "message": { "<field>": ["<message>"] }, "result": null }`. Used by the V4 `kline` endpoint (not part of this portal — the documented Kline endpoint is V1).
     - **Wrapped string message (HTTP 4xx)** — `{ "success": false, "message": "<string>", "errors": [] }`. Used by the margin/futures collateral subset of endpoints, including the HTTP 451 regional-availability responses on `collateral/markets` and `futures`. Parameterless endpoints (`markets`, `ticker`, `assets`, `fee`) take no input and so produce no validation errors — they fail only at the infrastructure level below.
+    - **Message and code (HTTP 503)** — `{ "message": "<string>", "code": 0 }`. Used by `mining-pool` when the pool statistics are unavailable.
 
     Common failures are produced at the infrastructure layer, not by the application, and do not follow these shapes:
 
@@ -446,7 +447,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/OrderbookResponse'
         '422':
-          description: "Validation error. Returned when the `market` path parameter is unknown, missing, or not enabled for trading, or when `limit` or `level` is not an integer."
+          description: "Validation error. Returned when the `market` path parameter is unknown, missing, or not enabled for trading, or when `limit` is not an integer. A `level` that is not an integer returns HTTP `200` with `asks` and `bids` set to `null`."
           content:
             application/json:
               schema:
@@ -455,9 +456,9 @@ paths:
                 marketNotAvailable:
                   summary: Unknown or disabled market
                   value: { "market": ["Market is not available."] }
-                levelNotInteger:
-                  summary: Non-integer level
-                  value: { "level": ["The level must be an integer."] }
+                limitNotInteger:
+                  summary: Non-integer limit
+                  value: { "limit": ["The limit must be an integer."] }
 
   /api/v4/public/orderbook/depth/{market}:
     get:
@@ -1097,7 +1098,7 @@ paths:
                   data:
                     type: object
                     properties:
-                      connection_links:
+                      connectionLinks:
                         type: array
                         items:
                           type: string
@@ -1110,18 +1111,18 @@ paths:
                         items:
                           type: string
                         example: ["BTC"]
-                      reward_schemes:
+                      rewardSchemes:
                         type: array
                         items:
                           type: string
-                        example: ["FPPS"]
+                        example: ["fpps"]
                       workers:
                         type: integer
                         example: 1846
-                      current_hash_rate:
+                      currentHashRate:
                         type: string
                         example: "39353570.8006319183174839"
-                      last7days_hash_rate:
+                      last7daysHashRate:
                         type: array
                         items:
                           type: object
@@ -1137,12 +1138,26 @@ paths:
                         items:
                           type: object
                           properties:
-                            block_found_at:
+                            blockFoundAt:
                               type: integer
                               example: 1715339355
-                            block_height:
+                            blockHeight:
                               type: integer
                               example: 18329
+        '503':
+          description: Mining pool statistics are temporarily unavailable
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  code:
+                    type: integer
+              example:
+                message: "Mining pool statistics are temporarily unavailable"
+                code: 0
 
 components:
   schemas:
@@ -1376,6 +1391,7 @@ components:
           example: 1594391413
         asks:
           type: array
+          nullable: true
           description: Array of ask orders
           items:
             type: array
@@ -1387,6 +1403,7 @@ components:
             description: "[price, quantity] — price in quote currency, quantity in base currency"
         bids:
           type: array
+          nullable: true
           description: Array of bid orders
           items:
             type: array

@@ -29,17 +29,29 @@ On private endpoints called with an API key, a `429` with code `0` can also be a
 
 ## REST API error format
 
-All v4 endpoints return errors as JSON. The format differs between public and private APIs.
+The v4 endpoints return application errors as JSON, and the format differs between public and private APIs. A failure at the gateway, such as a rate limit (`429`), maintenance (`503`) or an unknown route (`404`), can have an empty or non-JSON body, so check the status before parsing the body.
 
 ### Public endpoints
+
+Public endpoints do not share one error format. The order book, market depth and trades endpoints return HTTP `422` with each invalid field mapped to its error text, and [Funding history](/api-reference/market-data/funding-history) returns the same format for an unknown market:
+
+```json
+{
+  "market": ["Market is not available."]
+}
+```
+
+The collateral markets and futures endpoints return `success`, `message` and `errors`:
 
 ```json
 {
   "success": false,
   "message": "ERROR MESSAGE",
-  "params": []
+  "errors": []
 }
 ```
+
+[Pool Overview](/api-reference/mining-pool/pool-overview) returns HTTP `503` with only `message` and `code` when the statistics are unavailable.
 
 ### Private endpoints
 
@@ -54,7 +66,9 @@ All v4 endpoints return errors as JSON. The format differs between public and pr
 }
 ```
 
-The `code` value does not identify an error on its own. For example, `code: 1` is a blocked user at `401` and a required two-factor step at `412`, and `code: 3` is an invalid IP address at `401`. The same HTTP status and code can also repeat across endpoints: `422` with `code: 3` is an amount that is too small on [Create withdraw request](/api-reference/account-wallet/create-withdraw-request) and not enough balance on [Transfer between balances](/api-reference/account-wallet/transfer-between-balances). Read the status and the code together with the `message` and `errors` fields, and use the error list on the endpoint's page, or the [Authentication error reference](#authentication-error-reference) for authentication errors.
+On most main account, sub-account, Mining Pool, Travel Rule and Address Checker endpoints, a request that fails field validation returns HTTP `400` with `code` `0` and the message `Validation failed`. The Mining Pool [Get Payout Destination](/api-reference/mining-pool/get-payout-destination) and [Set Payout Destination](/api-reference/mining-pool/set-payout-destination) endpoints return HTTP `200` with `success` set to `false` instead. Trade endpoints return HTTP `422` or `400` for a failed field validation, depending on the endpoint, usually with code `30`, `31` or `32`. A rejected business rule returns HTTP `400` or `422`, depending on the endpoint; each endpoint page lists its error responses. One exception is [Create address check](/api-reference/address-checker/create-address-check): when the Main balance does not cover the check, it returns HTTP `200` with only an `errors` object and no `id`. Some failures, such as an unavailable endpoint, a locked request or a rate limit, return only `message` and `code`. Some `422` and `451` responses carry only `errors`, without `code` and `message`. Treat all three fields as optional when parsing an error, and do not expect every value in `errors` to be a list of messages: some endpoints return a single string, and the withdraw endpoints can add a `required` object with the current limits and fees. The timeout error of [Create code](/api-reference/account-wallet/create-code) carries the created code string in `code` instead of a number.
+
+The `code` value does not identify an error on its own. For example, `code: 1` is a blocked user at `401` and a required two-factor step at `412`, and `code: 3` is an invalid IP address at `401`. The same HTTP status and code can also repeat across endpoints: `422` with `code: 3` on [Create withdraw request](/api-reference/account-wallet/create-withdraw-request) is an amount that is too small or, with the message `Unique ID already exists`, the second of two simultaneous requests with the same `uniqueId`; on [Transfer between balances](/api-reference/account-wallet/transfer-between-balances) it is not enough balance. Read the status and the code together with the `message` and `errors` fields, and use the error list on the endpoint's page, or the [Authentication error reference](#authentication-error-reference) for authentication errors.
 
 ## Authentication error reference
 
