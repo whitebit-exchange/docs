@@ -47,9 +47,12 @@ export const httpStatusCodes = [
   { status: 400, meaning: "Bad request — invalid parameters" },
   { status: 401, meaning: "Unauthorized — missing or invalid authentication" },
   { status: 403, meaning: "Forbidden — insufficient permissions" },
-  { status: 404, meaning: "Not found — endpoint does not exist" },
+  { status: 404, meaning: "Not found — the endpoint or the requested resource does not exist, or the endpoint is not available to the account or region" },
   { status: 412, meaning: "Precondition failed — the API key is switched off (code 2), or two-factor authentication is required (code 1). A key switched off by a request from a non-listed IP address (401, code 3) returns 412 on every later request until it is re-enabled in API settings" },
+  { status: 422, meaning: "Unprocessable — the request failed validation or a business rule; check the `code`, `message` and `errors` fields, any of which can be absent" },
+  { status: 423, meaning: "Locked — a previous request of the account to the same endpoint is still in progress; retry after it completes" },
   { status: 429, meaning: "Too Many Requests — rate limit exceeded or nonce error; check the message field for details" },
+  { status: 451, meaning: "Unavailable for legal reasons — the currency, the feature or the action is not available to the account, usually because of its region or country. The endpoint page describes the case" },
   { status: 500, meaning: "Internal server error — retry with backoff only on a read-only request. On order placement, look the order up by clientOrderId before resending. A transfer can still complete after the error, so do not resend a transfer automatically, and follow the transfer rows in Retry strategy by error type on the Rate Limits page" },
   { status: 503, meaning: "Service unavailable — on a private endpoint, code 10012 (The request was not sent. Please retry.) means the API did not execute the request, so resend the request with a new nonce after a short delay. Handle any other 503 as a 500" },
 ];

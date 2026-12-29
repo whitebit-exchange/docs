@@ -48,7 +48,7 @@ sequenceDiagram
         P->>U: Show the stored<br/>address (+ memo)<br/>+ QR
     else No address stored
         P->>W: POST /api/v4/main-account/<br/>create-new-address
-        alt 201
+        alt 200
             W-->>P: New address, or new<br/>memo on memo networks
             P->>P: Store the address<br/>and memo against<br/>the end user
             P->>U: Show deposit address<br/>(+ memo) + QR
@@ -176,7 +176,7 @@ Generate a deposit address by calling `POST /api/v4/main-account/address`. See t
 |-----------|------|-------------|
 | `ticker` | string | Currency ticker (e.g., `BTC`, `ETH`). The currency must have `can_deposit: true` in the [Asset Status](/api-reference/market-data/asset-status-list) response. |
 
-**Optional parameters:** `network` — cryptocurrency network (e.g., `ERC20`, `TRC20`). Required for multi-network currencies like USDT; omit for single-network currencies. Query the [Asset Status](/api-reference/market-data/asset-status-list) endpoint for available networks per currency.
+**Optional parameters:** `network` — cryptocurrency network (e.g., `ERC20`, `TRC20`). Required for multi-network currencies like USDT; omit for single-network currencies. Query the [Asset Status](/api-reference/market-data/asset-status-list) endpoint for available networks per currency. `type` — address type, for a network that supports several address formats. The type applies only when the endpoint creates a new address; an existing address is returned as is.
 
 The endpoint creates the address when none exists and returns the same address for the same ticker and network combination on repeated calls — addresses are permanent and reusable, not ephemeral. All tokens on one network share the address for that network. The endpoint does not return addresses created with `POST /api/v4/main-account/create-new-address`.
 
@@ -195,6 +195,7 @@ The endpoint creates the address when none exists and returns the same address f
       -H "X-TXC-SIGNATURE: YOUR_SIGNATURE" \
       -d '{
         "ticker": "BTC",
+        "network": "BTC",
         "request": "/api/v4/main-account/address",
         "nonce": 1594297865000
       }'
@@ -243,7 +244,7 @@ The endpoint creates the address when none exists and returns the same address f
         return requests.post(f"{BASE_URL}{endpoint}", headers=headers, data=body)
 
     # Generate a BTC deposit address
-    response = send_request("/api/v4/main-account/address", {"ticker": "BTC"})
+    response = send_request("/api/v4/main-account/address", {"ticker": "BTC", "network": "BTC"})
     print(response.json())
 
     # Generate an ERC20 USDT deposit address
@@ -292,6 +293,7 @@ The `POST /api/v4/main-account/address` endpoint above returns the same address 
       -H "X-TXC-SIGNATURE: YOUR_SIGNATURE" \
       -d '{
         "ticker": "BTC",
+        "network": "BTC",
         "request": "/api/v4/main-account/create-new-address",
         "nonce": 1594297865000
       }'
@@ -302,6 +304,7 @@ The `POST /api/v4/main-account/address` endpoint above returns the same address 
     # Generate a unique BTC deposit address
     response = send_request("/api/v4/main-account/create-new-address", {
         "ticker": "BTC",
+        "network": "BTC",
     })
     address = response.json()
     print("New address:", address["account"]["address"])
@@ -450,7 +453,7 @@ sequenceDiagram
     U-->>P: Address (+ memo<br/>if applicable)
     P->>W: POST /api/v4/main-account/refund-deposit<br/>(deposit transaction ID,<br/>refund address, memo)
     alt Not refundable
-        W-->>P: 400 — transaction not refundable
+        W-->>P: 400 — refund request refused
     else Accepted
         W-->>P: 200 — refund request accepted
         Note over P,W: AML screening and operator review.<br/>Refund history: in_process
@@ -573,6 +576,7 @@ Two withdrawal endpoints are available:
       -H "X-TXC-SIGNATURE: YOUR_SIGNATURE" \
       -d '{
         "ticker": "BTC",
+        "network": "BTC",
         "amount": "0.001",
         "address": "bc1qExample1234567890abcdef",
         "uniqueId": "order-12345-btc-001",
@@ -585,6 +589,7 @@ Two withdrawal endpoints are available:
     ```python
     response = send_request("/api/v4/main-account/withdraw", {
         "ticker": "BTC",
+        "network": "BTC",
         "amount": "0.001",
         "address": "bc1qExample1234567890abcdef",
         "uniqueId": "order-12345-btc-001",
@@ -632,7 +637,7 @@ The `POST /api/v4/main-account/withdraw` endpoint returns HTTP 201 when validati
 **Exceptions to immediate processing:**
 
 - **Sub-account withdrawals** wait for main-account approval before processing. A waiting withdrawal does not expire and sends no webhook; the main account finds it with [List Unconfirmed Sub-Account Withdrawals](/api-reference/sub-accounts/list-unconfirmed-sub-account-withdrawals).
-- **Withdrawals to AML-blocked destination addresses** freeze pending compliance review.
+- **Crypto withdrawals to AML-blocked destination addresses** freeze pending compliance review. A fiat bank-account (IBAN) withdrawal to a blocked address does not freeze: the request is refused with HTTP `400` on field `address`.
 - **Temporary withdrawal freeze (72 hours)** applies after a password change or a 2FA setting change on the account. Transfers between balances and to or from sub-accounts remain available during the freeze.
 
 Status transitions follow the state machine below: unconfirmed → pending → successful or canceled. Webhook events track the lifecycle from `withdraw.unconfirmed` (status 5) onward. When two withdrawals compete for the same balance and one fails processing, that withdrawal is retried; if processing still fails, the withdrawal ends as canceled (status 4) and `withdraw.canceled` is sent.
@@ -836,9 +841,9 @@ Common synchronous rejections from `/fiat-deposit-url` and the recovery for each
 
 | Error | Cause | Recovery |
 |-------|-------|----------|
-| `Your domain scheme incorrect. Use https only` | `successLink` / `failureLink` uses HTTP | Use HTTPS redirect URLs |
+| `Uri domain must have only https scheme` | `successLink` / `failureLink` uses HTTP | Use HTTPS redirect URLs |
 | `Currency is not depositable via API` | The ticker is not enabled for API fiat deposits | Check `can_deposit` in the Asset Status response; use the web interface for blocked tickers |
-| `User not verified` | Account verification incomplete | Complete institutional onboarding before requesting invoices |
+| `User is not verified` | Account verification incomplete | Complete institutional onboarding before requesting invoices |
 | `Amount is too big for deposit` / `Daily limit reached` | Amount exceeds the per-transaction or daily limit | Query `POST /api/v4/main-account/fee` for current limits and retry within the returned limits |
 
 ## Fiat withdrawal
@@ -905,14 +910,14 @@ WhiteBIT Codes are alphanumeric strings representing a fixed amount of a specifi
 
 ## Lifecycle and behavior
 
-**State machine:** A WhiteBIT Code moves through two states: `created` (an unredeemed code exists; the platform reserves the creator's funds) and `applied` (terminal — the code has been redeemed; funds credited to the redeemer). There is no void or cancel operation; the creator cannot reclaim an unredeemed code.
+**State machine:** A WhiteBIT Code moves through two states, shown in the `status` field of `POST /api/v4/main-account/codes/my` and `POST /api/v4/main-account/codes/history`: `New` (an unredeemed code exists; the platform reserves the creator's funds) and `Activated` (terminal — the code has been redeemed; funds credited to the redeemer). There is no void or cancel operation. The creator can take the funds back only by applying the unredeemed code to the creator's own account.
 
-**Apply failures:** Codes may fail to apply for several reasons (expired, invalid format, non-existent, wrong passphrase). The apply response distinguishes an already-applied code and a code applied by its own creator; the platform collapses the remaining failure modes into a generic rejection. If a redeemer's apply fails on a recently-created code, request a fresh code from the creator.
+**Apply failures:** Codes may fail to apply for several reasons (expired, invalid format, non-existent, wrong passphrase). The apply endpoint returns one generic rejection for an unknown, expired or already-applied code and for a wrong passphrase; a `400` with the message `Code already applied` is returned only when a parallel request applied the same code first. If a redeemer's apply fails on a recently-created code, check `POST /api/v4/main-account/codes/history` for the applied code before requesting a fresh code from the creator.
 
 **Correlation:** The `code` string is the only correlation key shared between creator and redeemer. The creator-side `description` field is creator-only and not exposed to the redeemer. Partners running redemption flows must map the code to an internal user ID on the partner side.
 
 <Warning>
-  The code string is a bearer token — possession grants redemption, and the creator cannot reclaim an unredeemed code. A leaked code is spendable by whoever holds it.
+  The code string is a bearer token — possession grants redemption. A leaked code is spendable by whoever holds it until it is applied.
 </Warning>
 
 **Security model:** Share codes through trusted channels and consider the optional passphrase for an additional protection layer. Passphrases accept Latin letters, digits, and ASCII symbols (no whitespace, no Unicode) up to 25 characters. Treat the code string as sensitive on the partner side: do not log it in plaintext, do not include it in error reports, do not commit it to version control.
@@ -936,7 +941,7 @@ The code lifecycle has two steps: create and apply.
 |-----------|------|-------------|
 | `passphrase` | string | Passphrase for protection (up to 25 characters, Latin letters, digits, and ASCII symbols). |
 | `description` | string | Description visible only to the creator (up to 280 characters). |
-| `async` | boolean | Processing-mode flag accepted by the endpoint. Confirm the exact semantic with the institutional team before relying on it in production. |
+| `async` | boolean | If `true`, the endpoint responds right after the code creation starts, without waiting until the code becomes active. If omitted or `false`, the endpoint waits for the code to become active and responds with `400` when the code does not become active in time. The `400` body carries the created code in `code`, and the created code can still become active later. Store the code, and do not treat this `400` as a failed creation. |
 
 **Key response fields:** `code` — the generated WhiteBIT Code string to share with the redeemer; `message` — success message; `external_id` — external identifier.
 
@@ -955,7 +960,7 @@ The code lifecycle has two steps: create and apply.
 | Parameter | Type | Description |
 |-----------|------|-------------|
 | `passphrase` | string | Required if the code was created with a passphrase |
-| `async` | boolean | Processing-mode flag accepted by the endpoint. Confirm the exact semantic with the institutional team before relying on it in production. |
+| `async` | boolean | If `true`, the endpoint responds right after the code application starts, without waiting until the code is marked as applied. If omitted or `false`, the endpoint waits until the code is applied and responds with `400` when the application is not confirmed in time. After such a `400`, check `POST /api/v4/main-account/codes/history` for the applied code before requesting a fresh code. |
 
 **Rate limit:** subject to platform-level rate limits — see [Rate Limits](/api-reference/rate-limits) for current enforced values.
 
@@ -1024,7 +1029,7 @@ Charge a WhiteBIT user's balance in one confirmation with a single-use payment t
 Express Withdraw lets an approved partner charge a specific amount from a WhiteBIT user's balance in one confirmation. The partner integrates a single endpoint — `POST /api/v4/main-account/express-withdraw/token` ([API Reference](/api-reference/account-wallet/create-express-withdraw-token)) — and WhiteBIT hosts everything the paying user sees. Settlement is an internal balance move: instant, off-chain, and fee-free on both sides.
 
 <Note>
-  Express Withdraw is available only for B2B partner services and requires a separate approval process. Request access through the account manager. Without the permission, the endpoint returns `403 Forbidden`.
+  Express Withdraw is available only for B2B partner services and requires a separate approval process. Request access through the account manager. Without the permission, the endpoint returns `404 Not Found` with an empty `message`.
 </Note>
 
 ## Token lifecycle
@@ -1039,13 +1044,13 @@ stateDiagram-v2
     Presented --> Confirmed: User confirms on the WhiteBIT-hosted page
     Presented --> Expired: No confirmation within 90 seconds
     Confirmed --> [*]: WhiteBIT debits the payer, credits the partner Main balance, marks the token used
-    Expired --> [*]: Re-creating with the same externalId issues a fresh token
+    Expired --> [*]: Re-creating with the same externalId + ticker + amount issues a fresh token
 ```
 
 1. **Created** — the partner calls the create-token endpoint with `ticker`, `amount`, and a partner-side `externalId` (order or invoice identifier). The response carries the payment `url` and `expireAt` (UTC); every token is valid for 90 seconds after creation.
 2. **Presented** — the partner hands the `url` to the user as a redirect, mobile deep link, or QR code. Treat the value as opaque: WhiteBIT returns the hosted web confirmation page by default, or a deep link when one is configured for the partner at onboarding; the token travels in the `token` query parameter either way.
 3. **Confirmed** (terminal) — the user, authenticated on WhiteBIT, reviews the exact `ticker` and `amount` and confirms. WhiteBIT re-validates balance, limits, and permissions, debits the user, credits the partner's Main balance in the same operation, and marks the token used.
-4. **Expired** (terminal) — a token left unconfirmed for 90 seconds becomes unusable. Re-create the payment with the same `externalId`; WhiteBIT issues a fresh token.
+4. **Expired** (terminal) — a token left unconfirmed for 90 seconds becomes unusable. Re-create the payment with the same `externalId`, `ticker` and `amount`; WhiteBIT issues a fresh token.
 
 Create the token as close as possible to the moment of presenting it — the 90-second window covers the user's review and confirmation, not the partner's checkout flow.
 
@@ -1067,7 +1072,7 @@ print("Token expires at (UTC):", payment["expireAt"])
 The `externalId` is unique per partner account and drives both guarantees:
 
 - Re-requesting a token for the same `externalId` with an identical `ticker` and `amount` while the token is still valid returns the **same** token — safe to retry after a timeout without double-charging.
-- Changing `ticker` or `amount` for a pending `externalId` fails with error code `18` — parameters of a pending payment cannot change; use a new `externalId`.
+- Changing `ticker` or `amount` for an `externalId` that already has a token fails with error code `18`, including after that token expired. Use a new `externalId`.
 - Re-submitting an `externalId` that the user already paid fails with error code `19` — the order is settled, and the rejection prevents a duplicate charge.
 
 See the [endpoint page](/api-reference/account-wallet/create-express-withdraw-token) for the full error-code table.
