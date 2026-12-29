@@ -227,8 +227,8 @@ components:
             params:
               - false
               - timestamp: 1689600180.5164471
-                update_id: 214403
-                past_update_id: 214399
+                update_id: 214407
+                past_update_id: 214403
                 asks:
                   - - "0.020861"
                     - "0"
@@ -300,8 +300,6 @@ components:
       type: object
       required:
         - timestamp
-        - asks
-        - bids
         - event_time
       properties:
         timestamp:
@@ -315,10 +313,12 @@ components:
           description: "Previous update ID (present in incremental updates only, not in first snapshot)"
         asks:
           type: array
+          description: "Ask levels as [price, amount] pairs. A full snapshot sends an empty side as an empty array. An incremental update omits the field when no ask level changed."
           items:
             $ref: '#/components/schemas/DepthLevel'
         bids:
           type: array
+          description: "Bid levels as [price, amount] pairs. A full snapshot sends an empty side as an empty array. An incremental update omits the field when no bid level changed."
           items:
             $ref: '#/components/schemas/DepthLevel'
         event_time:
