@@ -43,7 +43,7 @@ Item *i* of the response belongs to order *i* of the request. A request with an 
 ## Request not sent error on private endpoints
 **Private REST endpoints return `503` with code `10012` when the API did not execute the request**
 
-A private endpoint returns HTTP `503` with code `10012` and the message `The request was not sent. Please retry.` when a temporary failure prevents the API from loading the account behind the API key. The API rejects the request before executing it, so no order, cancellation, or other action takes place. Resend the request with a new nonce after a short delay. Market and stop-market buy orders also return code `10012` when the balance read fails, as the next entry describes.
+A private endpoint returns HTTP `503` with code `10012` and the message `The request was not sent. Please retry.` when a temporary failure prevents the API from loading the account behind the API key. The API rejects the request before executing it, so no order, cancellation, or other action takes place. Resend the request with a new nonce after a short delay. Market and stop-market buy orders also return code `10012` when the balance read fails; see [Create market order](/api-reference/trading/create-market-order) and [Create stop-market order](/api-reference/trading/create-stop-market-order).
 
 <CardGroup cols={2}>
   <Card title="Rate limits and error codes" href="/api-reference/rate-limits#http-status-codes" icon="triangle-exclamation" horizontal/>
@@ -52,9 +52,21 @@ A private endpoint returns HTTP `503` with code `10012` and the message `The req
 
 <Update label="Coming soon">
 ## Market buy orders and the available balance
-**`POST /api/v4/order/market` and `POST /api/v4/order/stop_market` send a buy for the whole balance at the full amount**
+**Breaking change: `POST /api/v4/order/market` and `POST /api/v4/order/stop_market` return code `37` instead of `10` for insufficient balance on a buy, and send a buy for the whole balance at the full amount**
 
 A buy `amount` with at most `moneyPrec` decimal places goes to the matching engine without a balance check first, so a buy for the whole available balance is no longer reduced by the taker fee in advance. When the matching engine rejects a buy for insufficient balance and `amount` equals the balance, the endpoint resends the order once reduced by the taker fee, so a `200` response can carry a smaller amount than requested. Insufficient balance on a buy returns `422` with code `37` instead of the matching engine code `10`, and validation errors such as an amount below `minTotal` or an invalid `activation_price` come before it. When the endpoint cannot read the balance, it returns `503` with code `10012` and places no order. Sell orders do not change.
+
+**Migration guide:**
+- On a buy through either endpoint, handle `422` with code `37` and the key `amount` under `errors` as insufficient balance. Keep the handling of code `10` for sell orders and, until the release, for buy orders.
+- Read the key under `errors` together with the code: on limit orders, code `37` reports `ioc=true` combined with `postOnly=true`.
+- Read `amount` from the `200` response instead of calculating the reduced amount. A buy for the whole balance can be placed at the full amount or reduced once by the taker fee.
+- On `503` with code `10012`, resend the request with a new nonce after a short delay.
+
+**Sunset date:** To be announced.
+
+**Replacement:** code `37` in [Create market order](/api-reference/trading/create-market-order) and [Create stop-market order](/api-reference/trading/create-stop-market-order).
+
+**Impact:** integrations that detect insufficient balance on a buy through these endpoints by any code other than `37`, such as `10`, or that expect a buy for the whole balance to be reduced by the taker fee in advance.
 
 <CardGroup cols={2}>
   <Card title="Create market order" href="/api-reference/trading/create-market-order" icon="cart-shopping" horizontal/>
