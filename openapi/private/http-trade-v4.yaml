@@ -559,6 +559,10 @@ paths:
       description: |
         The endpoint creates multiple collateral [limit orders](/glossary#limit-order) in a single request. Each order in the `orders` array is validated and processed individually. The `stopOnFail` parameter controls whether processing stops at the first failure or continues through all orders. The response array contains a result or error object for each processed order, in the same order as the request. Every item of `orders` must be a JSON object: a request with any other item returns HTTP 422 and places no order.
 
+        <Note>
+        Coming soon: response items in request order, the HTTP 422 for an item that is not a JSON object, and, with `stopOnFail` set to `true`, orders placed one at a time, the failed order as the last item, and the 10-second limit. Until the release, set a `clientOrderId` on every order and match each successful item by it. A failed item carries no order identifier.
+        </Note>
+
         **Price and amount steps:** from September 18, 2026, the `price` of each order and any attached `stopLoss` or `takeProfit` price must be multiples of the market `tickSize`, and its `amount` a multiple of `stepSize`. See [Price and amount steps](/concepts/markets#price-and-amount-steps).
 
         <Warning>
@@ -5591,7 +5595,7 @@ paths:
 
             Error codes:
             - `0` - engine unreachable or timed out (message: `Server busy.`)
-            - `10012` - the API did not execute the request. Resend it with a new nonce; see [HTTP status codes](/api-reference/rate-limits#http-status-codes)
+            - `10012` - coming soon: the API did not execute the request. Resend it with a new nonce; see [HTTP status codes](/api-reference/rate-limits#http-status-codes)
           content:
             application/json:
               schema:
@@ -5603,6 +5607,10 @@ paths:
       operationId: createBulkLimitOrder
       description: |
         The endpoint creates bulk [limit trading orders](/glossary#limit-order). Each order in the batch follows the same validation rules as a single limit order. The `stopOnFail` parameter controls whether processing stops at the first failure or continues through all orders. The response contains a result-or-error pair for each processed order, in the same order as the request. Every item of `orders` must be a JSON object: a request with any other item returns HTTP 422 and places no order.
+
+        <Note>
+        Coming soon: response items in request order, the HTTP 422 for an item that is not a JSON object, and, with `stopOnFail` set to `true`, orders placed one at a time, the failed order as the last item, and the 10-second limit. Until the release, set a `clientOrderId` on every order and match each successful item by it. A failed item carries no order identifier.
+        </Note>
 
         **Price and amount steps:** from September 18, 2026, the `price` of each order must be a multiple of the market `tickSize` and its `amount` a multiple of `stepSize`. See [Price and amount steps](/concepts/markets#price-and-amount-steps).
 
@@ -5873,6 +5881,9 @@ paths:
         **Amount step:** from September 18, 2026, `amount` on a sell order must be a multiple of the market `stepSize`. A buy order carries the quote-currency total in `amount`, so the step does not apply to it. See [Price and amount steps](/concepts/markets#price-and-amount-steps).
 
         **Buy orders and the available balance:**
+
+        Coming soon: the rules in this list. Until the release, a buy that the matching engine rejects for insufficient balance returns code `10`.
+
         - A buy `amount` with at most `moneyPrec` decimal places goes to the matching engine as sent, with no balance check first, so a buy for the whole available quote balance is placed for the full amount.
         - When the matching engine rejects a buy for insufficient balance and `amount` equals the available balance, the endpoint resends the order once with `amount / (1 + taker fee)`, truncated to `moneyPrec` decimal places, where the taker fee is the account's taker fee for the market. A `200` response then carries the smaller amount.
         - A buy `amount` with more decimal places than `moneyPrec` is compared with the available balance before the order is sent. An `amount` equal to the balance goes to the matching engine reduced by the taker fee in the same way. An `amount` above the balance returns `422` with code `37`, and an `amount` below the balance returns `422` with code `32`.
@@ -5990,9 +6001,9 @@ paths:
             Request validation failed
 
             Error codes:
-            - `10` - insufficient balance for a sell order
+            - `10` - insufficient balance for a sell order and, until the release of the rules above, for a buy order
             - `32` - amount validation failed
-            - `37` - insufficient balance for a buy order
+            - `37` - coming soon: insufficient balance for a buy order
             - `10006` - the trading region of the account could not be verified or is not supported. It is the same error as `10006` on WebSocket, which returns the message `region is unknown or not supported`, and it is separate from the regional refusals `10007`–`10010`. The check can fail temporarily on the platform side: retry a few times after a short delay with exponential backoff, and contact support if the error persists. Do not treat the account or the API key as invalid. Order placement only. See [Order placement error 10006](/api-reference/rate-limits#order-placement-error-10006)
           content:
             application/json:
@@ -6019,7 +6030,7 @@ paths:
           description: |
             Service temporarily unavailable
 
-            Code `10012` on a buy order: the endpoint could not read the available balance, either after the matching engine rejected the order for insufficient balance or before sending an `amount` with more decimal places than `moneyPrec`. No order was placed. Resend the request with a new nonce. Code `10012` can also come from authentication on any private endpoint; see [HTTP status codes](/api-reference/rate-limits#http-status-codes).
+            Coming soon: code `10012` on a buy order. The endpoint could not read the available balance, either after the matching engine rejected the order for insufficient balance or before sending an `amount` with more decimal places than `moneyPrec`. No order was placed. Resend the request with a new nonce. Also coming soon: code `10012` from authentication on any private endpoint; see [HTTP status codes](/api-reference/rate-limits#http-status-codes).
           content:
             application/json:
               schema:
@@ -6345,6 +6356,9 @@ paths:
         **Price and amount steps:** from September 18, 2026, `activation_price` must be a multiple of the market `tickSize` on both sides. `amount` on a sell order must be a multiple of `stepSize`; a buy order carries the quote-currency total in `amount`, so the step does not apply to it. See [Price and amount steps](/concepts/markets#price-and-amount-steps).
 
         **Buy orders and the available balance:**
+
+        Coming soon: the rules in this list. Until the release, a buy that the matching engine rejects for insufficient balance returns code `10`.
+
         - A buy `amount` with at most `moneyPrec` decimal places goes to the matching engine as sent, with no balance check first, so a buy for the whole available quote balance is placed for the full amount.
         - When the matching engine rejects a buy for insufficient balance and `amount` equals the available balance, the endpoint resends the order once with `amount / (1 + taker fee)`, truncated to `moneyPrec` decimal places. A `200` response then carries the smaller amount.
         - A buy `amount` with more decimal places than `moneyPrec` is compared with the available balance before the order is sent: equal to the balance, the order goes out reduced by the taker fee; above the balance, the endpoint returns `422` with code `37`; below the balance, `422` with code `32`.
@@ -6379,12 +6393,12 @@ paths:
             Inner validation failed
 
             Error codes:
-            - `10` - insufficient balance for a sell order
+            - `10` - insufficient balance for a sell order and, until the release of the rules above, for a buy order
             - `30` - default validation error code
             - `31` - market validation failed
             - `32` - amount validation failed
             - `36` - clientOrderId validation failed
-            - `37` - insufficient balance for a buy order
+            - `37` - coming soon: insufficient balance for a buy order
             - `10006` - the trading region of the account could not be verified or is not supported. It is the same error as `10006` on WebSocket, which returns the message `region is unknown or not supported`, and it is separate from the regional refusals `10007`–`10010`. The check can fail temporarily on the platform side: retry a few times after a short delay with exponential backoff, and contact support if the error persists. Do not treat the account or the API key as invalid. Order placement only. See [Order placement error 10006](/api-reference/rate-limits#order-placement-error-10006)
           content:
             application/json:
@@ -6498,7 +6512,7 @@ paths:
           description: |
             Service temporarily unavailable
 
-            Code `10012` on a buy order: the endpoint could not read the available balance, either after the matching engine rejected the order for insufficient balance or before sending an `amount` with more decimal places than `moneyPrec`. No order was placed. Resend the request with a new nonce. Code `10012` can also come from authentication on any private endpoint; see [HTTP status codes](/api-reference/rate-limits#http-status-codes).
+            Coming soon: code `10012` on a buy order. The endpoint could not read the available balance, either after the matching engine rejected the order for insufficient balance or before sending an `amount` with more decimal places than `moneyPrec`. No order was placed. Resend the request with a new nonce. Also coming soon: code `10012` from authentication on any private endpoint; see [HTTP status codes](/api-reference/rate-limits#http-status-codes).
           content:
             application/json:
               schema:

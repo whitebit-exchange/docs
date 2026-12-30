@@ -14,9 +14,9 @@ export const errorCodes = [
   { code: 9, httpStatus: 422, meaning: "Address unavailable", action: "Cannot withdraw to own deposit address" },
   { code: 10, httpStatus: 422, meaning: "Not enough balance", action: "Check the available balance before placing the order. On a market or stop-market buy order, handle code 10 and code 37 with `errors.amount` the same way" },
   { code: 20, httpStatus: 422, meaning: "Amount held back by a deposit awaiting full network confirmation", action: "Returned on the `amount` field by withdrawals, by WhiteBIT code creation and by transfers from a sub-account to its main account. Wait for the deposit to confirm (status 3 or 7), or send a smaller amount: for a withdrawal, check `POST /api/v4/main-account/withdrawable-balance`; for a sub-account transfer, send at most `main_balance` minus `pending_deposit_amount` from `POST /api/v4/main-account/balance` (sub-account key, with that URL switched on for the key)" },
-  { code: 37, httpStatus: 422, meaning: "IOC and post-only conflict, or not enough balance for a market or stop-market buy order", action: "`ioc: true` and `postOnly: true` cannot be used together. On a market or stop-market buy order, `errors.amount` reports the balance: check the available balance before placing the order" },
+  { code: 37, httpStatus: 422, meaning: "IOC and post-only conflict or, coming soon, not enough balance for a market or stop-market buy order", action: "`ioc: true` and `postOnly: true` cannot be used together. On a market or stop-market buy order, `errors.amount` reports the balance: check the available balance before placing the order" },
   { code: 51, httpStatus: 422, meaning: "Trading in the market is not allowed", action: "Skip the market and check its status before placing orders there again" },
-  { code: 10012, httpStatus: 503, meaning: "The request was not sent", action: "The API did not execute the request. Resend the request with a new nonce after a short delay" },
+  { code: 10012, httpStatus: 503, meaning: "Coming soon: the request was not sent", action: "The API did not execute the request. Resend the request with a new nonce after a short delay" },
 ];
 
 export const authErrors = [
@@ -38,7 +38,7 @@ export const authErrors = [
   { message: "Request not provided.", cause: "HTTP 400, code 7. Missing request path in body", resolution: "Include the request path in all requests" },
   { message: "Invalid request in body.", cause: "HTTP 400, code 8. The request path in the body does not match the endpoint URL", resolution: "Set request to the path of the endpoint called, for example /api/v4/trade-account/balance" },
   { message: "This user is blocked", cause: "HTTP 401, code 1. Using a sub-account key while the sub-account or its main account is blocked", resolution: "Do not retry the request. See Block Sub-Account in the API reference" },
-  { message: "The request was not sent. Please retry.", cause: "HTTP 503, code 10012. A temporary failure prevented the API from loading the account behind the API key, so the API did not execute the request", resolution: "Resend the request with a new nonce after a short delay" },
+  { message: "The request was not sent. Please retry.", cause: "Coming soon: HTTP 503, code 10012. A temporary failure prevented the API from loading the account behind the API key, so the API did not execute the request", resolution: "Resend the request with a new nonce after a short delay" },
 ];
 
 export const depositStatusCodes = [
@@ -53,7 +53,7 @@ export const retryStrategies = [
   { errorType: "Validation error", retry: false, strategy: "Fix the request parameters. Read the `errors` field for field-level feedback. Do not retry the same request." },
   { errorType: "Insufficient balance", retry: false, strategy: "Check the account balance and wait for pending operations to settle before retrying. For a conversion, transfer the source currency to the Trade balance; see [Convert balances](/platform/convert#balances)." },
   { errorType: "Server error (5xx) on a read-only request", retry: true, strategy: "Exponential backoff. If persistent, check platform status." },
-  { errorType: "503 with code 10012 (request not sent)", retry: true, strategy: "The API did not execute the request, on order creation included. Resend the request with a new nonce after a short delay, and stop after a few attempts." },
+  { errorType: "503 with code 10012 (request not sent, coming soon)", retry: true, strategy: "The API did not execute the request, on order creation included. Resend the request with a new nonce after a short delay, and stop after a few attempts." },
   { errorType: "Timeout or server error on order creation", retry: false, strategy: "The exchange may have placed the order. Look the order up by its `clientOrderId` and resend only as described in Order lookup after a lost response on the Client Order ID page." },
   { errorType: "Timeout, server error or confirm code 0 on a conversion", retry: false, strategy: "The conversion may have executed. Follow Results and retries on the Convert page before converting again." },
   { errorType: "Timeout or server error on a transfer between balances", retry: false, strategy: "Transfer between balances takes no idempotency key, and a transfer can still complete after a timeout or a server error. A matching record in Get transfer history means the transfer completed. No record can also mean the transfer is still queued, so repeat the check and do not resend automatically. A transfer that never shows is a manual check." },

@@ -55,5 +55,5 @@ export const httpStatusCodes = [
   { status: 451, meaning: "Unavailable for legal reasons — the currency, the feature or the action is not available to the account, usually because of its region or country. The endpoint page describes the case" },
   { status: 453, meaning: "Order type or flag not available — the region of the account does not offer it, or the market is not fully listed yet" },
   { status: 500, meaning: "Internal server error — retry with backoff only on a read-only request. On order placement, look the order up by clientOrderId before resending. A transfer can still complete after the error, so do not resend a transfer automatically, and follow the transfer rows in Retry strategy by error type on the Rate Limits page" },
-  { status: 503, meaning: "Service unavailable — on a private endpoint, code 10012 (The request was not sent. Please retry.) means the API did not execute the request, so resend the request with a new nonce after a short delay. Handle any other 503 as a 500" },
+  { status: 503, meaning: "Service unavailable — coming soon on private endpoints: code 10012 (The request was not sent. Please retry.) means the API did not execute the request, so resend the request with a new nonce after a short delay. Handle any other 503 as a 500" },
 ];
