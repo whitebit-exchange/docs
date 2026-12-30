@@ -7914,6 +7914,10 @@ paths:
 
         **Price and amount steps:** from September 18, 2026, a `price` or `activationPrice` sent in the request must be a multiple of the market `tickSize`, and `amount` a multiple of `stepSize`. A buy stop-market modification sends `total` in quote currency, which the step does not apply to. See [Price and amount steps](/concepts/markets#price-and-amount-steps).
 
+        **New-listing window:** while the trading-open time of a spot market is in the future, the endpoint modifies only post-only orders. Any other order returns `422` with code `30` on `side`. When the market has a distribution price, the order price is also checked against the current distribution price: a sell price must be above the distribution price, and a buy price must not exceed it. Otherwise the endpoint returns `422` with code `33` on `price`. The check uses `price` from the request, or the price of the existing order when the request has no `price`. The distribution price can rise after the order is placed, so a request that changes only `amount` can also return code `33`. See [New-listing window](/concepts/order-types#new-listing-window).
+
+        Coming soon: post-only orders cannot yet be modified in the new-listing window, and every modification there returns code `30`.
+
         <Warning>
         Rate limit: 10000 requests/10 sec.
         </Warning>
@@ -8027,9 +8031,13 @@ paths:
           description: |
             Unprocessable entity. Business-logic validation failed: balance insufficient, trading restrictions, order type conflicts, price bands exceeded.
 
-            Error codes: `10`, `11`, `12`, `13`, `14`, `15`, `16`, `17`, `25`, `27`, `40`, `42`, `51`, `103`, `104`, `105`, `106`, `111`, `112`, `113`, `114`, `115`, `150`, `151`, `152`, `153`, `155`, `157`, `159`, `160`, `161`, `162`, `163`, `250`, `251`, `300`, `302`, `330`, `10011`.
+            Error codes: `10`, `11`, `12`, `13`, `14`, `15`, `16`, `17`, `25`, `27`, `30`, `33`, `40`, `42`, `51`, `103`, `104`, `105`, `106`, `111`, `112`, `113`, `114`, `115`, `150`, `151`, `152`, `153`, `155`, `157`, `159`, `160`, `161`, `162`, `163`, `250`, `251`, `300`, `302`, `330`, `10011`.
 
             `10011` is returned when the order being modified belongs to a TradFi market and TradFi trading is restricted for the account. Canceling such an order is always allowed.
+
+            `30` is the default validation error code. On `side`, code `30` means that the market is in the new-listing window and the order is not post-only. On `postOnly`, code `30` means that the modified post-only order would match immediately.
+
+            `33` is returned when price validation fails. In the new-listing window, code `33` on `price` means that the order price does not fit the current distribution price, even when the request does not change `price`.
           content:
             application/json:
               schema:
@@ -8049,6 +8057,20 @@ paths:
                     message: "Validation failed"
                     errors:
                       amount: ["Not enough balance."]
+                postOnlyRequired:
+                  summary: "Order is not post-only in the new-listing window"
+                  value:
+                    code: 30
+                    message: "Validation failed"
+                    errors:
+                      side: ["Only limit postonly orders are allowed."]
+                distributionPrice:
+                  summary: "Sell price is not above the distribution price"
+                  value:
+                    code: 33
+                    message: "Validation failed"
+                    errors:
+                      price: ["Price should be greater than 15"]
         '503':
           description: Service temporarily unavailable
 
