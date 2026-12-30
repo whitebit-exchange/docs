@@ -26,7 +26,7 @@ HMAC-SHA512 request signing — see
   private account streams (balances, orders, positions), and order management.
 - **OAuth** — third-party account access flow and endpoint reference.
 - **Platform features** — colocation, self-trade prevention, webhooks, WhiteBIT
-  Codes, Convert, Fireblocks.
+  Codes, Convert.
 - **Products** — Spot, Margin, Futures, Lending, Sub-Accounts, Mining Pool, and
   Market Data, each with an overview and quickstart.
 - **Guides & recipes** — first API call, WebSocket quickstart, trading bot, price
