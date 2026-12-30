@@ -52,7 +52,7 @@ For endpoint details, see the [Crypto Lending documentation](/api-reference/acco
 </Accordion>
 
 <Accordion title="Common API error codes quick reference">
-The most frequent API errors and corresponding causes: `400` or `422` — the request failed validation or a business rule (read `message` and `errors`, either of which can be absent; `errors` names each failed parameter); `429` — rate limit exceeded (wait for window reset), or a refused nonce (resend at once with a new nonce); `401` — authentication failed (check API key and HMAC signature); `403` — insufficient permissions (verify API key permissions). See [Errors and Error Handling](/api-reference/rate-limits) for the complete error code reference.
+The most frequent API errors and corresponding causes: `400` or `422` — the request failed validation or a business rule (read `message` and `errors`, either of which can be absent; `errors` names each failed parameter); `429` — rate limit exceeded (wait for window reset), or a refused nonce (resend at once with a new nonce); `401` — authentication failed (check API key and HMAC signature), or the API key has no access to the endpoint (code `4`; enable the endpoint in the API key settings); `403` — the account has no access to the endpoint, currency or provider; a fiat withdrawal without access returns `400` with the message `You don't have permission to use this endpoint. Please contact support for more details` instead (request access through the account manager or, for Crypto Lending, the institutional services form; API key settings do not grant it). See [Errors and Error Handling](/api-reference/rate-limits) for the error format, authentication errors and the retry strategy. Each endpoint page lists its error responses.
 </Accordion>
 </AccordionGroup>
 
@@ -97,7 +97,7 @@ For endpoint details, see the [Transfer between balances](/api-reference/account
 </Accordion>
 
 <Accordion title="Insufficient funds errors despite available balance">
-Withdrawal amount plus fee must not exceed the available balance. Calculate the total required using the [fee endpoint](/api-reference/account-wallet/get-fees). Check the withdrawable amount before initiating a withdrawal. If the issue persists, review open orders possibly reserving funds. See [Balances & Transfers](/concepts/balances) for explanation of available vs. frozen balances.
+For `POST /api/v4/main-account/withdraw`, the amount already includes the fee and must not exceed the available balance. For `POST /api/v4/main-account/withdraw-pay`, the amount plus the fee must not exceed it. Calculate the total required using the [fee endpoint](/api-reference/account-wallet/get-fees). Check the withdrawable amount before initiating a withdrawal. The withdrawal endpoints debit the Main balance: transfer funds held on the Trade or Collateral balance to Main first. An amount from a deposit that awaits full network confirmation is not withdrawable yet. See [Balances & Transfers](/concepts/balances) for explanation of available vs. frozen balances.
 </Accordion>
 
 <Accordion title="Network confirmation requirements for deposits">
@@ -163,7 +163,7 @@ A fill carries no order type. Match the order ID of the fill to the `type` of th
 </Accordion>
 
 <Accordion title="Minimum order sizes per market">
-Each market has a minimum order amount (`minAmount`) and minimum order value (`minTotal`). Retrieve these values from `GET /api/v4/public/markets` (spot) or `GET /api/v4/public/futures` (futures). Orders below the minimum are rejected. See [Markets & Trading Pairs](/concepts/markets).
+Each market has a minimum order amount (`minAmount`) and minimum order value (`minTotal`). Retrieve these values from `GET /api/v4/public/markets`, which lists spot and futures markets. Orders below the minimum are rejected. See [Markets & Trading Pairs](/concepts/markets).
 </Accordion>
 
 <Accordion title="Kill-switch for emergency order cancellation">
@@ -254,7 +254,7 @@ Use the REST API for one-time request–response calls: checking balances, fetch
 </Accordion>
 
 <Accordion title="Choosing the right SDK">
-Official SDKs are available for Go, Python, PHP, TypeScript and Rust. Check the [SDKs page](/sdks) for current version, maintenance status, and whether each SDK handles HMAC signing automatically.
+Official SDKs are available for Go, Python, PHP, TypeScript and Rust. The [SDKs page](/sdks) links to each repository. Check the repository for the current version and recent activity, and its README for the supported authentication mode.
 </Accordion>
 
 <Accordion title="API access levels and prerequisites">
@@ -297,7 +297,7 @@ Colocation is available in a single European location. Access is limited to a su
 <Accordion title="Deposit and withdrawal permissions on a sub-account created with an email">
 A sub-account created with an email address (dedicated KYC, `shareKyc: false`) is inactive until the end customer activates it: WhiteBIT sends an invitation to that email, and the sub-account is activated once the customer opens the link and sets a password. The link expires after three days and can be re-sent via the web version, not through the API. When the email already belongs to a WhiteBIT account, WhiteBIT sends no invitation and the sub-account cannot be activated: delete it and create the sub-account with a different email. [List of Sub-Accounts](/api-reference/sub-accounts/list-of-sub-accounts) shows the sub-account's `status` as `active` once activation is complete. Activation is a separate step from identity verification: [`POST /api/v4/sub-account/kyc-url`](/api-reference/sub-accounts/kyc-url) returns HTTP `400` with the message `Account is not confirmed` until the sub-account is activated.
 
-On a create request with an email, `spotEnabled` and `collateralEnabled` are kept after activation. Set `depositsEnabled` and `withdrawsEnabled` with [`POST /api/v4/sub-account/edit`](/api-reference/sub-accounts/edit-sub-account) once the sub-account's `status` is `active`; the edit is refused before activation. Send the sub-account's `alias` and the full `permissions` object: `spotEnabled` and `collateralEnabled` with the values used at creation, plus `depositsEnabled` and `withdrawsEnabled`. Send the full `permissions` object on every later edit too: flags omitted from an edit request are turned off without a warning.
+On a create request with an email, `spotEnabled` and `collateralEnabled` are kept after activation. Set `depositsEnabled` and `withdrawsEnabled` with [`POST /api/v4/sub-account/edit`](/api-reference/sub-accounts/edit-sub-account) once the sub-account's `status` is `active`; the edit is refused before activation. Send the sub-account's `alias` and the full `permissions` object: `spotEnabled` and `collateralEnabled` with the values used at creation, plus `depositsEnabled` and `withdrawsEnabled`. Send the full `permissions` object on every later edit too: an omitted `depositsEnabled` or `withdrawsEnabled` is turned off without a warning.
 
 A sub-account created with `shareKyc: true` and no email is active at creation, and its `spotEnabled` and `collateralEnabled` permissions apply at once; `depositsEnabled` and `withdrawsEnabled` go in the same create request. A request with an email starts the invitation flow even with `shareKyc: true`.
 

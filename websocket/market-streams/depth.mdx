@@ -77,7 +77,7 @@ Fetch a single order book snapshot without subscribing to updates.
     </div>
   }
   unsubscribe={{id: 13, method: "depth_unsubscribe", params: ["BTC_USDT"]}}
-  unsubscribeNote="Pass a market name in params to unsubscribe from that market only (`params[0]`: market name, e.g. `&quot;BTC_USDT&quot;`), or pass an empty array to unsubscribe from all markets."
+  unsubscribeNote="Pass a market name in params to unsubscribe from that market only (params[0]: market name, e.g. &quot;BTC_USDT&quot;), or pass an empty array to unsubscribe from all markets."
 />
 
 <Note>
@@ -121,12 +121,17 @@ To maintain an accurate local order book:
 
 **Subsequent messages** (`past_update_id` present): Incremental deltas. Apply each price level change to the local book.
 
+**Empty side**: a full snapshot and the `depth_request` response send a side with no orders as `[]`.
+
+**Missing side**: an incremental delta omits a side with no changes. A missing side means "no changes", not "empty", so keep the local levels for that side.
+
 ## Ordering guarantees
 
 - Updates arrive in `update_id` order. Each incremental message's `past_update_id` matches the previous message's `update_id`.
 - If 10 seconds pass without an emitted `depth_update` on this subscription, the server sends a full snapshot (`params[0]` is `true`, no `past_update_id`) as a keepalive. Treat this as a full reset.
 - `update_id` reflects changes to the full order book for this market. A keepalive snapshot may carry an `update_id` greater than the last delta's `update_id` — this is expected and reflects book activity that did not produce a `depth_update` on this subscription, not a missed message.
 - A gap between an incremental delta's `past_update_id` and the stored `update_id` indicates a missed message — re-subscribe to resync.
+- Market makers with colocation access can use the [Order book L2](/websocket/market-streams/orderbook-l2) stream instead of `depth`: within one connection, its messages arrive in order and without gaps. Order book L2 is in closed beta and is served only from a separate colocation market-data host, not from the public WebSocket endpoint; see [Colocation setup](/guides/market-maker-integration#colocation-setup) in the Market Maker integration guide.
 
 ## Order book data object
 

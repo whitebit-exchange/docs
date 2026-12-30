@@ -167,7 +167,7 @@ Generate deposit addresses, track the deposit lifecycle, handle refunds, and cle
 
 ## Deposit address generation
 
-This section covers one shared wallet per ticker and network. For a customer's own address, see [Unique address per user](#unique-address-per-user).
+`POST /api/v4/main-account/address` returns one shared wallet address per ticker and network. For a customer's own address, see [Unique address per user](#unique-address-per-user).
 
 Generate a deposit address by calling `POST /api/v4/main-account/address`. See the [API Reference](/api-reference/account-wallet/get-cryptocurrency-deposit-address) for the full endpoint specification.
 
@@ -188,6 +188,8 @@ The endpoint creates the address when none exists and returns the same address f
 <Tabs>
   <Tab title="curl">
     ```bash
+    # Body formatted for reading. Send it as compact JSON, and use the Base64
+    # encoding of that same string as X-TXC-PAYLOAD.
     # Generate a BTC deposit address
     curl -X POST "{{restHost}}/api/v4/main-account/address" \
       -H "Content-Type: application/json" \
@@ -257,7 +259,7 @@ The endpoint creates the address when none exists and returns the same address f
   </Tab>
 </Tabs>
 
-For Go and PHP examples, see [SDKs](/sdks).
+For Go, PHP, TypeScript and Rust, see the official [SDKs](/sdks).
 
 ## Unique address per user
 
@@ -422,7 +424,7 @@ Until support allows a refund, the endpoint returns `400` for the deposit. When 
 |-----------|------|----------|-------------|
 | `transactionId` | string | Yes | Transaction UUID of the canceled deposit. |
 | `address` | string | Yes | Destination wallet address for the refund. |
-| `memo` | string | No | Destination [memo](/glossary#memodestination-tag) for the refund address. Without it, the refund goes to the address with no memo. |
+| `memo` | string | No | Destination [memo](/glossary#memo-destination-tag) for the refund address. Without it, the refund goes to the address with no memo. |
 
 The refund `address` must satisfy three constraints:
 
@@ -561,9 +563,15 @@ Two withdrawal endpoints are available:
 | `ticker` | string | Currency ticker (e.g., `BTC`, `ETH`) |
 | `amount` | string | Withdrawal amount |
 | `address` | string | Destination wallet address |
-| `uniqueId` | string | Unique transaction identifier — any unique string up to 255 characters per request. The endpoint does not validate the value as a UUID. |
+| `uniqueId` | string | Unique withdrawal identifier, any string up to 255 characters. Use one value per withdrawal, not per request, and store it before sending the request. The endpoint does not validate the value as a UUID. |
 
-**Optional parameters:** `network` (for a multi-network currency, send it on every withdrawal, with the value from the [Asset Status](/api-reference/market-data/asset-status-list) response; when `network` is omitted, the default for USDT is `ERC20`), `memo` (for currencies requiring a memo or destination tag).
+**Optional parameters:** `network` (for a multi-network currency, send it on every withdrawal, with the value from the [Asset Status](/api-reference/market-data/asset-status-list) response; when `network` is omitted, the default for USDT is `ERC20`), `memo` (send it whenever the receiving platform issued a memo or destination tag; mandatory for BABY and INIT).
+
+<Warning>
+  After a timeout or a `5xx` response, the withdrawal may already exist. Look up the stored `uniqueId` in the [deposit and withdrawal history](/api-reference/account-wallet/get-deposit-withdraw-history) before sending any new withdrawal request. A resend with a new `uniqueId` can pay the same withdrawal twice; see [Retry strategy by error type](/api-reference/rate-limits#retry-strategy-by-error-type).
+</Warning>
+
+While the account's withdrawal address allowlist is on, a withdrawal to an address that is not on the list is refused with HTTP `400` on field `address`. Addresses are added only on the website, so a payout to a new end-user address fails until the address is added there. See [Address allowlist](/api-reference/account-wallet/create-withdraw-request-with-specific-amount#address-allowlist).
 
 **Rate limit:** subject to platform-level rate limits — see [Rate Limits](/api-reference/rate-limits) for current enforced values.
 
@@ -675,41 +683,76 @@ flowchart TD
 
 ## Fee calculation
 
-Withdrawal fees combine a fixed component and a flexible (percentage-based) component.
+A withdrawal fee combines a fixed fee and a percentage-based [flex fee](/glossary#flex-fee). [`POST /api/v4/main-account/fee`](/api-reference/account-wallet/get-fees) returns the inputs for each currency in the `withdraw` object, as configured and with no calculation or rounding:
 
-**Fee model** (sourced from the deposit address endpoint response and the [Asset Status](/api-reference/market-data/asset-status-list) endpoint):
+- `percentFlex` — percentage rate of the flex fee
+- `minFlex` — minimum flex fee
+- `maxFlex` — maximum flex fee
+- `fixed` — fixed fee
 
-- `fixedFee` — flat fee charged regardless of amount
-- `flexFee` — percentage-based fee with floor and ceiling:
-  - `percent` — percentage rate
-  - `minFee` — minimum fee (floor)
-  - `maxFee` — maximum fee (ceiling)
+A value of `"0"` means the setting is disabled.
 
-**Fee calculation formula:**
+### Flex fee formulas
+
+The two withdrawal endpoints use different formulas.
+
+| | `/withdraw` | `/withdraw-pay` |
+|---|---|---|
+| Flex fee | `amount × percentFlex / 100` | `amount × percentFlex / (100 - percentFlex)` |
+| Receiver gets | `amount - fee` | `amount` |
+| Balance debited | `amount` | `amount + fee` |
+
+On `/withdraw-pay`, the percentage applies to the total debited sum, not to the amount the receiver gets: when no minimum, maximum, or fixed fee affects the result, `fee / (amount + fee)` equals `percentFlex / 100`.
+
+### Limits and fixed fee
+
+WhiteBIT calculates the percentage first, then clamps the result into the range from `minFlex` to `maxFlex`:
+
+- A result lower than or equal to `minFlex` becomes `minFlex`, exactly as stored.
+- A result greater than or equal to `maxFlex` becomes `maxFlex`, exactly as stored.
+- A limit of `"0"` does not apply.
+
+When a fixed fee is enabled for the same asset and direction, WhiteBIT adds `fixed` to the flex fee. `minFlex` and `maxFlex` limit the flex fee only, not the sum.
 
 ```text
-percentFee = amount * (percent / 100)
-flexComponent = clamp(percentFee, minFee, maxFee)
-totalFee = fixedFee + flexComponent
+flexFee  = clamp(percentage, minFlex, maxFlex)
+totalFee = flexFee + fixed
 ```
 
-If `maxFee` is `"0"`, no ceiling applies.
+### Precision
 
-**Worked example — BTC withdrawal of 0.5 BTC:**
+The flex fee calculation applies no rounding. The result is truncated toward zero at 18 decimal places, which equals rounding down for positive amounts. The asset precision does not apply to the fee: WhiteBIT stores and returns the fee with up to 18 decimal places.
+
+### Examples
+
+All flex examples use `percentFlex` of `1` and no fixed fee.
+
+| Case | `/withdraw` | `/withdraw-pay` |
+|---|---|---|
+| **`amount` 3, no limits** | | |
+| Fee | 0.030000000000000000 | 0.030303030303030303 |
+| Receiver gets | 2.97 | 3 |
+| Balance debited | 3 | 3.030303030303030303 |
+| **`amount` 3, `minFlex` 0.05** | | |
+| Fee | 0.05 | 0.05 |
+| Receiver gets | 2.95 | 3 |
+| Balance debited | 3 | 3.05 |
+| **`amount` 1000, `maxFlex` 5** | | |
+| Fee | 5 | 5 |
+| Receiver gets | 995 | 1000 |
+| Balance debited | 1000 | 1005 |
+
+The `/withdraw-pay` fee for `amount` 3 shows the truncation: 3 / 99 is cut at the 18th decimal place, and nothing is rounded up.
+
+**Fixed fee only — BTC withdrawal of 0.5 BTC** (`fixed` = `0.0004`, `percentFlex` = `0`):
 
 ```text
-fixedFee = 0.0004 BTC
-flexFee: percent = 0, minFee = 0, maxFee = 0
-percentFee = 0.5 * 0 = 0
-flexComponent = clamp(0, 0, 0) = 0
-totalFee = 0.0004 + 0 = 0.0004 BTC
-
-Using /withdraw:      Sender sends 0.5 BTC,    receiver gets 0.5 - 0.0004 = 0.4996 BTC
-Using /withdraw-pay:  Sender pays  0.5004 BTC,  receiver gets 0.5 BTC
+/withdraw:     sends 0.5 BTC,    gets 0.4996 BTC
+/withdraw-pay: sends 0.5004 BTC, gets 0.5 BTC
 ```
 
 <Note>
-  Fee parameters vary by currency and network. Query the Asset Status endpoint (`GET /api/v4/public/assets`) for current fee values.
+  Fee parameters vary by currency and network. Query `POST /api/v4/main-account/fee` for the account's current fee values. The public [Fee](/api-reference/market-data/fee) endpoint lists the fees per network, without account-specific settings.
 </Note>
 
 ## Required endpoints for withdrawals
@@ -733,13 +776,13 @@ Generate fiat deposit invoices and submit fiat withdrawals once institutional fi
 
 ## Prerequisites for fiat operations
 
-Fiat deposit and withdrawal operations require completion of institutional onboarding with approved fiat access. **This flow applies to the institutional partner's main account.** For sub-account fiat scope and constraints under Embedded Trading, see the [Embedded Trading integration guide](/guides/sub-account-integration).
+Fiat deposit and withdrawal operations require KYC verification of the account and completion of institutional onboarding with approved fiat access. **This flow applies to the institutional partner's main account.** For sub-account fiat scope and constraints under Embedded Trading, see the [Embedded Trading integration guide](/guides/sub-account-integration).
 
 <Warning>
   Fiat operations require completion of institutional onboarding including business verification (KYB) and fiat provider approval. See [Institutional Onboarding](/institutional/onboarding) for the full two-phase process. Fiat endpoints are not available until WhiteBIT explicitly approves fiat access.
 </Warning>
 
-The onboarding process has two phases: Phase 1 (crypto access via KYB) and Phase 2 (fiat access via fiat processing partner review). Fiat access is **not** automatic after KYB approval — a separate review process with the fiat processing partner is required.
+The onboarding process has two phases: Phase 1 (crypto access after KYC, KYB and a compliance review) and Phase 2 (fiat access via fiat processing partner review). Fiat access is **not** automatic after KYB approval — a separate review process with the fiat processing partner is required.
 
 ## Fiat deposit
 
@@ -948,7 +991,7 @@ The code lifecycle has two steps: create and apply.
 |-----------|------|-------------|
 | `passphrase` | string | Passphrase for protection (up to 25 characters, Latin letters, digits, and ASCII symbols). |
 | `description` | string | Description visible only to the creator (up to 280 characters). |
-| `async` | boolean | If `true`, the endpoint responds right after the code creation starts, without waiting until the code becomes active. If omitted or `false`, the endpoint waits for the code to become active and responds with `400` when the code does not become active in time. The `400` body carries the created code in `code`, and the created code can still become active later. Store the code, and do not treat this `400` as a failed creation. |
+| `async` | boolean | If `true`, the endpoint responds right after the code creation starts, without waiting until the code becomes active. If omitted or `false`, the endpoint waits for the code to become active and responds with `400` when the code does not become active in time. The `400` body carries the created code in `code`, and the created code can still become active later. Store the code, and do not treat this `400` as a failed creation. After a timeout or a `5xx` response, the code may already exist: see [Error codes](/platform/whitebit-codes#error-codes) before creating another one. |
 
 **Key response fields:** `code` — the generated WhiteBIT Code string to share with the redeemer; `message` — success message; `external_id` — external identifier.
 
@@ -1155,7 +1198,7 @@ Common synchronous rejections from `/convert/confirm` and the recovery for each:
 |------------|-------|----------|
 | `20` or `24` (HTTP `400`) | The quote expired before confirmation. Any later attempt on the same quote returns `24` | Request a new estimate and confirm within the quote window |
 | `37` | Insufficient Trade balance at confirm time — the platform re-checks the balance on confirm, and the balance can change within the quote window even when the estimate succeeded | Transfer the source currency to the Trade balance, or request a new estimate for a smaller amount |
-| `24` (HTTP `400`) under `errors.quoteId` | The quote was already used or does not exist — both cases return the same response | Request a new estimate. If an earlier confirm of the same quote returned `400` with code `0` or a `5xx`, look up the `quoteId` in [Convert History](/api-reference/convert/convert-history) first: code `24` can mean that confirm executed. A missing record leaves the outcome open |
+| `24` (HTTP `400`) under `errors.quoteId` | The quote was already used or does not exist — both cases return the same response | Request a new estimate. If an earlier confirm of the same quote got no response, or returned `400` with code `0` or a `5xx` other than a `503` with code `10012`, look up the `quoteId` in [Convert History](/api-reference/convert/convert-history) first: code `24` can mean that confirm executed. A missing record leaves the outcome open |
 
 <Note>
   Error text is not part of the contract and may change. Treat the HTTP status, the `code`, and the field name under `errors` as the stable contract.
@@ -1238,7 +1281,7 @@ The critical-path call is the estimate: the confirm step reuses the quote `id` f
   </Tab>
 </Tabs>
 
-For Go and PHP examples, see [SDKs](/sdks).
+For Go, PHP, TypeScript and Rust, see the official [SDKs](/sdks).
 
 ## Required endpoints for withdrawal with conversion
 

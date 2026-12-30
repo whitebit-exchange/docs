@@ -17,6 +17,7 @@ Mining account creation is API-only — no UI flow exists. The four steps below 
 
 - A WhiteBIT account with completed KYC ([register](https://whitebit.com/auth/register))
 - An API key with appropriate permissions ([create key](https://whitebit.com/settings/api))
+- Mining Pool access on the account. Without it, every authenticated Mining Pool endpoint returns `404` with an empty `message`
 - HMAC-SHA512 signing configured ([authentication guide](/api-reference/authentication))
 - `curl` and `jq` installed (for command-line examples)
 
@@ -33,6 +34,8 @@ Mining account creation is API-only — no UI flow exists. The four steps below 
     <Tabs>
       <Tab title="cURL">
         ```bash
+        # Body formatted for reading. Send it as compact JSON, and use the Base64
+        # encoding of that same string as X-TXC-PAYLOAD.
         curl -X POST {{restHost}}/api/v4/mining/accounts/create \
           -H "Content-Type: application/json" \
           -H "X-TXC-APIKEY: YOUR_API_KEY" \
@@ -79,7 +82,7 @@ Mining account creation is API-only — no UI flow exists. The four steps below 
       </Tab>
     </Tabs>
 
-    For Go and PHP examples, see [SDKs](/sdks).
+    For Go, PHP, TypeScript and Rust, see the official [SDKs](/sdks).
 
     **Required field:** `name` (unique across all mining accounts on WhiteBIT, including deleted accounts; 4 to 100 characters; Latin letters, digits and underscores only). A name that is already taken returns HTTP `422`. **Optional:** `referralCode`.
 
@@ -269,4 +272,4 @@ After connecting mining hardware to the stratum URL from Step 2, hashrate data a
   </Card>
 </CardGroup>
 
-For Go and PHP examples, see [SDKs](/sdks).
+For Go, PHP, TypeScript and Rust, see the official [SDKs](/sdks).

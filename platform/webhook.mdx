@@ -277,6 +277,8 @@ Performed when a deposit is canceled with status 4. A deposit canceled with stat
 }
 ```
 
+In a deposit webhook, `ticker` can name one network of a currency, as `USDT_ETH` does in the examples above. [Main balance](/api-reference/account-wallet/main-balance) and [Transfer between balances](/api-reference/account-wallet/transfer-between-balances) refuse such a ticker, so send the currency ticker to both endpoints, for example `USDT`.
+
 #### Travel Rule deposit statuses (EEA)
 
 For EEA users, an inbound deposit may be frozen pending Travel Rule verification, and the deposit carries a Travel Rule status code (see [Deposit and withdrawal status codes](#deposit-and-withdrawal-status-codes)). There is currently no webhook for these transitions, so track status changes via the [deposit/withdraw history](/api-reference/account-wallet/get-deposit-withdraw-history). When the Travel Rule API is enabled for the account, submit the deposit originator data via [Submit deposit originator data](/api-reference/travel-rule/submit-deposit-verification) (`POST /api/v4/travel-rule/deposit/verification`); otherwise the deposit is verified manually at whitebit.com. Funds are credited only after successful verification.

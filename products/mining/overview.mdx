@@ -23,7 +23,7 @@ Manage Bitcoin mining operations via API -- from account creation to hashrate mo
 
 The Mining Pool API covers the full mining operations lifecycle.
 
-- **Mining account creation** -- create and manage multiple mining accounts via `POST /api/v4/mining/accounts/create`. Each account name must be unique (alphanumeric + underscores).
+- **Mining account creation** -- create and manage multiple mining accounts via `POST /api/v4/mining/accounts/create`. Each account name must be unique across all mining accounts on WhiteBIT, including deleted accounts (4 to 100 characters; Latin letters, digits and underscores).
 - **Hashrate monitoring** -- track hashrate performance per account and per individual worker. Historical hashrate data available via `POST /api/v4/mining/hashrate` with configurable intervals (5m, 1h, 24h).
 - **Rewards tracking** -- view mining rewards received per account via `POST /api/v4/mining/rewards`.
 - **Worker management** -- list online workers by name, monitor individual worker hashrate performance.
@@ -50,6 +50,7 @@ The WhiteBIT platform brands the mining pool as **WhitePool**. Stratum connectio
 
 - **11 endpoints** (all `POST`, all authenticated)
 - **Endpoint groups:** accounts (2), rewards (1), hashrate (1), payout (2), miners/workers (3), watcher links (2)
+- **Availability:** an account without Mining Pool access receives `404` with an empty `message` on these endpoints
 - **Authentication:** HMAC-SHA512 ([guide](/api-reference/authentication))
 - **Rate limits:** 1000 requests per 10 seconds per endpoint ([details](/api-reference/rate-limits))
 - **Mining protocol:** Stratum (connection details returned by `POST /api/v4/mining/miners/info`)

@@ -392,11 +392,11 @@ paths:
                     errors:
                       ticker: ["Currency is not depositable"]
         "451":
-          description: The currency is unavailable for the jurisdiction of the account.
+          description: "The asset is restricted in the country of the account. The body has `errors.error` only. See [Regional asset restriction](/api-reference/rate-limits#regional-asset-restriction)."
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/RegionalRestrictionError"
               example:
                 errors:
                   error:
@@ -787,11 +787,11 @@ paths:
                 code: 10
                 message: Failed to generate deposit url
         "451":
-          description: The currency is unavailable for the jurisdiction of the account.
+          description: "The asset is restricted in the country of the account. The body has `errors.error` only. See [Regional asset restriction](/api-reference/rate-limits#regional-asset-restriction)."
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/RegionalRestrictionError"
               example:
                 errors:
                   error:
@@ -986,11 +986,11 @@ paths:
           description: |
             Another registration request from the same account is in progress. The endpoint processes registration requests from the same account one at a time: a concurrent request waits until the earlier request completes and fails with `423` only if the wait period runs out. Retry after the earlier request completes.
         "451":
-          description: The currency is unavailable for the jurisdiction of the account.
+          description: "The asset is restricted in the country of the account. The body has `errors.error` only. See [Regional asset restriction](/api-reference/rate-limits#regional-asset-restriction)."
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/FiatDepositError"
+                $ref: "#/components/schemas/RegionalRestrictionError"
               example:
                 errors:
                   error:
@@ -1186,11 +1186,11 @@ paths:
         "429":
           description: "Rate limit exceeded. Retry with exponential backoff; see [Rate limits](/api-reference/rate-limits)."
         "451":
-          description: The currency is unavailable for the jurisdiction of the account.
+          description: "The asset is restricted in the country of the account. The body has `errors.error` only. See [Regional asset restriction](/api-reference/rate-limits#regional-asset-restriction)."
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/FiatDepositError"
+                $ref: "#/components/schemas/RegionalRestrictionError"
               example:
                 errors:
                   error:
@@ -1471,11 +1471,11 @@ paths:
           description: |
             Another deposit request from the same account is in progress. The endpoint processes deposit requests from the same account one at a time: a concurrent request waits until the earlier request completes and fails with `423` only if the wait period runs out. Retry after the earlier request completes.
         "451":
-          description: The currency is unavailable for the jurisdiction of the account.
+          description: "The asset is restricted in the country of the account. The body has `errors.error` only. See [Regional asset restriction](/api-reference/rate-limits#regional-asset-restriction)."
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/FiatDepositError"
+                $ref: "#/components/schemas/RegionalRestrictionError"
               example:
                 errors:
                   error:
@@ -2002,6 +2002,10 @@ paths:
       description: |
         The endpoint creates withdraw for the specified ticker.
 
+        **Fee formula:** `flex fee = amount × percentFlex / 100`
+
+        The receiver gets `amount − fee`, and the balance decreases by `amount`. For minimum and maximum limits, the fixed fee, and precision, see [Fee calculation](/guides/payment-integration#fee-calculation).
+
         <Note>
         A withdrawal created with a [sub-account](/glossary#sub-account) API key does not settle immediately: the transaction enters `unconfirmed_by_main_account` status and waits, with no webhook and no expiry, until the main account approves it. List the pending withdrawals with [`POST /api/v4/sub-account/withdraw/unconfirmed-list`](/api-reference/sub-accounts/list-unconfirmed-sub-account-withdrawals) and approve each one by transaction id with [`POST /api/v4/sub-account/withdraw/confirm`](/api-reference/sub-accounts/confirm-sub-account-withdrawal). After confirmation, the withdrawal follows the standard path, and the first webhook event is `withdraw.unconfirmed` (status 5).
         </Note>
@@ -2073,7 +2077,7 @@ paths:
                 network:
                   type: string
                   description: |
-                    Cryptocurrency network. Available for multi network currencies. Example: OMNI
+                    Cryptocurrency network. Available for multi network currencies. Example: TRC20
 
                     ⚠️ Currency network should be taken from [Asset Status endpoint](/public/http-v4/asset-status-list) response. Default for USDT is ERC20
                   example: ERC20
@@ -2509,6 +2513,13 @@ paths:
                     message: "Validation failed"
                     errors:
                       uniqueId: ["The unique id has already been taken."]
+                addressNotInAllowlist:
+                  summary: "Address is not on the withdrawal allowlist"
+                  value:
+                    code: 0
+                    message: "Validation failed"
+                    errors:
+                      address: ["The address is missing in your allowlist."]
                 accountVerification:
                   summary: "Account must be verified for fiat currencies"
                   value:
@@ -2628,6 +2639,21 @@ paths:
                     message: "Inner validation failed"
                     errors:
                       address: ["You cant use this address for withdraw"]
+        "451":
+          description: |
+            The asset is restricted in the country of the account. The body has `errors.error` only, with no `code` or `message`. See [Regional asset restriction](/api-reference/rate-limits#regional-asset-restriction).
+
+            The check runs during request validation, before the balance and address checks, and no transaction record is created.
+
+            The endpoint never returns the region codes `10006`–`10010`. REST order placement can return `10006`; see [Order placement error 10006](/api-reference/rate-limits#order-placement-error-10006).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegionalRestrictionError"
+              example:
+                errors:
+                  error:
+                    - Unfortunately, this asset is unavailable in your country
         "412":
           description: |
             Two-Factor Authentication (2FA) is required for this action but is not enabled on
@@ -2667,6 +2693,12 @@ paths:
         **Example:**
         - When creating a base withdraw with amount = 100 USD, the receiver receives 100 USD minus the [fee](/glossary#fee), and the balance decreases by 100 USD.
         - When using this endpoint with amount = 100 USD, the receiver receives 100 USD, and the balance decreases by 100 USD plus the [fee](/glossary#fee).
+
+        **Fee formula:** `flex fee = amount × percentFlex / (100 − percentFlex)`
+
+        The receiver gets exactly `amount`, and the balance decreases by `amount + fee`. When no minimum, maximum, or fixed fee affects the result, `fee / (amount + fee)` equals `percentFlex / 100`: the percentage applies to the total debited sum.
+
+        For minimum and maximum limits, the fixed fee, and precision, see [Fee calculation](/guides/payment-integration#fee-calculation).
 
         <Warning>
         Rate limit: 1000 requests/10 sec.
@@ -2742,6 +2774,13 @@ paths:
                     message: "Validation failed"
                     errors:
                       uniqueId: ["The unique id has already been taken."]
+                addressNotInAllowlist:
+                  summary: "Address is not on the withdrawal allowlist"
+                  value:
+                    code: 0
+                    message: "Validation failed"
+                    errors:
+                      address: ["The address is missing in your allowlist."]
         "422":
           description: |
             Inner validation failed. This endpoint shares the validation pipeline of
@@ -2797,6 +2836,21 @@ paths:
                     message: "Inner validation failed"
                     errors:
                       address: ["You cant use this address for withdraw"]
+        "451":
+          description: |
+            The asset is restricted in the country of the account. The body has `errors.error` only, with no `code` or `message`. See [Regional asset restriction](/api-reference/rate-limits#regional-asset-restriction).
+
+            The check runs during request validation, before the balance and address checks, and no transaction record is created.
+
+            The endpoint never returns the region codes `10006`–`10010`. REST order placement can return `10006`; see [Order placement error 10006](/api-reference/rate-limits#order-placement-error-10006).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegionalRestrictionError"
+              example:
+                errors:
+                  error:
+                    - Unfortunately, this asset is unavailable in your country
         "412":
           description: |
             Two-Factor Authentication (2FA) is required for this action but is not enabled on
@@ -3071,7 +3125,7 @@ paths:
                   example: 1594297865000
             examples:
               usingMethod:
-                summary: "Using method field (deprecated)"
+                summary: "Using the older method field"
                 value:
                   ticker: "XLM"
                   amount: "0.9"
@@ -3676,7 +3730,7 @@ paths:
                 network:
                   type: string
                   description: |
-                    Currency's network (for multinetwork currencies). Example: OMNI or TRC20 or ERC20. For USDT default network is ERC20(ETH).
+                    Currency's network (for multinetwork currencies). Example: TRC20 or ERC20. For USDT default network is ERC20(ETH).
                   example: ERC20
                 type:
                   type: string
@@ -3863,7 +3917,15 @@ paths:
         "404":
           description: Deposits are not enabled for the account. The body has an empty `message` and `code` `0`.
         "451":
-          description: The currency is unavailable for the jurisdiction of the account.
+          description: "The asset is restricted in the country of the account. The body has `errors.error` only. See [Regional asset restriction](/api-reference/rate-limits#regional-asset-restriction)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegionalRestrictionError"
+              example:
+                errors:
+                  error:
+                    - Unfortunately, this asset is unavailable in your country
         "500":
           description: |
             The request failed on the platform side. After this response, the address may already exist; see the warning above.
@@ -4056,11 +4118,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorInner"
         "451":
-          description: The currency is not available for the account because of legal restrictions. The body contains `errors.error` with the message.
+          description: "The asset is restricted in the country of the account. The body has `errors.error` only. See [Regional asset restriction](/api-reference/rate-limits#regional-asset-restriction)."
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorInner"
+                $ref: "#/components/schemas/RegionalRestrictionError"
 
   /api/v4/main-account/codes/apply:
     post:
@@ -4192,11 +4254,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorInner"
         "451":
-          description: The currency of the code is not available for the account because of legal restrictions. The body contains `errors.error` with the message.
+          description: "The currency of the code is restricted in the country of the account. The body has `errors.error` only. See [Regional asset restriction](/api-reference/rate-limits#regional-asset-restriction)."
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorInner"
+                $ref: "#/components/schemas/RegionalRestrictionError"
 
   /api/v4/main-account/codes/my:
     post:
@@ -5180,8 +5242,6 @@ paths:
       description: |
         The endpoint returns flex investment plan configurations with active status, filtered by the authenticated user's region and plan visibility. Results include public plans and private plans assigned to the account.
 
-        Available after September 22, 2025.
-
         <Note>
         With a sub-account's API key (`type: 2`), the Crypto Lending endpoints operate on that sub-account's own Main balance. Lending is not enabled on sub-accounts by default and is enabled per sub-account on request; see [YaaS integration](/guides/yaas-integration#prerequisites).
         </Note>
@@ -5593,7 +5653,7 @@ paths:
       description: |
         Retrieve investment earnings history (ONLY DAILY_EARNING operations), sorted by creation time, newest first. The filters `investment` and `transaction` with an unknown ID return an empty `data` array. The request is rejected when `dateFrom` is later than `dateTo`.
 
-        **Note:** The endpoint automatically filters to show ONLY DAILY_EARNING operations (type 4).
+        **Note:** The endpoint returns only daily earnings (`DAILY_EARNING`), so the records carry no `actionType` field.
 
         <Note>
         With a sub-account's API key (`type: 2`), the Crypto Lending endpoints operate on that sub-account's own Main balance. Lending is not enabled on sub-accounts by default and is enabled per sub-account on request; see [YaaS integration](/guides/yaas-integration#prerequisites).
@@ -6296,6 +6356,8 @@ paths:
         Returns an array of objects containing deposit/withdrawal [fees](/glossary#fee) for the corresponding currencies.
         Zero value in amount fields means that the setting is disabled.
 
+        The endpoint returns `percentFlex`, `minFlex`, `maxFlex`, and `fixed` as configured, with no calculation or rounding. The values plug directly into the formulas in [Fee calculation](/guides/payment-integration#fee-calculation).
+
         The endpoint takes no input beyond the signed request envelope and returns the fee schedule for the currencies available in the account's region, sorted by ticker, with the account's personal fee settings applied. It can return only the [common authentication errors](/api-reference/authentication).
 
         <Warning>
@@ -6681,7 +6743,7 @@ paths:
 
         A sub-account created with `email` has `status` `unconfirmed` until the end user sets a password from the invitation email, then `active`; until then `userId` is `null`. The invitation link expires after three days and can be re-sent via the web version only, not through the API, so the sub-account stays `unconfirmed` until the end user uses a valid link. A sub-account created without an email (`shareKyc: true`) is `active` from the first call. The invitation flow is described in the notes of [Create Sub-Account](/api-reference/sub-accounts/create-sub-account).
 
-        While `status` is `unconfirmed`, sub-account balances, transfers and transfer history return `422` with "Account is not confirmed", and [Edit Sub-Account](/api-reference/sub-accounts/edit-sub-account) is refused. Poll this endpoint for `active` before editing the sub-account's permissions, creating its API key or requesting its KYC URL.
+        While `status` is `unconfirmed`, sub-account balances, transfers and transfer history return `422` with "Account is not confirmed", and [Edit Sub-Account](/api-reference/sub-accounts/edit-sub-account) is refused. Poll this endpoint for `active` before editing the sub-account's permissions, creating its API key or requesting its KYC URL. A sub-account created with an email that already belongs to a WhiteBIT account never becomes `active`: delete it and create the sub-account with a different email.
 
         No endpoint returns `depositsEnabled` or `withdrawsEnabled`: `permissions` in responses holds only `spotEnabled` and `collateralEnabled`, although WhiteBIT applies both flags. The two flags are a separate permission, not a standard sub-account attribute, and no change to the responses is planned. The partner's own configuration is the source of truth for the flag values.
 
@@ -10055,6 +10117,24 @@ components:
             items:
               type: string
 
+    RegionalRestrictionError:
+      type: object
+      description: Error body of the regional asset restriction. The body has no `code` and no `message`.
+      required:
+        - errors
+      properties:
+        errors:
+          type: object
+          required:
+            - error
+          properties:
+            error:
+              type: array
+              description: Localized message text
+              items:
+                type: string
+              example: ["Unfortunately, this asset is unavailable in your country"]
+
     WithdrawError:
       type: object
       description: Error response of the withdraw endpoints.
@@ -10298,7 +10378,7 @@ components:
           example: "ETH"
         amount:
           type: string
-          description: "Withdraw amount (including [fee](/glossary#fee)). To add the fee to the specified amount, use the /main-account/withdraw-pay request"
+          description: "Withdraw amount, not including [fee](/glossary#fee) (fee charged on top). The receiver gets exactly the specified amount."
           example: "0.9"
         address:
           type: string
@@ -10318,7 +10398,7 @@ components:
           example: "VISAMASTER"
         network:
           type: string
-          description: "Cryptocurrency network. Available for [multinetwork](/glossary#multinetwork) currencies. Example: OMNI ⚠️ Currency network should be taken from [Asset Status endpoint](/public/http-v4/asset-status-list) response. Default for USDT is ERC20"
+          description: "Cryptocurrency network. Available for [multinetwork](/glossary#multinetwork) currencies. Example: TRC20 ⚠️ Currency network should be taken from [Asset Status endpoint](/public/http-v4/asset-status-list) response. Default for USDT is ERC20"
           example: "ERC20"
         partialEnable:
           type: boolean

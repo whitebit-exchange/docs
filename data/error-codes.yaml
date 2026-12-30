@@ -34,14 +34,14 @@ errorCodes:
   - code: 10
     httpStatus: 422
     meaning: "Not enough balance"
-    action: "Check the available balance before placing the order. Market and stop-market buy orders answer code 37 instead"
+    action: "Check the available balance before placing the order. On a market or stop-market buy order, handle code 10 and code 37 with `errors.amount` the same way"
   - code: 20
     httpStatus: 422
     meaning: "Amount held back by a deposit awaiting full network confirmation"
     action: "Returned on the `amount` field by withdrawals, by WhiteBIT code creation and by transfers from a sub-account to its main account. Wait for the deposit to confirm (status 3 or 7), or send a smaller amount: for a withdrawal, check `POST /api/v4/main-account/withdrawable-balance`; for a sub-account transfer, send at most `main_balance` minus `pending_deposit_amount` from `POST /api/v4/main-account/balance` (sub-account key, with that URL switched on for the key)"
   - code: 37
     httpStatus: 422
-    meaning: "IOC and post-only conflict, or not enough balance for a market or stop-market buy order"
+    meaning: "IOC and post-only conflict or, coming soon, not enough balance for a market or stop-market buy order"
     action: "`ioc: true` and `postOnly: true` cannot be used together. On a market or stop-market buy order, `errors.amount` reports the balance: check the available balance before placing the order"
   - code: 51
     httpStatus: 422
@@ -49,7 +49,7 @@ errorCodes:
     action: "Skip the market and check its status before placing orders there again"
   - code: 10012
     httpStatus: 503
-    meaning: "The request was not sent"
+    meaning: "Coming soon: the request was not sent"
     action: "The API did not execute the request. Resend the request with a new nonce after a short delay"
 
 authErrors:
@@ -77,12 +77,15 @@ authErrors:
   - message: "This action is unauthorized. Enable your key in API settings."
     cause: "HTTP 412, code 2. The API key is switched off: it was disabled in API settings, deactivated after 14 days of inactivity, or switched off by an earlier request from a non-listed IP address (401, code 3). Every request with the key fails, from any IP address, including a listed one"
     resolution: "Re-enable the key in API settings on the website. After the 14-day deactivation, Reset Sub-Account API Key also switches a sub-account key back on. If the logs show a 401 with code 3 before the first 412, fix the IP whitelist before re-enabling the key"
-  - message: "You don't have permission to use this endpoint."
+  - message: "You don't have permission to use this endpoint. Please contact support for more details"
     cause: "The account has no access to the endpoint, or to the currency or provider in the request. HTTP 403, code 0, on the fiat deposit, Create new address and Crypto Lending endpoints. HTTP 400, code 0, on POST /api/v4/main-account/withdraw and /withdraw-pay with a fiat ticker: the account has no fiat withdrawal access over the API for the currency"
     resolution: "Request the access through the account manager or, for Crypto Lending, through the institutional services form. API key settings do not grant it. An API key without access to an endpoint returns a different error: HTTP 401, code 4, This API Key is not authorized to perform this action."
   - message: "Invalid rawPayload."
-    cause: "HTTP 400, code 9. X-TXC-PAYLOAD does not decode to the request body serialized as compact JSON (no whitespace)"
-    resolution: "Serialize the request body as compact JSON and send the base64 encoding of that same string as X-TXC-PAYLOAD"
+    cause: "HTTP 400, code 9. X-TXC-PAYLOAD does not decode to the request body serialized as compact JSON (no whitespace, no escaped forward slashes)"
+    resolution: "Serialize the request body as compact JSON and send the base64 encoding of that same string as X-TXC-PAYLOAD. In PHP, call json_encode with JSON_UNESCAPED_SLASHES"
+  - message: "This action is unauthorized."
+    cause: "HTTP 401, code 0. The X-TXC-APIKEY value does not match an API key. A request without the X-TXC-APIKEY header also returns HTTP 401, with this message or with an empty JSON object, depending on the region"
+    resolution: "Send the X-TXC-APIKEY header with the public API key exactly as shown in API settings"
   - message: "Unauthorized request."
     cause: "Request signed incorrectly"
     resolution: "Verify the signature creation process"
@@ -94,18 +97,18 @@ authErrors:
     resolution: "Send the nonce as a number, such as the current Unix time in milliseconds"
   - message: "Invalid nonceWindow."
     cause: "nonceWindow is not a boolean"
-    resolution: "Set nonceWindow to `true` or `false`"
+    resolution: "Set nonceWindow to true or false"
   - message: "Request not provided."
     cause: "HTTP 400, code 7. Missing request path in body"
     resolution: "Include the request path in all requests"
   - message: "Invalid request in body."
     cause: "HTTP 400, code 8. The request path in the body does not match the endpoint URL"
-    resolution: "Set request to the path of the endpoint called, for example `/api/v4/trade-account/balance`"
+    resolution: "Set request to the path of the endpoint called, for example /api/v4/trade-account/balance"
   - message: "This user is blocked"
     cause: "HTTP 401, code 1. Using a sub-account key while the sub-account or its main account is blocked"
     resolution: "Do not retry the request. See Block Sub-Account in the API reference"
   - message: "The request was not sent. Please retry."
-    cause: "HTTP 503, code 10012. A temporary failure prevented the API from loading the account behind the API key, so the API did not execute the request"
+    cause: "Coming soon: HTTP 503, code 10012. A temporary failure prevented the API from loading the account behind the API key, so the API did not execute the request"
     resolution: "Resend the request with a new nonce after a short delay"
 
 depositStatusCodes:
@@ -122,7 +125,7 @@ retryStrategies:
     strategy: "Exponential backoff: start at 1s, double on each retry, cap at 30s. Add jitter to avoid thundering herd."
   - errorType: "Nonce error (429 with a nonce error message)"
     retry: true
-    strategy: "Resend at once with a new, higher nonce. Do not back off."
+    strategy: "Resend at once with a new, higher nonce. Do not back off. If the resends are refused too, stop and check the clock and any other process that uses the same key."
   - errorType: "Authentication error"
     retry: false
     strategy: "Fix the root cause: check API key validity, signature computation, and header names."
@@ -135,13 +138,13 @@ retryStrategies:
   - errorType: "Server error (5xx) on a read-only request"
     retry: true
     strategy: "Exponential backoff. If persistent, check platform status."
-  - errorType: "503 with code 10012 (request not sent)"
+  - errorType: "503 with code 10012 (request not sent, coming soon)"
     retry: true
-    strategy: "The API did not execute the request, on order creation included. Resend the request with a new nonce after a short delay."
+    strategy: "The API did not execute the request, on order creation included. Resend the request with a new nonce after a short delay, and stop after a few attempts."
   - errorType: "Timeout or server error on order creation"
     retry: false
     strategy: "The exchange may have placed the order. Look the order up by its `clientOrderId` and resend only as described in Order lookup after a lost response on the Client Order ID page."
-  - errorType: "Server error or confirm code 0 on a conversion"
+  - errorType: "Timeout, server error or confirm code 0 on a conversion"
     retry: false
     strategy: "The conversion may have executed. Follow Results and retries on the Convert page before converting again."
   - errorType: "Timeout or server error on a transfer between balances"
@@ -153,3 +156,6 @@ retryStrategies:
   - errorType: "Timeout or server error on a withdrawal"
     retry: false
     strategy: "Look up the stored unique withdrawal ID in the deposit and withdrawal history before sending any new withdrawal request."
+  - errorType: "Timeout or server error on WhiteBIT code creation"
+    retry: false
+    strategy: "The code may already exist and hold the amount. Look for it in Get account codes before creating another one."

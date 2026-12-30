@@ -559,6 +559,10 @@ paths:
       description: |
         The endpoint creates multiple collateral [limit orders](/glossary#limit-order) in a single request. Each order in the `orders` array is validated and processed individually. The `stopOnFail` parameter controls whether processing stops at the first failure or continues through all orders. The response array contains a result or error object for each processed order, in the same order as the request. Every item of `orders` must be a JSON object: a request with any other item returns HTTP 422 and places no order.
 
+        <Note>
+        Coming soon: response items in request order, the HTTP 422 for an item that is not a JSON object, and, with `stopOnFail` set to `true`, orders placed one at a time, the failed order as the last item, and the 10-second limit. Until the release, set a `clientOrderId` on every order and match each successful item by it. A failed item carries no order identifier.
+        </Note>
+
         **Price and amount steps:** from September 18, 2026, the `price` of each order and any attached `stopLoss` or `takeProfit` price must be multiples of the market `tickSize`, and its `amount` a multiple of `stepSize`. See [Price and amount steps](/concepts/markets#price-and-amount-steps).
 
         <Warning>
@@ -724,7 +728,7 @@ paths:
                   positionSide: LONG
                   rpi: true
                   reduceOnly: false
-              stopOnFail: true
+              stopOnFail: false
               request: "{{request}}"
               nonce: 1594297865000
       responses:
@@ -4396,7 +4400,7 @@ paths:
         An expired quote returns `400` with code `20` or `24`; once a confirm has failed as expired, any later attempt returns code `24`. A quote that does not exist and a quote that was already confirmed both return `400` with code `24`. The `id` returned by [Convert Auto Confirm](/api-reference/convert/convert-auto-confirm) belongs to an already executed conversion, so passing the `id` as `quoteId` also returns `400` with code `24`. The endpoint re-checks the trade balance at confirm time and can fail with code `37` even when the estimate succeeded, because the balance can change within the quote window.
 
         <Note>
-        A quote that was already confirmed and a quote that does not exist return the same response: `400` with code `24` under `errors.quoteId`. In both cases, request a new estimate. If an earlier confirm of the same quote returned `400` with code `0` or a `5xx`, look up the `quoteId` in [Convert History](/api-reference/convert/convert-history) first: code `24` can mean that confirm executed.
+        A quote that was already confirmed and a quote that does not exist return the same response: `400` with code `24` under `errors.quoteId`. In both cases, request a new estimate. If an earlier confirm of the same quote got no response, or returned `400` with code `0` or a `5xx` other than a `503` with code `10012`, look up the `quoteId` in [Convert History](/api-reference/convert/convert-history) first: code `24` can mean that confirm executed.
         </Note>
 
         <Note>
@@ -4404,7 +4408,7 @@ paths:
         </Note>
 
         <Warning>
-        After a `400` with code `0` or any `5xx`, the conversion may have executed. Look up the `quoteId` in [Convert History](/api-reference/convert/convert-history) before converting the same funds again; a record means the conversion executed. A missing record does not prove that the conversion failed: the record can take a short time to appear, with no guaranteed window, so treat the outcome as open and look the `quoteId` up again.
+        After a timeout, a `400` with code `0` or any `5xx` other than a `503` with code `10012`, the conversion may have executed. Look up the `quoteId` in [Convert History](/api-reference/convert/convert-history) before converting the same funds again; a record means the conversion executed. A missing record does not prove that the conversion failed: the record can take a short time to appear, with no guaranteed window, so treat the outcome as open and look the `quoteId` up again.
         </Warning>
 
         <Warning>
@@ -5217,7 +5221,7 @@ paths:
       summary: Trading Balance
       operationId: tradeAccountBalance
       description: |
-        The endpoint retrieves the [trade balance](/glossary#balance-spotbalance-trade) by currency [ticker](/glossary#ticker) or all balances. When the `ticker` parameter is provided, the response contains a single currency entry. When omitted, the response contains all currencies with non-zero balances. Each entry includes the `available` balance (funds ready to trade) and the `freeze` balance (funds locked in open orders).
+        The endpoint retrieves the [trade balance](/glossary#balance-spot-balance-trade) by currency [ticker](/glossary#ticker) or all balances. When the `ticker` parameter is provided, the response contains a single currency entry. When omitted, the response contains all currencies with non-zero balances. Each entry includes the `available` balance (funds ready to trade) and the `freeze` balance (funds locked in open orders).
 
         <Warning>
         Rate limit: 12000 requests/10 sec.
@@ -5587,10 +5591,11 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '503':
           description: |
-            The trading engine is unreachable or timed out.
+            Service temporarily unavailable
 
             Error codes:
             - `0` - engine unreachable or timed out (message: `Server busy.`)
+            - `10012` - coming soon: the API did not execute the request. Resend it with a new nonce; see [HTTP status codes](/api-reference/rate-limits#http-status-codes)
           content:
             application/json:
               schema:
@@ -5602,6 +5607,10 @@ paths:
       operationId: createBulkLimitOrder
       description: |
         The endpoint creates bulk [limit trading orders](/glossary#limit-order). Each order in the batch follows the same validation rules as a single limit order. The `stopOnFail` parameter controls whether processing stops at the first failure or continues through all orders. The response contains a result-or-error pair for each processed order, in the same order as the request. Every item of `orders` must be a JSON object: a request with any other item returns HTTP 422 and places no order.
+
+        <Note>
+        Coming soon: response items in request order, the HTTP 422 for an item that is not a JSON object, and, with `stopOnFail` set to `true`, orders placed one at a time, the failed order as the last item, and the 10-second limit. Until the release, set a `clientOrderId` on every order and match each successful item by it. A failed item carries no order identifier.
+        </Note>
 
         **Price and amount steps:** from September 18, 2026, the `price` of each order must be a multiple of the market `tickSize` and its `amount` a multiple of `stepSize`. See [Price and amount steps](/concepts/markets#price-and-amount-steps).
 
@@ -5872,6 +5881,9 @@ paths:
         **Amount step:** from September 18, 2026, `amount` on a sell order must be a multiple of the market `stepSize`. A buy order carries the quote-currency total in `amount`, so the step does not apply to it. See [Price and amount steps](/concepts/markets#price-and-amount-steps).
 
         **Buy orders and the available balance:**
+
+        Coming soon: the rules in this list. Until the release, a buy that the matching engine rejects for insufficient balance returns code `10`.
+
         - A buy `amount` with at most `moneyPrec` decimal places goes to the matching engine as sent, with no balance check first, so a buy for the whole available quote balance is placed for the full amount.
         - When the matching engine rejects a buy for insufficient balance and `amount` equals the available balance, the endpoint resends the order once with `amount / (1 + taker fee)`, truncated to `moneyPrec` decimal places, where the taker fee is the account's taker fee for the market. A `200` response then carries the smaller amount.
         - A buy `amount` with more decimal places than `moneyPrec` is compared with the available balance before the order is sent. An `amount` equal to the balance goes to the matching engine reduced by the taker fee in the same way. An `amount` above the balance returns `422` with code `37`, and an `amount` below the balance returns `422` with code `32`.
@@ -5959,14 +5971,6 @@ paths:
                     errors:
                       market:
                       - Market field should not be empty string.
-                amount32_2:
-                  summary: "Not enough balance"
-                  value:
-                    code: 32
-                    message: Validation failed
-                    errors:
-                      amount:
-                      - Not enough balance.
                 amount32_3:
                   summary: "Given amount is less than min amount 0.001"
                   value:
@@ -5997,9 +6001,9 @@ paths:
             Request validation failed
 
             Error codes:
-            - `10` - insufficient balance for a sell order
+            - `10` - insufficient balance for a sell order and, until the release of the rules above, for a buy order
             - `32` - amount validation failed
-            - `37` - insufficient balance for a buy order
+            - `37` - coming soon: insufficient balance for a buy order
             - `10006` - the trading region of the account could not be verified or is not supported. It is the same error as `10006` on WebSocket, which returns the message `region is unknown or not supported`, and it is separate from the regional refusals `10007`–`10010`. The check can fail temporarily on the platform side: retry a few times after a short delay with exponential backoff, and contact support if the error persists. Do not treat the account or the API key as invalid. Order placement only. See [Order placement error 10006](/api-reference/rate-limits#order-placement-error-10006)
           content:
             application/json:
@@ -6026,7 +6030,7 @@ paths:
           description: |
             Service temporarily unavailable
 
-            Code `10012` on a buy order: the endpoint could not read the available balance, either after the matching engine rejected the order for insufficient balance or before sending an `amount` with more decimal places than `moneyPrec`. No order was placed. Resend the request with a new nonce. Code `10012` can also come from authentication on any private endpoint; see [HTTP status codes](/api-reference/rate-limits#http-status-codes).
+            Coming soon: code `10012` on a buy order. The endpoint could not read the available balance, either after the matching engine rejected the order for insufficient balance or before sending an `amount` with more decimal places than `moneyPrec`. No order was placed. Resend the request with a new nonce. Also coming soon: code `10012` from authentication on any private endpoint; see [HTTP status codes](/api-reference/rate-limits#http-status-codes).
           content:
             application/json:
               schema:
@@ -6352,6 +6356,9 @@ paths:
         **Price and amount steps:** from September 18, 2026, `activation_price` must be a multiple of the market `tickSize` on both sides. `amount` on a sell order must be a multiple of `stepSize`; a buy order carries the quote-currency total in `amount`, so the step does not apply to it. See [Price and amount steps](/concepts/markets#price-and-amount-steps).
 
         **Buy orders and the available balance:**
+
+        Coming soon: the rules in this list. Until the release, a buy that the matching engine rejects for insufficient balance returns code `10`.
+
         - A buy `amount` with at most `moneyPrec` decimal places goes to the matching engine as sent, with no balance check first, so a buy for the whole available quote balance is placed for the full amount.
         - When the matching engine rejects a buy for insufficient balance and `amount` equals the available balance, the endpoint resends the order once with `amount / (1 + taker fee)`, truncated to `moneyPrec` decimal places. A `200` response then carries the smaller amount.
         - A buy `amount` with more decimal places than `moneyPrec` is compared with the available balance before the order is sent: equal to the balance, the order goes out reduced by the taker fee; above the balance, the endpoint returns `422` with code `37`; below the balance, `422` with code `32`.
@@ -6386,12 +6393,12 @@ paths:
             Inner validation failed
 
             Error codes:
-            - `10` - insufficient balance for a sell order
+            - `10` - insufficient balance for a sell order and, until the release of the rules above, for a buy order
             - `30` - default validation error code
             - `31` - market validation failed
             - `32` - amount validation failed
             - `36` - clientOrderId validation failed
-            - `37` - insufficient balance for a buy order
+            - `37` - coming soon: insufficient balance for a buy order
             - `10006` - the trading region of the account could not be verified or is not supported. It is the same error as `10006` on WebSocket, which returns the message `region is unknown or not supported`, and it is separate from the regional refusals `10007`–`10010`. The check can fail temporarily on the platform side: retry a few times after a short delay with exponential backoff, and contact support if the error persists. Do not treat the account or the API key as invalid. Order placement only. See [Order placement error 10006](/api-reference/rate-limits#order-placement-error-10006)
           content:
             application/json:
@@ -6444,14 +6451,6 @@ paths:
                     errors:
                       market:
                       - Market field should not be empty string.
-                amount32_2:
-                  summary: "Not enough balance"
-                  value:
-                    code: 32
-                    message: Validation failed
-                    errors:
-                      amount:
-                      - Not enough balance.
                 amount32_3:
                   summary: "Given amount is less than min amount 0.001"
                   value:
@@ -6513,7 +6512,7 @@ paths:
           description: |
             Service temporarily unavailable
 
-            Code `10012` on a buy order: the endpoint could not read the available balance, either after the matching engine rejected the order for insufficient balance or before sending an `amount` with more decimal places than `moneyPrec`. No order was placed. Resend the request with a new nonce. Code `10012` can also come from authentication on any private endpoint; see [HTTP status codes](/api-reference/rate-limits#http-status-codes).
+            Coming soon: code `10012` on a buy order. The endpoint could not read the available balance, either after the matching engine rejected the order for insufficient balance or before sending an `amount` with more decimal places than `moneyPrec`. No order was placed. Resend the request with a new nonce. Also coming soon: code `10012` from authentication on any private endpoint; see [HTTP status codes](/api-reference/rate-limits#http-status-codes).
           content:
             application/json:
               schema:
@@ -7930,6 +7929,10 @@ paths:
 
         **Price and amount steps:** from September 18, 2026, a `price` or `activationPrice` sent in the request must be a multiple of the market `tickSize`, and `amount` a multiple of `stepSize`. A buy stop-market modification sends `total` in quote currency, which the step does not apply to. See [Price and amount steps](/concepts/markets#price-and-amount-steps).
 
+        **New-listing window:** while the trading-open time of a spot market is in the future, the endpoint modifies only post-only orders. Any other order returns `422` with code `30` on `side`. When the market has a distribution price, the order price is also checked against the current distribution price: a sell price must be above the distribution price, and a buy price must not exceed it. Otherwise the endpoint returns `422` with code `33` on `price`. The check uses `price` from the request, or the price of the existing order when the request has no `price`. The distribution price can rise after the order is placed, so a request that changes only `amount` can also return code `33`. See [New-listing window](/concepts/order-types#new-listing-window).
+
+        Coming soon: post-only orders cannot yet be modified in the new-listing window, and every modification there returns code `30`.
+
         <Warning>
         Rate limit: 10000 requests/10 sec.
         </Warning>
@@ -8043,9 +8046,13 @@ paths:
           description: |
             Unprocessable entity. Business-logic validation failed: balance insufficient, trading restrictions, order type conflicts, price bands exceeded.
 
-            Error codes: `10`, `11`, `12`, `13`, `14`, `15`, `16`, `17`, `25`, `27`, `40`, `42`, `51`, `103`, `104`, `105`, `106`, `111`, `112`, `113`, `114`, `115`, `150`, `151`, `152`, `153`, `155`, `157`, `159`, `160`, `161`, `162`, `163`, `250`, `251`, `300`, `302`, `330`, `10011`.
+            Error codes: `10`, `11`, `12`, `13`, `14`, `15`, `16`, `17`, `25`, `27`, `30`, `33`, `40`, `42`, `51`, `103`, `104`, `105`, `106`, `111`, `112`, `113`, `114`, `115`, `150`, `151`, `152`, `153`, `155`, `157`, `159`, `160`, `161`, `162`, `163`, `250`, `251`, `300`, `302`, `330`, `10011`.
 
             `10011` is returned when the order being modified belongs to a TradFi market and TradFi trading is restricted for the account. Canceling such an order is always allowed.
+
+            `30` is the default validation error code. On `side`, code `30` means that the market is in the new-listing window and the order is not post-only. On `postOnly`, code `30` means that the modified post-only order would match immediately.
+
+            `33` is returned when price validation fails. In the new-listing window, code `33` on `price` means that the order price does not fit the current distribution price, even when the request does not change `price`.
           content:
             application/json:
               schema:
@@ -8065,6 +8072,20 @@ paths:
                     message: "Validation failed"
                     errors:
                       amount: ["Not enough balance."]
+                postOnlyRequired:
+                  summary: "Order is not post-only in the new-listing window"
+                  value:
+                    code: 30
+                    message: "Validation failed"
+                    errors:
+                      side: ["Only limit postonly orders are allowed."]
+                distributionPrice:
+                  summary: "Sell price is not above the distribution price"
+                  value:
+                    code: 33
+                    message: "Validation failed"
+                    errors:
+                      price: ["Price should be greater than 15"]
         '503':
           description: Service temporarily unavailable
 
@@ -8341,7 +8362,7 @@ components:
       example: "FILLED"
     OrderStatus:
       type: string
-      description: "Order lifecycle status. `FILLED` — fully executed. `CANCELED` — canceled before execution. `PARTIALLY_FILLED` — partially executed, remainder still active. `CANCELED_TAKER_BAND` — partially filled up to the taker band limit, remainder canceled to protect against excessive order book slippage. `AUTO_CANCELED_REDUCE_ONLY` — pending reduce-only order auto-canceled because the associated position was closed. `AUTO_CANCELED_LIQUIDATION` — pending order auto-canceled because the associated position was force-liquidated. `CANCELED_STP` — order canceled by [Self-Trade Prevention](/platform/self-trade-prevention). REST returns the single-`L` spelling throughout; `NEW` and `PARTIAL_FILLED` are not REST values (`NEW` is WebSocket-only; the partially-filled state is `PARTIALLY_FILLED`)."
+      description: "Order lifecycle status. `OPEN` — resting in the order book, or waiting for activation. `FILLED` — fully executed. `CANCELED` — canceled before execution. `PARTIALLY_FILLED` — partially executed, remainder still active. `CANCELED_TAKER_BAND` — partially filled up to the taker band limit, remainder canceled to protect against excessive order book slippage. `AUTO_CANCELED_REDUCE_ONLY` — pending reduce-only order auto-canceled because the associated position was closed. `AUTO_CANCELED_LIQUIDATION` — pending order auto-canceled because the associated position was force-liquidated. `CANCELED_STP` — order canceled by [Self-Trade Prevention](/platform/self-trade-prevention). REST returns the single-`L` spelling throughout; `NEW` and `PARTIAL_FILLED` are not REST values (`NEW` is WebSocket-only; the partially-filled state is `PARTIALLY_FILLED`)."
       example: "FILLED"
     OrderHistoryStatus:
       type: string

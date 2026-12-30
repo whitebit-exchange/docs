@@ -40,7 +40,7 @@ Reuse a single WebSocket connection for multiple subscriptions. Opening a new co
 | Scope | Limit |
 |-------|-------|
 | Active subscriptions per connection | None |
-| Markets per subscription request | None — `trades_subscribe` accepts up to `100` markets per request; see [Market Trades subscriptions](#market-trades-subscriptions) |
+| Markets per subscription request | None on channels that take a market list — `trades_subscribe` accepts up to `100` markets per request; see [Market Trades subscriptions](#market-trades-subscriptions) |
 | Per-channel-type limits | None — the same `12000` requests per `10` seconds budget applies uniformly across all public and private channels |
 
 ```json
@@ -54,7 +54,7 @@ Reuse a single WebSocket connection for multiple subscriptions. Opening a new co
 The request above counts as one message regardless of the number of markets in `params`.
 
 <Note>
-Repeating a subscription replaces the previous one for the same channel. To track additional markets on an active channel, send a new subscribe request with the full target list — the server does not merge incremental subscribes. The [Order Book Depth](/websocket/market-streams/depth) channel accepts a multiple subscription flag that adds a market to the existing subscriptions. On the [Book Ticker](/websocket/market-streams/book-ticker) channel, each subscribe request for a market adds that market to the existing subscriptions.
+Repeating a subscription replaces the previous one for the same channel. To track additional markets on an active channel, send a new subscribe request with the full target list — the server does not merge incremental subscribes. [Kline](/websocket/market-streams/kline) takes one market and one interval per request, so each further market or interval needs a separate connection. The [Order Book Depth](/websocket/market-streams/depth) and [Order book L2](/websocket/market-streams/orderbook-l2) (closed beta, separate colocation market-data host only) channels accept a multiple subscription flag that adds a market to the existing subscriptions. On the [Book Ticker](/websocket/market-streams/book-ticker) channel, each subscribe request for a market adds that market to the existing subscriptions.
 </Note>
 
 ### Market Trades subscriptions
@@ -100,7 +100,7 @@ Reuse active connections instead of creating new connections.
 
 The server closes the WebSocket connection after `60` seconds of inactivity. Inactivity means no messages sent by the client.
 
-Send a `ping` request every `50` seconds to keep the connection alive:
+The server does not answer protocol-level WebSocket pings (ping control frames). Turn off the automatic pings of the client library, and send a JSON-RPC `ping` request every `50` seconds to keep the connection alive:
 
 ```json
 {
@@ -148,6 +148,7 @@ The server returns errors in the `error` field of a response message. The `error
 | `4` | method not found |
 | `5` | service timeout |
 | `6` | require authentication |
+| `9` | unknown market, for example `market NOPE_USDT does not exist` |
 | `10000` | too many requests per period |
 | `10001` | too many new orders per period |
 
