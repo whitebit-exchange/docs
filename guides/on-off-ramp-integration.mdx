@@ -87,6 +87,8 @@ Generate a deposit invoice with a client-side `uniqueId` (any string up to 255 c
 <Tabs>
   <Tab title="curl">
     ```bash
+    # Body formatted for reading. Send it as compact JSON, and use the Base64
+    # encoding of that same string as X-TXC-PAYLOAD.
     # Generate a fiat deposit invoice (provider value from Asset Status)
     curl -X POST "{{restHost}}/api/v4/main-account/fiat-deposit-url" \
       -H "Content-Type: application/json" \
@@ -131,7 +133,7 @@ Generate a deposit invoice with a client-side `uniqueId` (any string up to 255 c
   </Tab>
 </Tabs>
 
-For Go and PHP examples, see [SDKs](/sdks). The signing process is documented in [Private HTTP API authentication](/api-reference/authentication).
+For Go, PHP, TypeScript and Rust, see the official [SDKs](/sdks). The signing process is documented in [Private HTTP API authentication](/api-reference/authentication).
 
 Operational rules for the deposit leg:
 
@@ -144,7 +146,7 @@ To complete the on-ramp, reach the currency for the crypto withdrawal through Co
 
 ### SEPA deposit from the partner's bank account
 
-A SEPA deposit uses either the hosted deposit page or the bank details that [Create fiat deposit](/api-reference/account-wallet/create-fiat-deposit) returns, and the credited EUR then follows the conversion step above.
+A SEPA deposit uses either the hosted deposit page or the bank details that [Create fiat deposit](/api-reference/account-wallet/create-fiat-deposit) returns, and the credited EUR then follows the conversion step above. Some providers also require a source-of-funds document in the `document` field of Create fiat deposit; without it, the request returns `400`.
 
 ```mermaid
 sequenceDiagram
@@ -313,7 +315,9 @@ Build handling for each of these before go-live:
 | Deposit on hold (status 21) | The record surfaces in the deposit history with status 21 | Wait for the compliance review; escalate to institutional@whitebit.com if the freeze lasts more than 24 hours |
 | Deposit held for Travel Rule (status 27/28) | No webhook fires for Travel Rule transitions; the hold surfaces via history polling. A deposit rejected under the Travel Rule is canceled. It can be refunded through the API only when it is canceled with status 9 and WhiteBIT support allows a refund | Status 27: submit originator data via the [deposit verification endpoint](/api-reference/travel-rule/submit-deposit-verification) where the Travel Rule API is enabled; otherwise notify the account holder to complete verification at whitebit.com. Status 28: wait while the data is under review. After a rejection, follow the row for the canceled status (4 or 9); see the [refund flow](/guides/payment-integration#refund-flow) |
 | Partial fiat withdrawal (status 18, with `partialEnable`) | Part of the withdrawal succeeds | Reconcile `requestAmount` against `processedAmount` and surface the remainder to operations |
-| Conversion returns `400` code `0` or a `5xx` | The conversion may have executed | Follow [Results and retries](/platform/convert#results-and-retries) before converting again |
+| Conversion times out, or returns `400` code `0` or a `5xx` other than a `503` with code `10012` | The conversion may have executed | Follow [Results and retries](/platform/convert#results-and-retries) before converting again |
+| Withdrawal request times out or returns a `5xx` | The withdrawal may already exist | Look up the stored `uniqueId` in the [deposit and withdrawal history](/api-reference/account-wallet/get-deposit-withdraw-history) before sending any new withdrawal request |
+| Transfer between balances times out or returns a `5xx` | The transfer can still complete | Check [Get transfer history](/api-reference/account-wallet/get-transfer-history), repeat the check, and do not resend automatically |
 | Quote expires before the confirm request, or the platform refuses the confirm request after a price move (rare) | Nothing converts | Request a new estimate — see [Conversion flow](/platform/convert#conversion-flow) and [Results and retries](/platform/convert#results-and-retries) |
 | Fiat withdrawal without KYC | The request fails validation with an account-verification error | Complete KYC, or arrange the exception-only override with the account manager |
 | VISAMASTER invoice link opened without a `Referer` header | The end user lands on the WhiteBIT homepage instead of the payment provider | Test the redirect in the real delivery surface — messengers and email clients strip the header |

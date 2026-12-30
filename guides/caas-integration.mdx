@@ -112,8 +112,10 @@ secrets outside application code. See [Authentication](/api-reference/authentica
 Each end user gets a deposit address per currency and network, and the partner keeps the mapping in its
 own database.
 
-1. Prefetch the currencies, networks, memo rules, deposit limits, and confirmation thresholds from
-   [Asset Status](/api-reference/market-data/asset-status-list), and refresh the data on a schedule.
+1. Prefetch the currencies, networks, deposit limits, and confirmation thresholds from
+   [Asset Status](/api-reference/market-data/asset-status-list), and refresh the data on a schedule. Take the memo
+   from the address response, not from the memo flags in Asset Status: the flags are per asset, and show `false`
+   for memo deposits such as USDT on TON.
 1. Look up the end user's address for the currency and the network in the partner database. When the lookup
    finds an address, show the address with its memo exactly as issued and send no request.
 1. Only when the lookup finds none, request one with `POST /api/v4/main-account/create-new-address`.
@@ -200,14 +202,24 @@ for programmatic verification is enabled per account by the account manager on r
 1. **Check the destination.** A withdrawal to one of the account's own deposit addresses is rejected (see
    [Create withdraw request](/api-reference/account-wallet/create-withdraw-request)).
    Check each payout destination against the stored addresses, and settle a transfer between two of the
-   partner's end users in the partner ledger, without a withdrawal.
+   partner's end users in the partner ledger, without a withdrawal. While the account's withdrawal address
+   allowlist is on, a withdrawal to an address that is not on the list is refused with HTTP `400` on field
+   `address`. Addresses are added only on the website, so a payout to a new end-user address fails until the
+   address is added there. See
+   [Address allowlist](/api-reference/account-wallet/create-withdraw-request-with-specific-amount#address-allowlist).
 1. **Check the withdrawable amount.** Held deposit funds cannot be withdrawn; before large payouts, check
    [Withdrawable balance](/api-reference/account-wallet/withdrawable-balance) for the whole account.
 1. **Record the payout.** Reserve the amount in the end user's ledger
-   balance and store a unique withdrawal ID before sending the request.
+   balance and store a unique withdrawal ID before sending the request. With
+   [`/withdraw-pay`](/api-reference/account-wallet/create-withdraw-request-with-specific-amount), the account balance
+   falls by the amount plus the fee, so record the fee in the ledger as well.
 1. **Send the withdrawal.** See [Create a withdrawal](/guides/payment-integration#create-a-withdrawal) for the
    parameters, including `network` and `memo`. The `201` response body is an empty array (`[]`) and carries no
    ID. Follow the withdrawal in the history by its unique withdrawal ID, the `uniqueId` sent in the request.
+   After a timeout or a `5xx` response, the withdrawal may already exist: keep the reserve, look up the stored
+   withdrawal ID in the history, and send no new withdrawal request before that check. An error that says the
+   unique ID is already taken needs the same check. See
+   [Retry strategy by error type](/api-reference/rate-limits#retry-strategy-by-error-type).
 1. **Settle.** Settle the reserved debit when the withdrawal succeeds (status 3 or 7), and release the reserve
    when the withdrawal is canceled (status 4). Act on each other status as
    the [Withdrawal status state machine](/guides/payment-integration#withdrawal-status-state-machine)
@@ -237,7 +249,11 @@ sequenceDiagram
         P->>P: Reserve the amount in<br/>the end user's ledger balance
         P->>P: Store a unique withdrawal ID
         P->>W: POST /api/v4/main-account/<br/>withdraw<br/>(unique withdrawal ID)
-        W-->>P: 201, empty array<br/>(withdrawal creation started)
+        alt 201
+            W-->>P: Empty array<br/>(withdrawal creation started)
+        else Timeout or 5xx
+            Note over P,W: The withdrawal may exist.<br/>Look up the withdrawal ID in the<br/>history before any new request
+        end
         par Webhooks
             W->>P: withdraw.unconfirmed,<br/>withdraw.pending,<br/>then a final event
         and History on a schedule
@@ -399,7 +415,8 @@ The building blocks above use these endpoints and pages:
   returns the memo in `address` and `null` in `memo`; see [Deposits and crediting](#deposits-and-crediting). See also
   [Webhook reconciliation](/guides/payment-integration#webhook-reconciliation).
 - **Withdrawal IDs.** Store each payout's unique withdrawal ID before sending the request, and never use
-  one ID for two payouts. See [Create a withdrawal](/guides/payment-integration#create-a-withdrawal).
+  one ID for two payouts. After a timeout or a `5xx` response, look up the stored ID in the history before
+  sending any new withdrawal request; see [Payouts](#payouts).
 - **Unmatched withdrawals.** Route a withdrawal record that matches no stored withdrawal ID to manual review:
   the integration did not create it.
 - **Monitoring.** [status.whitebit.com](https://status.whitebit.com) reports platform, API, and blog

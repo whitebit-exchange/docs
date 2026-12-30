@@ -6,6 +6,7 @@ playground: none
 import { WhitebitSigner } from '/snippets/WhitebitSigner.jsx';
 import { signerFields } from '/snippets/signer-fields/main-account-withdraw.jsx';
 import WithdrawAllowlist from '/snippets/text/withdraw-allowlist.mdx';
+import FiatWithdrawalAccess from '/snippets/text/fiat-withdrawal-access.mdx';
 
 <WhitebitSigner path="/api/v4/main-account/withdraw" fields={signerFields} />
 
@@ -25,7 +26,7 @@ For standard cryptocurrencies like BTC, ETH, LTC, etc.
 #### **Scenario 2: Multi-Network Crypto (USDT, USDC)**
 For cryptocurrencies existing on multiple blockchains.
 - **Required fields**: Same as above + `network`
-- **Networks**: ERC20 (Ethereum), TRC20 (Tron), BEP20 (BSC), OMNI, etc.
+- **Networks**: for example ERC20 (Ethereum), TRC20 (Tron), BEP20 (BSC)
 - **Use when**: Withdrawing tokens existing on multiple chains
 
 <Warning>
@@ -44,7 +45,9 @@ For detailed requirements, field mapping, and request examples, see [Travel Rule
 ### 🔹 Fiat Withdrawals (KYC Required)
 
 <Note>
-All fiat withdrawals require KYC verification. Ensure the account is verified before attempting fiat withdrawals.
+All fiat withdrawals require KYC verification of the account.
+
+<FiatWithdrawalAccess />
 </Note>
 
 #### **Scenario 4: Basic Fiat Withdrawal**
@@ -160,6 +163,8 @@ Some networks use a memo (destination tag) to route a transfer to the right acco
 
 Optional means the memo is accepted and passed to the network, and the withdrawal also goes through without it. On deposits a memo is mandatory for every asset in the table.
 
+The [Asset Status endpoint](/api-reference/market-data/asset-status-list) also reports `memo.withdraw` as `true` for A, MANTRA, RUNE, STX and WAXP, which are not in the table. For these assets, send the memo whenever the receiving platform issued one.
+
 **Memo format by network**
 
 Each network sets its own rules, so a value accepted on one chain is rejected on another.
@@ -239,14 +244,7 @@ See the [history endpoint](/api-reference/account-wallet/get-deposit-withdraw-hi
 
 ## Network Selection Guide
 
-For multi-network currencies (USDT, USDC, etc.), choosing the right network is critical:
-
-| Network | Speed | Fee | Use When |
-|---------|-------|-----|----------|
-| **ERC20** (Ethereum) | Slow | High | Large amounts, highest security |
-| **TRC20** (Tron) | Fast | Very Low | Small/medium amounts, fastest option |
-| **BEP20** (BSC) | Fast | Low | Good balance of speed and cost |
-| **OMNI** | Very Slow | High | Legacy, rarely used |
+The networks and the fee of each network change over time. Take the networks from `networks.withdraws` in the [Asset Status endpoint](/api-reference/market-data/asset-status-list) and the fee per network from the [Fee endpoint](/api-reference/market-data/fee). Choose a network that the receiving platform supports for the asset.
 
 <Tip>
 **Default network**: If the `network` parameter is omitted, the default network is used (typically ERC20 for USDT). Always specify the network explicitly to avoid confusion.
@@ -269,8 +267,8 @@ For multi-network currencies (USDT, USDC, etc.), choosing the right network is c
 - ✅ Address is correct and copied without errors
 - ✅ Network matches the destination (ERC20, TRC20, etc.)
 - ✅ Memo/tag included if required
-- ✅ Amount is within the available balance minus fees
-- ✅ Unique ID is newly generated
+- ✅ Amount is within the withdrawable balance (for `/withdraw-pay`, the amount plus the fee)
+- ✅ Unique ID belongs to this withdrawal only and is stored before the request is sent
 - ✅ Provider is correct (for fiat)
 </Tip>
 

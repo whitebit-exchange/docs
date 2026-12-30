@@ -188,6 +188,8 @@ The endpoint creates the address when none exists and returns the same address f
 <Tabs>
   <Tab title="curl">
     ```bash
+    # Body formatted for reading. Send it as compact JSON, and use the Base64
+    # encoding of that same string as X-TXC-PAYLOAD.
     # Generate a BTC deposit address
     curl -X POST "{{restHost}}/api/v4/main-account/address" \
       -H "Content-Type: application/json" \
@@ -257,7 +259,7 @@ The endpoint creates the address when none exists and returns the same address f
   </Tab>
 </Tabs>
 
-For Go and PHP examples, see [SDKs](/sdks).
+For Go, PHP, TypeScript and Rust, see the official [SDKs](/sdks).
 
 ## Unique address per user
 
@@ -561,9 +563,15 @@ Two withdrawal endpoints are available:
 | `ticker` | string | Currency ticker (e.g., `BTC`, `ETH`) |
 | `amount` | string | Withdrawal amount |
 | `address` | string | Destination wallet address |
-| `uniqueId` | string | Unique transaction identifier — any unique string up to 255 characters per request. The endpoint does not validate the value as a UUID. |
+| `uniqueId` | string | Unique withdrawal identifier, any string up to 255 characters. Use one value per withdrawal, not per request, and store it before sending the request. The endpoint does not validate the value as a UUID. |
 
-**Optional parameters:** `network` (for a multi-network currency, send it on every withdrawal, with the value from the [Asset Status](/api-reference/market-data/asset-status-list) response; when `network` is omitted, the default for USDT is `ERC20`), `memo` (for currencies requiring a memo or destination tag).
+**Optional parameters:** `network` (for a multi-network currency, send it on every withdrawal, with the value from the [Asset Status](/api-reference/market-data/asset-status-list) response; when `network` is omitted, the default for USDT is `ERC20`), `memo` (send it whenever the receiving platform issued a memo or destination tag; mandatory for BABY and INIT).
+
+<Warning>
+  After a timeout or a `5xx` response, the withdrawal may already exist. Look up the stored `uniqueId` in the [deposit and withdrawal history](/api-reference/account-wallet/get-deposit-withdraw-history) before sending any new withdrawal request. A resend with a new `uniqueId` can pay the same withdrawal twice; see [Retry strategy by error type](/api-reference/rate-limits#retry-strategy-by-error-type).
+</Warning>
+
+While the account's withdrawal address allowlist is on, a withdrawal to an address that is not on the list is refused with HTTP `400` on field `address`. Addresses are added only on the website, so a payout to a new end-user address fails until the address is added there. See [Address allowlist](/api-reference/account-wallet/create-withdraw-request-with-specific-amount#address-allowlist).
 
 **Rate limit:** subject to platform-level rate limits — see [Rate Limits](/api-reference/rate-limits) for current enforced values.
 
@@ -739,7 +747,7 @@ Fiat deposit and withdrawal operations require KYC verification of the account a
   Fiat operations require completion of institutional onboarding including business verification (KYB) and fiat provider approval. See [Institutional Onboarding](/institutional/onboarding) for the full two-phase process. Fiat endpoints are not available until WhiteBIT explicitly approves fiat access.
 </Warning>
 
-The onboarding process has two phases: Phase 1 (crypto access via KYB) and Phase 2 (fiat access via fiat processing partner review). Fiat access is **not** automatic after KYB approval — a separate review process with the fiat processing partner is required.
+The onboarding process has two phases: Phase 1 (crypto access after KYC, KYB and a compliance review) and Phase 2 (fiat access via fiat processing partner review). Fiat access is **not** automatic after KYB approval — a separate review process with the fiat processing partner is required.
 
 ## Fiat deposit
 
@@ -948,7 +956,7 @@ The code lifecycle has two steps: create and apply.
 |-----------|------|-------------|
 | `passphrase` | string | Passphrase for protection (up to 25 characters, Latin letters, digits, and ASCII symbols). |
 | `description` | string | Description visible only to the creator (up to 280 characters). |
-| `async` | boolean | If `true`, the endpoint responds right after the code creation starts, without waiting until the code becomes active. If omitted or `false`, the endpoint waits for the code to become active and responds with `400` when the code does not become active in time. The `400` body carries the created code in `code`, and the created code can still become active later. Store the code, and do not treat this `400` as a failed creation. |
+| `async` | boolean | If `true`, the endpoint responds right after the code creation starts, without waiting until the code becomes active. If omitted or `false`, the endpoint waits for the code to become active and responds with `400` when the code does not become active in time. The `400` body carries the created code in `code`, and the created code can still become active later. Store the code, and do not treat this `400` as a failed creation. After a timeout or a `5xx` response, the code may already exist: see [Error codes](/platform/whitebit-codes#error-codes) before creating another one. |
 
 **Key response fields:** `code` — the generated WhiteBIT Code string to share with the redeemer; `message` — success message; `external_id` — external identifier.
 
@@ -1155,7 +1163,7 @@ Common synchronous rejections from `/convert/confirm` and the recovery for each:
 |------------|-------|----------|
 | `20` or `24` (HTTP `400`) | The quote expired before confirmation. Any later attempt on the same quote returns `24` | Request a new estimate and confirm within the quote window |
 | `37` | Insufficient Trade balance at confirm time — the platform re-checks the balance on confirm, and the balance can change within the quote window even when the estimate succeeded | Transfer the source currency to the Trade balance, or request a new estimate for a smaller amount |
-| `24` (HTTP `400`) under `errors.quoteId` | The quote was already used or does not exist — both cases return the same response | Request a new estimate. If an earlier confirm of the same quote returned `400` with code `0` or a `5xx`, look up the `quoteId` in [Convert History](/api-reference/convert/convert-history) first: code `24` can mean that confirm executed. A missing record leaves the outcome open |
+| `24` (HTTP `400`) under `errors.quoteId` | The quote was already used or does not exist — both cases return the same response | Request a new estimate. If an earlier confirm of the same quote got no response, or returned `400` with code `0` or a `5xx` other than a `503` with code `10012`, look up the `quoteId` in [Convert History](/api-reference/convert/convert-history) first: code `24` can mean that confirm executed. A missing record leaves the outcome open |
 
 <Note>
   Error text is not part of the contract and may change. Treat the HTTP status, the `code`, and the field name under `errors` as the stable contract.
@@ -1238,7 +1246,7 @@ The critical-path call is the estimate: the confirm step reuses the quote `id` f
   </Tab>
 </Tabs>
 
-For Go and PHP examples, see [SDKs](/sdks).
+For Go, PHP, TypeScript and Rust, see the official [SDKs](/sdks).
 
 ## Required endpoints for withdrawal with conversion
 
