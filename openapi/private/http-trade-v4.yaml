@@ -724,7 +724,7 @@ paths:
                   positionSide: LONG
                   rpi: true
                   reduceOnly: false
-              stopOnFail: true
+              stopOnFail: false
               request: "{{request}}"
               nonce: 1594297865000
       responses:
@@ -4396,7 +4396,7 @@ paths:
         An expired quote returns `400` with code `20` or `24`; once a confirm has failed as expired, any later attempt returns code `24`. A quote that does not exist and a quote that was already confirmed both return `400` with code `24`. The `id` returned by [Convert Auto Confirm](/api-reference/convert/convert-auto-confirm) belongs to an already executed conversion, so passing the `id` as `quoteId` also returns `400` with code `24`. The endpoint re-checks the trade balance at confirm time and can fail with code `37` even when the estimate succeeded, because the balance can change within the quote window.
 
         <Note>
-        A quote that was already confirmed and a quote that does not exist return the same response: `400` with code `24` under `errors.quoteId`. In both cases, request a new estimate. If an earlier confirm of the same quote returned `400` with code `0` or a `5xx`, look up the `quoteId` in [Convert History](/api-reference/convert/convert-history) first: code `24` can mean that confirm executed.
+        A quote that was already confirmed and a quote that does not exist return the same response: `400` with code `24` under `errors.quoteId`. In both cases, request a new estimate. If an earlier confirm of the same quote got no response, or returned `400` with code `0` or a `5xx` other than a `503` with code `10012`, look up the `quoteId` in [Convert History](/api-reference/convert/convert-history) first: code `24` can mean that confirm executed.
         </Note>
 
         <Note>
@@ -4404,7 +4404,7 @@ paths:
         </Note>
 
         <Warning>
-        After a `400` with code `0` or any `5xx` other than a `503` with code `10012`, the conversion may have executed. Look up the `quoteId` in [Convert History](/api-reference/convert/convert-history) before converting the same funds again; a record means the conversion executed. A missing record does not prove that the conversion failed: the record can take a short time to appear, with no guaranteed window, so treat the outcome as open and look the `quoteId` up again.
+        After a timeout, a `400` with code `0` or any `5xx` other than a `503` with code `10012`, the conversion may have executed. Look up the `quoteId` in [Convert History](/api-reference/convert/convert-history) before converting the same funds again; a record means the conversion executed. A missing record does not prove that the conversion failed: the record can take a short time to appear, with no guaranteed window, so treat the outcome as open and look the `quoteId` up again.
         </Warning>
 
         <Warning>
@@ -5587,10 +5587,11 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '503':
           description: |
-            The trading engine is unreachable or timed out.
+            Service temporarily unavailable
 
             Error codes:
             - `0` - engine unreachable or timed out (message: `Server busy.`)
+            - `10012` - the API did not execute the request. Resend it with a new nonce; see [HTTP status codes](/api-reference/rate-limits#http-status-codes)
           content:
             application/json:
               schema:
@@ -8325,7 +8326,7 @@ components:
       example: "FILLED"
     OrderStatus:
       type: string
-      description: "Order lifecycle status. `FILLED` — fully executed. `CANCELED` — canceled before execution. `PARTIALLY_FILLED` — partially executed, remainder still active. `CANCELED_TAKER_BAND` — partially filled up to the taker band limit, remainder canceled to protect against excessive order book slippage. `AUTO_CANCELED_REDUCE_ONLY` — pending reduce-only order auto-canceled because the associated position was closed. `AUTO_CANCELED_LIQUIDATION` — pending order auto-canceled because the associated position was force-liquidated. `CANCELED_STP` — order canceled by [Self-Trade Prevention](/platform/self-trade-prevention). REST returns the single-`L` spelling throughout; `NEW` and `PARTIAL_FILLED` are not REST values (`NEW` is WebSocket-only; the partially-filled state is `PARTIALLY_FILLED`)."
+      description: "Order lifecycle status. `OPEN` — resting in the order book, or waiting for activation. `FILLED` — fully executed. `CANCELED` — canceled before execution. `PARTIALLY_FILLED` — partially executed, remainder still active. `CANCELED_TAKER_BAND` — partially filled up to the taker band limit, remainder canceled to protect against excessive order book slippage. `AUTO_CANCELED_REDUCE_ONLY` — pending reduce-only order auto-canceled because the associated position was closed. `AUTO_CANCELED_LIQUIDATION` — pending order auto-canceled because the associated position was force-liquidated. `CANCELED_STP` — order canceled by [Self-Trade Prevention](/platform/self-trade-prevention). REST returns the single-`L` spelling throughout; `NEW` and `PARTIAL_FILLED` are not REST values (`NEW` is WebSocket-only; the partially-filled state is `PARTIALLY_FILLED`)."
       example: "FILLED"
     OrderHistoryStatus:
       type: string

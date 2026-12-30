@@ -2073,7 +2073,7 @@ paths:
                 network:
                   type: string
                   description: |
-                    Cryptocurrency network. Available for multi network currencies. Example: OMNI
+                    Cryptocurrency network. Available for multi network currencies. Example: TRC20
 
                     ⚠️ Currency network should be taken from [Asset Status endpoint](/public/http-v4/asset-status-list) response. Default for USDT is ERC20
                   example: ERC20
@@ -2509,6 +2509,13 @@ paths:
                     message: "Validation failed"
                     errors:
                       uniqueId: ["The unique id has already been taken."]
+                addressNotInAllowlist:
+                  summary: "Address is not on the withdrawal allowlist"
+                  value:
+                    code: 0
+                    message: "Validation failed"
+                    errors:
+                      address: ["The address is missing in your allowlist."]
                 accountVerification:
                   summary: "Account must be verified for fiat currencies"
                   value:
@@ -2742,6 +2749,13 @@ paths:
                     message: "Validation failed"
                     errors:
                       uniqueId: ["The unique id has already been taken."]
+                addressNotInAllowlist:
+                  summary: "Address is not on the withdrawal allowlist"
+                  value:
+                    code: 0
+                    message: "Validation failed"
+                    errors:
+                      address: ["The address is missing in your allowlist."]
         "422":
           description: |
             Inner validation failed. This endpoint shares the validation pipeline of
@@ -3071,7 +3085,7 @@ paths:
                   example: 1594297865000
             examples:
               usingMethod:
-                summary: "Using method field (deprecated)"
+                summary: "Using the older method field"
                 value:
                   ticker: "XLM"
                   amount: "0.9"
@@ -3676,7 +3690,7 @@ paths:
                 network:
                   type: string
                   description: |
-                    Currency's network (for multinetwork currencies). Example: OMNI or TRC20 or ERC20. For USDT default network is ERC20(ETH).
+                    Currency's network (for multinetwork currencies). Example: TRC20 or ERC20. For USDT default network is ERC20(ETH).
                   example: ERC20
                 type:
                   type: string
@@ -5180,8 +5194,6 @@ paths:
       description: |
         The endpoint returns flex investment plan configurations with active status, filtered by the authenticated user's region and plan visibility. Results include public plans and private plans assigned to the account.
 
-        Available after September 22, 2025.
-
         <Note>
         With a sub-account's API key (`type: 2`), the Crypto Lending endpoints operate on that sub-account's own Main balance. Lending is not enabled on sub-accounts by default and is enabled per sub-account on request; see [YaaS integration](/guides/yaas-integration#prerequisites).
         </Note>
@@ -5593,7 +5605,7 @@ paths:
       description: |
         Retrieve investment earnings history (ONLY DAILY_EARNING operations), sorted by creation time, newest first. The filters `investment` and `transaction` with an unknown ID return an empty `data` array. The request is rejected when `dateFrom` is later than `dateTo`.
 
-        **Note:** The endpoint automatically filters to show ONLY DAILY_EARNING operations (type 4).
+        **Note:** The endpoint returns only daily earnings (`DAILY_EARNING`), so the records carry no `actionType` field.
 
         <Note>
         With a sub-account's API key (`type: 2`), the Crypto Lending endpoints operate on that sub-account's own Main balance. Lending is not enabled on sub-accounts by default and is enabled per sub-account on request; see [YaaS integration](/guides/yaas-integration#prerequisites).
@@ -6681,7 +6693,7 @@ paths:
 
         A sub-account created with `email` has `status` `unconfirmed` until the end user sets a password from the invitation email, then `active`; until then `userId` is `null`. The invitation link expires after three days and can be re-sent via the web version only, not through the API, so the sub-account stays `unconfirmed` until the end user uses a valid link. A sub-account created without an email (`shareKyc: true`) is `active` from the first call. The invitation flow is described in the notes of [Create Sub-Account](/api-reference/sub-accounts/create-sub-account).
 
-        While `status` is `unconfirmed`, sub-account balances, transfers and transfer history return `422` with "Account is not confirmed", and [Edit Sub-Account](/api-reference/sub-accounts/edit-sub-account) is refused. Poll this endpoint for `active` before editing the sub-account's permissions, creating its API key or requesting its KYC URL.
+        While `status` is `unconfirmed`, sub-account balances, transfers and transfer history return `422` with "Account is not confirmed", and [Edit Sub-Account](/api-reference/sub-accounts/edit-sub-account) is refused. Poll this endpoint for `active` before editing the sub-account's permissions, creating its API key or requesting its KYC URL. A sub-account created with an email that already belongs to a WhiteBIT account never becomes `active`: delete it and create the sub-account with a different email.
 
         No endpoint returns `depositsEnabled` or `withdrawsEnabled`: `permissions` in responses holds only `spotEnabled` and `collateralEnabled`, although WhiteBIT applies both flags. The two flags are a separate permission, not a standard sub-account attribute, and no change to the responses is planned. The partner's own configuration is the source of truth for the flag values.
 
@@ -10279,7 +10291,7 @@ components:
           example: "VISAMASTER"
         network:
           type: string
-          description: "Cryptocurrency network. Available for [multinetwork](/glossary#multinetwork) currencies. Example: OMNI ⚠️ Currency network should be taken from [Asset Status endpoint](/public/http-v4/asset-status-list) response. Default for USDT is ERC20"
+          description: "Cryptocurrency network. Available for [multinetwork](/glossary#multinetwork) currencies. Example: TRC20 ⚠️ Currency network should be taken from [Asset Status endpoint](/public/http-v4/asset-status-list) response. Default for USDT is ERC20"
           example: "ERC20"
         partialEnable:
           type: boolean

@@ -79,21 +79,23 @@ httpStatusCodes:
   - status: 400
     meaning: "Bad request — invalid parameters"
   - status: 401
-    meaning: "Unauthorized — missing or invalid authentication"
+    meaning: "Unauthorized — missing or invalid authentication, a request from an IP address outside the API key's whitelist (code 3), or an API key without access to the endpoint (code 4)"
   - status: 403
-    meaning: "Forbidden — insufficient permissions"
+    meaning: "Forbidden — the account has no access to the private endpoint, or to the currency or provider in the request. API key settings do not grant this access"
   - status: 404
     meaning: "Not found — the endpoint or the requested resource does not exist, or the endpoint is not available to the account or region"
   - status: 412
     meaning: "Precondition failed — the API key is switched off (code 2), or two-factor authentication is required (code 1). A key switched off by a request from a non-listed IP address (401, code 3) returns 412 on every later request until it is re-enabled in API settings"
   - status: 422
-    meaning: "Unprocessable — the request failed validation or a business rule; check the `code`, `message` and `errors` fields, any of which can be absent"
+    meaning: "Unprocessable — the request failed validation or a business rule; check the code, message and errors fields, any of which can be absent"
   - status: 423
     meaning: "Locked — a previous request of the account to the same endpoint is still in progress; retry after it completes"
   - status: 429
     meaning: "Too Many Requests — rate limit exceeded or nonce error; check the message field for details"
   - status: 451
     meaning: "Unavailable for legal reasons — the currency, the feature or the action is not available to the account, usually because of its region or country. The endpoint page describes the case"
+  - status: 453
+    meaning: "Order type or flag not available — the region of the account does not offer it, or the market is not fully listed yet"
   - status: 500
     meaning: "Internal server error — retry with backoff only on a read-only request. On order placement, look the order up by clientOrderId before resending. A transfer can still complete after the error, so do not resend a transfer automatically, and follow the transfer rows in Retry strategy by error type on the Rate Limits page"
   - status: 503
