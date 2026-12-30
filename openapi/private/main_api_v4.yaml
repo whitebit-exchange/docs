@@ -7284,6 +7284,13 @@ paths:
         Results are ordered by creation time, newest first. No webhook is sent while a withdrawal waits for confirmation, and a
         waiting withdrawal does not expire, so this list is how the main account finds the withdrawals to confirm.
 
+        Each item carries the `uniqueId` from the request to create the withdrawal and the destination: `address`, `network`, and `memo`.
+        Use the `uniqueId` filter to find the withdrawals created with a known `uniqueId`, and check the destination before
+        [confirming the withdrawal](/api-reference/sub-accounts/confirm-sub-account-withdrawal). A filter with no matching
+        withdrawal returns an empty `data` array.
+
+        Coming soon: the `uniqueId` filter and the `uniqueId`, `address`, `network`, and `memo` fields. Until the release, the endpoint does not filter by `uniqueId`, and each item holds only `id`, `subAccountId`, `currency`, `amount`, and `createdAt`.
+
         <Note>
         The sub-account withdrawal endpoints are not available by default. To request access, contact the assigned account manager.
         A `404 Not Found` response indicates the endpoint is not enabled for the account.
@@ -7316,8 +7323,14 @@ paths:
                   example: 0
                 subAccountId:
                   type: string
+                  maxLength: 36
                   description: Filter by specific sub-account external ID. If omitted, returns withdrawals from all sub-accounts.
                   example: "a1b2c3d4-5678-90ab-cdef-1234567890ab"
+                uniqueId:
+                  type: string
+                  maxLength: 255
+                  description: "Coming soon: this filter is not yet available. Filter by the `uniqueId` set in the request to create the withdrawal. The match is exact. `uniqueId` is unique per account, so two sub-accounts can use the same value and the response can contain more than one withdrawal. Send `subAccountId` together with `uniqueId` to narrow the result. An empty value is ignored. If omitted, returns withdrawals with any `uniqueId`."
+                  example: "a7d3c9e2-6f14-4b8e-9d21-3c5e7f9a1b04"
             example:
               limit: 100
               offset: 0
@@ -7339,6 +7352,11 @@ paths:
                           type: string
                           description: Transaction external ID (UUID).
                           example: "f47ac10b-58cc-4372-a567-0e02b2c3d479"
+                        uniqueId:
+                          type: string
+                          nullable: true
+                          description: The `uniqueId` set in the request to create the withdrawal.
+                          example: "a7d3c9e2-6f14-4b8e-9d21-3c5e7f9a1b04"
                         subAccountId:
                           type: string
                           description: Sub-account external ID.
@@ -7347,10 +7365,25 @@ paths:
                           type: string
                           description: Currency ticker.
                           example: "BTC"
+                        network:
+                          type: string
+                          nullable: true
+                          description: "Network code of the withdrawal for a [multinetwork](/glossary#multinetwork) currency. `null` for any other currency."
+                          example: "TRC20"
                         amount:
                           type: string
                           description: Withdrawal amount (trailing zeros trimmed).
                           example: "12"
+                        address:
+                          type: string
+                          nullable: true
+                          description: "Destination of the withdrawal: the wallet address for a cryptocurrency, or the account identifier, such as an IBAN, for a [fiat](/glossary#fiat) bank transfer. For a withdrawal to a card, the field holds the masked card number, never the full card number or the [card token](/glossary#card-token). The value is `null` when the masked card number is not available."
+                          example: "TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE"
+                        memo:
+                          type: string
+                          nullable: true
+                          description: "[Memo](/glossary#memo-destination-tag) of the destination. `null` when the withdrawal has no memo."
+                          example: null
                         createdAt:
                           type: integer
                           description: Unix timestamp of transaction creation.
@@ -7366,14 +7399,22 @@ paths:
               example:
                 data:
                   - id: "f47ac10b-58cc-4372-a567-0e02b2c3d479"
+                    uniqueId: "a7d3c9e2-6f14-4b8e-9d21-3c5e7f9a1b04"
                     subAccountId: "a1b2c3d4-5678-90ab-cdef-1234567890ab"
-                    currency: "BTC"
-                    amount: "12"
+                    currency: "USDT_TRON"
+                    network: "TRC20"
+                    amount: "100.5"
+                    address: "TQn9Y2khEsLJW1ChVWFMSMeRDow5KcbLSE"
+                    memo: null
                     createdAt: 1711882345
                   - id: "c56a4180-65aa-42ec-a945-5fd21dec0538"
+                    uniqueId: "5e112b38-9652-11ed-a1eb-0242ac120002"
                     subAccountId: "b2c3d4e5-6789-01ab-cdef-2345678901bc"
                     currency: "BTC"
+                    network: null
                     amount: "12"
+                    address: "bc1qxy2kgdygjrsqtzq2n0yrf2493p83kkfjhx0wlh"
+                    memo: null
                     createdAt: 1711882300
                 limit: 100
                 offset: 0
