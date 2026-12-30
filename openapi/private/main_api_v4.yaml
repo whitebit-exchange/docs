@@ -392,11 +392,11 @@ paths:
                     errors:
                       ticker: ["Currency is not depositable"]
         "451":
-          description: The currency is unavailable for the jurisdiction of the account.
+          description: "The asset is restricted in the country of the account. The body has `errors.error` only. See [Regional asset restriction](/api-reference/rate-limits#regional-asset-restriction)."
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/RegionalRestrictionError"
               example:
                 errors:
                   error:
@@ -787,11 +787,11 @@ paths:
                 code: 10
                 message: Failed to generate deposit url
         "451":
-          description: The currency is unavailable for the jurisdiction of the account.
+          description: "The asset is restricted in the country of the account. The body has `errors.error` only. See [Regional asset restriction](/api-reference/rate-limits#regional-asset-restriction)."
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/Error"
+                $ref: "#/components/schemas/RegionalRestrictionError"
               example:
                 errors:
                   error:
@@ -986,11 +986,11 @@ paths:
           description: |
             Another registration request from the same account is in progress. The endpoint processes registration requests from the same account one at a time: a concurrent request waits until the earlier request completes and fails with `423` only if the wait period runs out. Retry after the earlier request completes.
         "451":
-          description: The currency is unavailable for the jurisdiction of the account.
+          description: "The asset is restricted in the country of the account. The body has `errors.error` only. See [Regional asset restriction](/api-reference/rate-limits#regional-asset-restriction)."
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/FiatDepositError"
+                $ref: "#/components/schemas/RegionalRestrictionError"
               example:
                 errors:
                   error:
@@ -1186,11 +1186,11 @@ paths:
         "429":
           description: "Rate limit exceeded. Retry with exponential backoff; see [Rate limits](/api-reference/rate-limits)."
         "451":
-          description: The currency is unavailable for the jurisdiction of the account.
+          description: "The asset is restricted in the country of the account. The body has `errors.error` only. See [Regional asset restriction](/api-reference/rate-limits#regional-asset-restriction)."
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/FiatDepositError"
+                $ref: "#/components/schemas/RegionalRestrictionError"
               example:
                 errors:
                   error:
@@ -1471,11 +1471,11 @@ paths:
           description: |
             Another deposit request from the same account is in progress. The endpoint processes deposit requests from the same account one at a time: a concurrent request waits until the earlier request completes and fails with `423` only if the wait period runs out. Retry after the earlier request completes.
         "451":
-          description: The currency is unavailable for the jurisdiction of the account.
+          description: "The asset is restricted in the country of the account. The body has `errors.error` only. See [Regional asset restriction](/api-reference/rate-limits#regional-asset-restriction)."
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/FiatDepositError"
+                $ref: "#/components/schemas/RegionalRestrictionError"
               example:
                 errors:
                   error:
@@ -2639,6 +2639,21 @@ paths:
                     message: "Inner validation failed"
                     errors:
                       address: ["You cant use this address for withdraw"]
+        "451":
+          description: |
+            The asset is restricted in the country of the account. The body has `errors.error` only, with no `code` or `message`. See [Regional asset restriction](/api-reference/rate-limits#regional-asset-restriction).
+
+            The check runs during request validation, before the balance and address checks, and no transaction record is created.
+
+            The endpoint never returns the region codes `10006`–`10010`. REST order placement can return `10006`; see [Order placement error 10006](/api-reference/rate-limits#order-placement-error-10006).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegionalRestrictionError"
+              example:
+                errors:
+                  error:
+                    - Unfortunately, this asset is unavailable in your country
         "412":
           description: |
             Two-Factor Authentication (2FA) is required for this action but is not enabled on
@@ -2821,6 +2836,21 @@ paths:
                     message: "Inner validation failed"
                     errors:
                       address: ["You cant use this address for withdraw"]
+        "451":
+          description: |
+            The asset is restricted in the country of the account. The body has `errors.error` only, with no `code` or `message`. See [Regional asset restriction](/api-reference/rate-limits#regional-asset-restriction).
+
+            The check runs during request validation, before the balance and address checks, and no transaction record is created.
+
+            The endpoint never returns the region codes `10006`–`10010`. REST order placement can return `10006`; see [Order placement error 10006](/api-reference/rate-limits#order-placement-error-10006).
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegionalRestrictionError"
+              example:
+                errors:
+                  error:
+                    - Unfortunately, this asset is unavailable in your country
         "412":
           description: |
             Two-Factor Authentication (2FA) is required for this action but is not enabled on
@@ -3887,7 +3917,15 @@ paths:
         "404":
           description: Deposits are not enabled for the account. The body has an empty `message` and `code` `0`.
         "451":
-          description: The currency is unavailable for the jurisdiction of the account.
+          description: "The asset is restricted in the country of the account. The body has `errors.error` only. See [Regional asset restriction](/api-reference/rate-limits#regional-asset-restriction)."
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/RegionalRestrictionError"
+              example:
+                errors:
+                  error:
+                    - Unfortunately, this asset is unavailable in your country
         "500":
           description: |
             The request failed on the platform side. After this response, the address may already exist; see the warning above.
@@ -4080,11 +4118,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorInner"
         "451":
-          description: The currency is not available for the account because of legal restrictions. The body contains `errors.error` with the message.
+          description: "The asset is restricted in the country of the account. The body has `errors.error` only. See [Regional asset restriction](/api-reference/rate-limits#regional-asset-restriction)."
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorInner"
+                $ref: "#/components/schemas/RegionalRestrictionError"
 
   /api/v4/main-account/codes/apply:
     post:
@@ -4216,11 +4254,11 @@ paths:
               schema:
                 $ref: "#/components/schemas/ErrorInner"
         "451":
-          description: The currency of the code is not available for the account because of legal restrictions. The body contains `errors.error` with the message.
+          description: "The currency of the code is restricted in the country of the account. The body has `errors.error` only. See [Regional asset restriction](/api-reference/rate-limits#regional-asset-restriction)."
           content:
             application/json:
               schema:
-                $ref: "#/components/schemas/ErrorInner"
+                $ref: "#/components/schemas/RegionalRestrictionError"
 
   /api/v4/main-account/codes/my:
     post:
@@ -10039,6 +10077,24 @@ components:
             type: array
             items:
               type: string
+
+    RegionalRestrictionError:
+      type: object
+      description: Error body of the regional asset restriction. The body has no `code` and no `message`.
+      required:
+        - errors
+      properties:
+        errors:
+          type: object
+          required:
+            - error
+          properties:
+            error:
+              type: array
+              description: Localized message text
+              items:
+                type: string
+              example: ["Unfortunately, this asset is unavailable in your country"]
 
     WithdrawError:
       type: object

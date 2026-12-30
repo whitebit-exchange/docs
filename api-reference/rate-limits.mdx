@@ -103,6 +103,37 @@ The check can fail temporarily on the platform side. For REST requests, retry a 
 
 The spot and collateral endpoints that create one order, and [Create collateral OCO order](/api-reference/trading/create-collateral-oco-order), return `10006` with HTTP `422`. [Bulk Limit Order](/api-reference/trading/bulk-limit-order) does not return `422` for it: a rejected item comes back with HTTP `200`, and its integer `code` is inside that item's `error` object. Withdrawal endpoints never return `10006`.
 
+## Regional asset restriction
+
+Withdrawal, deposit and code requests can be refused with HTTP `451 Unavailable For Legal Reasons` when the asset is restricted in the country of the account. The restriction is set for each asset and country, not for an individual account.
+
+The country stored on the account applies.
+
+The body has `errors.error` only, with no `code` and no `message`:
+
+```json
+{
+  "errors": {
+    "error": ["Unfortunately, this asset is unavailable in your country"]
+  }
+}
+```
+
+Check for the `451` status, not the message text. The text can change without an API change, and no request header changes the language of the text.
+
+The following endpoints return this refusal:
+
+- [Create withdraw request](/api-reference/account-wallet/create-withdraw-request)
+- [Create withdraw request with specific amount](/api-reference/account-wallet/create-withdraw-request-with-specific-amount)
+- [Get cryptocurrency deposit address](/api-reference/account-wallet/get-cryptocurrency-deposit-address)
+- [Create new address for deposit](/api-reference/account-wallet/create-new-address-for-deposit)
+- [Get fiat deposit address](/api-reference/account-wallet/get-fiat-deposit-url)
+- [Create virtual account](/api-reference/account-wallet/create-virtual-account)
+- [Get virtual account status](/api-reference/account-wallet/get-virtual-account-status)
+- [Create fiat deposit](/api-reference/account-wallet/create-fiat-deposit)
+- [Create code](/api-reference/account-wallet/create-code)
+- [Apply code](/api-reference/account-wallet/apply-code), for the currency of the code
+
 ## HTTP status codes
 
 <ConceptTable
