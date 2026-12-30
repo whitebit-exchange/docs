@@ -34,6 +34,8 @@ The four endpoints below cover the full Flex lifecycle — fetch plans, invest, 
     <Tabs>
       <Tab title="cURL">
         ```bash
+        # Body formatted for reading. Send it as compact JSON, and use the Base64
+        # encoding of that same string as X-TXC-PAYLOAD.
         curl -X POST {{restHost}}/api/v4/main-account/smart-flex/plans \
           -H "Content-Type: application/json" \
           -H "X-TXC-APIKEY: YOUR_API_KEY" \
@@ -75,7 +77,7 @@ The four endpoints below cover the full Flex lifecycle — fetch plans, invest, 
       </Tab>
     </Tabs>
 
-    For Go and PHP examples, see [SDKs](/sdks).
+    For Go, PHP, TypeScript and Rust, see the official [SDKs](/sdks).
 
     **Expected response:**
     ```json
@@ -150,7 +152,7 @@ The four endpoints below cover the full Flex lifecycle — fetch plans, invest, 
     | Field | Type | Required | Description |
     |-------|------|----------|-------------|
     | `plan` | string (UUID) | Yes | The plan to withdraw from |
-    | `amount` | string | Yes | Amount to withdraw; partial withdrawals supported (use the full invested amount to withdraw everything) |
+    | `amount` | string | Yes | Amount to withdraw. A partial withdrawal must leave at least the plan's minimum investment; otherwise the request returns `422`. To withdraw everything, use [Close Flex Investment](/api-reference/account-wallet/close-flex-investment) |
 
     **Expected response:**
     ```json
@@ -163,7 +165,7 @@ The four endpoints below cover the full Flex lifecycle — fetch plans, invest, 
   </Step>
 </Steps>
 
-After completing Step 4, the withdrawn amount returns to the [Main balance](/concepts/balances). Verify by checking the [Main balance endpoint](/api-reference/account-wallet/overview).
+After completing Step 4, the withdrawn amount returns to the [Main balance](/concepts/balances). Verify by checking the [Main balance endpoint](/api-reference/account-wallet/main-balance).
 
 ## What's Next
 
@@ -176,4 +178,4 @@ After completing Step 4, the withdrawn amount returns to the [Main balance](/con
   </Card>
 </CardGroup>
 
-For Go and PHP examples, see [SDKs](/sdks).
+For Go, PHP, TypeScript and Rust, see the official [SDKs](/sdks).

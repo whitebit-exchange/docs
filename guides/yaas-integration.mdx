@@ -33,12 +33,13 @@ signing key (the sub-account's own key) and lending enablement per sub-account.
 ## Prerequisites
 
 - **Crypto Lending enabled where it runs.** Lending is available on the main account with B2B access; on sub-accounts it is **not enabled by default** — request enablement for each end-user sub-account via the account manager (see the [overview](/guides/yaas-overview#how-to-get-started)). Until it is enabled, the lending endpoints are not available on that sub-account.
-  - **Error before enablement:** requests signed with that sub-account's key can return HTTP `451` with `"not permitted in your country"`. On a sub-account this means lending is off for it, not that the IP address or the KYC country is restricted.
+  - **Error before enablement:** requests signed with that sub-account's key can return HTTP `451` with `"not permitted in your country"`. The same status also reports a legal restriction on the account, so a `451` alone does not show which case applies.
   - **Diagnosis:** if the main account's key works from the same IP address, the IP address itself is not the cause.
   - **Fix:** request enablement through the account manager and retry, with no change to the key or IP whitelist.
   - **Not the same as `403`:** the same endpoints return `403` when the account has no Crypto Lending permission at all (see the [Crypto Lending overview](/products/lending/overview)).
-- **A sub-account per end user**, each with its own **type:2** API key (info, trading, deposits, withdraws) — type:2 is required to run lending on a sub-account.
-- **Sub-account API key endpoints enabled for the main account** — not available by default; request access through the account manager. Without access, `sub-account/api-key/create` returns `404` with an empty message.
+  - **`404` with an empty `message`:** on `smart/plans`, `smart/investment` and `smart-flex/plans`, the Earn feature is not enabled for the account.
+- **A sub-account per end user**, each with its own **type:2** API key (info, trading, deposits, withdraws) — type:2 is required to run lending on a sub-account. Every URL starts switched off on a new key: enable each lending URL the integration calls (`/api/v4/main-account/smart-flex/...` and `/api/v4/main-account/smart/...`) with [Edit Sub-Account API Key](/api-reference/sub-accounts/edit-sub-account-api-key). Until then, the call returns `401` with code `4`.
+- **Sub-account API key endpoints enabled for the main account**, plus the [KYC URL endpoint](/api-reference/sub-accounts/kyc-url) for managed sub-accounts (`shareKyc: false`) — not available by default; request access through the account manager. Without access, `sub-account/api-key/create` returns `404` with an empty message, and `sub-account/kyc-url` returns `404`.
 - **Funds in the main account's Main balance** to allocate to each sub-account.
 - **HMAC-signed requests** — see [Authentication](/api-reference/authentication).
 
@@ -109,6 +110,8 @@ and response fields are in the [Crypto Lending quickstart](/products/lending/qui
 the API reference linked from the [Crypto Lending technical overview](/products/lending/overview#technical-overview).
 
 ```bash
+# Body formatted for reading. Send it as compact JSON, and use the Base64
+# encoding of that same string as X-TXC-PAYLOAD.
 # Invest on an end user's behalf — signed with THAT sub-account's type:2 key
 curl -X POST {{restHost}}/api/v4/main-account/smart-flex/investments/invest \
   -H "Content-Type: application/json" \
@@ -234,7 +237,7 @@ sequenceDiagram
     participant W as WhiteBIT
 
     alt Flex plan, part of the investment
-        Note over P,W: The plan must be active
+        Note over P,W: The plan must be active, and at least<br/>the plan's minimum must stay invested
         P->>W: POST /api/v4/main-account/smart-flex/investments/withdraw<br/>(sub-account key, plan ID, amount)
         W-->>P: Transaction ID
         Note over P,W: The amount returns to the sub-account's Main balance
