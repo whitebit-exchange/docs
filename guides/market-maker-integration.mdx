@@ -8,6 +8,7 @@ program: "market-makers"
 ---
 
 import RegionHostRest from '/snippets/region-host-rest.mdx';
+import RegionalRestrictionNote from '/snippets/RegionalRestrictionNote.mdx';
 import { ConceptTable } from '/snippets/ConceptTable.jsx';
 import { endpointLimits } from '/snippets/concept-data/rate-limits.jsx';
 
@@ -134,9 +135,11 @@ For endpoints not listed above, use the standard WhiteBIT API at the base URL sh
 
 ## Quoting strategy
 
+<RegionalRestrictionNote />
+
 Quoting on WhiteBIT uses limit orders placed via individual endpoints or `POST /api/v4/order/bulk` (up to 100 limit orders per request), paired with the `depth` and `bookTicker` WebSocket channels for price input. Orders can be placed over REST — covered in this section — or over the WebSocket order methods on the same connection (global platform only); see [Placing and canceling orders over WebSocket](#placing-and-canceling-orders-over-websocket) for the trade-offs.
 
-**Bulk vs individual:** bulk reduces wire and auth overhead and gives atomic same-timestamp placement of a quote ladder. The bulk response only returns once every leg in the batch is processed. Pipelined individual orders give faster per-leg acknowledgment for clients optimized for that pattern. Use bulk for atomic quote refreshes and less-optimized clients; use individual orders when lowest per-leg ack latency matters most.
+**Bulk vs individual:** bulk reduces wire and auth overhead and places a quote ladder in one request. Placement is not all-or-nothing: each order succeeds or fails on its own, so check every item of the response. By default, the response returns once every order in the batch is processed. Pipelined individual orders give faster per-leg acknowledgment for clients optimized for that pattern. Use bulk for full quote refreshes and less-optimized clients; use individual orders when lowest per-leg ack latency matters most.
 
 **RPI mode:** On limit orders (`/order/new`, `/order/collateral/limit`, and the items of `/order/bulk` and `/order/collateral/bulk`), set `rpi: true` on a request or bulk item to place a Retail Price Improvement (RPI) order; an order or bulk item without `rpi: true` is a non-RPI order. Only approved market makers can place RPI orders. The RPI flag is off on every account by default; the account manager enables the flag on request. Without the flag, the REST API rejects `rpi: true` with error code `43`. RPI orders are post-only and hidden from public `depth` and `bookTicker` feeds. RPI orders remain visible in the exchange UI order book (web/mobile). Resting RPI orders match only retail-source takers ([Retail flag](/glossary#retail-flag)); at one price, RPI orders fill after all non-RPI orders ([Matching engine](/concepts/matching-engine#order-matching)). RPI executions use an account-specific fee or rebate model. Any RPI maker fee premium configured for the account is added to the maker rate when an RPI order executes; `POST /api/v4/market/fee` returns the premium as `rpi_maker_fee_premium` (spot and margin markets) and `futures_rpi_maker_fee_premium` (futures markets). Incompatible with `ioc`. RPI is a flow-segmentation tool, not a default MM primitive — fit depends on volume targets and the account's fee arrangement. See the [API Reference](/api-reference/trading/bulk-limit-order) and [glossary entry](/glossary#retail-price-improvement-rpi).
 
@@ -157,6 +160,8 @@ The examples below assume an API key with trade permissions. Payload signing (`X
 <Tabs>
   <Tab title="curl">
     ```bash
+    # Body formatted for reading. Send it as compact JSON, and use the Base64
+    # encoding of that same string as X-TXC-PAYLOAD.
     # Place a bulk order — the "orders" array carries 1–100 limit orders.
     # Each order item has its own "market" field; there is no top-level
     # market parameter.
@@ -167,7 +172,7 @@ The examples below assume an API key with trade permissions. Payload signing (`X
       -H "X-TXC-SIGNATURE: YOUR_SIGNATURE" \
       -d '{
         "orders": [
-          {"market": "BTC_USDT", "side": "buy", "amount": "0.01", "price": "60000", "clientOrderId": "quote-bid-1"}
+          {"market": "BTC_USDT", "side": "buy", "amount": "0.01", "price": "30000", "clientOrderId": "quote-bid-1"}
         ],
         "request": "/api/v4/order/bulk",
         "nonce": 1594297865000
@@ -177,7 +182,8 @@ The examples below assume an API key with trade permissions. Payload signing (`X
   <Tab title="Python">
     ```python
     # Request bodies for the quoting loop. To send each one: add "request"
-    # (the endpoint path) and "nonce", sign with HMAC-SHA512, and send with
+    # (the endpoint path) and "nonce", serialize with compact separators
+    # (the server rejects spaced JSON), sign with HMAC-SHA512, and send with
     # the X-TXC-* headers — implementation in the First API Call guide
     # linked above.
 
@@ -185,9 +191,12 @@ The examples below assume an API key with trade permissions. Payload signing (`X
     # "market". The response is a list of {"result": ..., "error": ...} pairs —
     # check each item individually; per-order failures do not fail the
     # HTTP request.
+    # The price is below the market, so the order stays open. Check the
+    # current price first: a price outside the market price bands is refused
+    # with code 250.
     bulk_body = {
         "orders": [
-            {"market": "BTC_USDT", "side": "buy", "amount": "0.01", "price": "60000", "clientOrderId": "quote-bid-1"},
+            {"market": "BTC_USDT", "side": "buy", "amount": "0.01", "price": "30000", "clientOrderId": "quote-bid-1"},
         ],
     }
 
@@ -197,13 +206,13 @@ The examples below assume an API key with trade permissions. Payload signing (`X
     modify_body = {
         "market": "BTC_USDT",
         "clientOrderId": "quote-bid-1",
-        "price": "60050",
+        "price": "30050",
     }
     ```
   </Tab>
 </Tabs>
 
-For Go and PHP examples, see [SDKs](/sdks).
+For Go, PHP, TypeScript and Rust, see the official [SDKs](/sdks).
 
 The kill-switch rides the same loop: arm one timer per quoted market, reset it on every quote refresh, and let expiry cancel that market's open orders if the bot stops calling in.
 
@@ -256,7 +265,7 @@ The protocol primitives — connect, ping/pong, `authorize`, exponential-backoff
 | `positions` | Snapshot of open collateral positions (size, entry price, liquidation price, PnL) | Periodic full snapshot — full state arrives shortly after subscribing | [WS Quickstart — State recovery table](/guides/websocket-quickstart#state-recovery-after-reconnect) |
 | `marginPositionsEvents` | Position-change events (open, update, close, liquidation) | Event-only — pair with `positions` for complete state | [WS Quickstart — State recovery table](/guides/websocket-quickstart#state-recovery-after-reconnect) |
 
-**Canonical subscribe set (spot MM).** Send these messages after the [`authorize` handshake](/websocket/authentication) — the three private subscriptions will be rejected on an unauthenticated socket. For multi-symbol MM, repeat each `*_subscribe` per market or use the multiple-subscription flag where supported (see the [depth subscribe parameters](/websocket/market-streams/depth)). To stop quoting on one pair without disrupting the others, send `depth_unsubscribe` or `bookTicker_unsubscribe` with that market name in `params` — only that market's feed drops; an empty array unsubscribes from all markets on the stream.
+**Canonical subscribe set (spot MM).** Send these messages after the [`authorize` handshake](/websocket/authentication) — the three private subscriptions will be rejected on an unauthenticated socket. For multi-symbol MM, send one `depth_subscribe` per market with the multiple-subscription flag set to `true` (see the [depth subscribe parameters](/websocket/market-streams/depth)) and one `bookTicker_subscribe` per market. List every market in a single `ordersPending_subscribe` request and in a single `deals_subscribe` request, and every asset in a single `balanceSpot_subscribe` request: on these channels, a repeated subscribe replaces the previous one. To stop quoting on one pair without disrupting the others, send `depth_unsubscribe` or `bookTicker_unsubscribe` with that market name in `params` — only that market's feed drops; an empty array unsubscribes from all markets on the stream.
 
 ```json
 [
@@ -298,7 +307,7 @@ A placement carries the order parameters in a single-object `params` array — p
   "id": 101,
   "method": "order_limit_place",
   "params": [
-    { "market": "BTC_USDT", "side": "buy", "amount": "0.01", "price": "60000", "client_order_id": "quote-bid-1" }
+    { "market": "BTC_USDT", "side": "buy", "amount": "0.01", "price": "30000", "client_order_id": "quote-bid-1" }
   ]
 }
 ```
@@ -309,7 +318,7 @@ The server answers with one frame echoing `id`: `result` holds the order object 
 
 **When REST still wins.** Two market-making primitives run over REST, so a socket-first quoter keeps a REST client alongside the connection:
 
-- **Atomic ladder placement.** `POST /api/v4/order/bulk` places up to 100 limit orders in one request with same-timestamp atomicity. The WebSocket methods place one order per frame — the per-account budget of 10,000 order placements per 10 seconds — shared by the main account, its sub-accounts, and every connection — absorbs a 20-level requote easily, but the levels land as separate engine events rather than at one timestamp. Refresh a full ladder over REST bulk when same-timestamp placement matters; place and cancel individual quotes over the socket.
+- **Full-ladder placement.** `POST /api/v4/order/bulk` places up to 100 limit orders in one request, and each order succeeds or fails on its own. The WebSocket methods place one order per frame. The per-account budget of 10,000 order placements per 10 seconds, shared by the main account, its sub-accounts, and every connection, absorbs a 20-level requote easily, but each level is a separate request. Refresh a full ladder over REST bulk; place and cancel individual quotes over the socket.
 - **The deadman timer.** The kill-switch (`POST /api/v4/order/kill-switch`) that cancels a market's orders when the client stops calling in is a REST endpoint. Arm it over REST no matter which transport places the quotes — the WebSocket `order_cancel_all` method cancels one market on demand but does not run a timer.
 
 **Correlation and errors.** Each order method answers with a single frame carrying the request `id`; responses interleave with subscription pushes, so match answers by `id`, not by arrival order. `order_modify` over the socket is cancel-and-replace exactly as the REST modify is — a new engine order id, `client_order_id` preserved, queue priority lost. The `rpi` flag is accepted on `order_limit_place`, so RPI quoting works over either transport.
@@ -330,7 +339,7 @@ Worked example: run the BTC_USDT spot MM book in one sub-account funded with its
 - Implement automatic reconnection with exponential backoff
 - Re-subscribe to all channels after reconnection
 - Use the ping/pong mechanism to detect stale connections
-- After reconnecting, reconcile local state: call `POST /api/v4/orders` for the current active set and `POST /api/v4/trade-account/executed-history` for fills since the last-seen ID. Do not assume in-memory state survived the disconnect
+- After reconnecting, reconcile local state: call `POST /api/v4/orders` for the current active set (50 orders per request by default, 100 at most: page with `offset`) and `POST /api/v4/trade-account/executed-history` for fills since the last-seen ID. Do not assume in-memory state survived the disconnect
 - See the [WebSocket Quickstart](/guides/websocket-quickstart) for a full connection + auth example
 
 **Rate limit management:**

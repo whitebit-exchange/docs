@@ -11,6 +11,7 @@
 
 export const orderBook = [
   { name: "timestamp", type: "number", required: true, description: "Timestamp from matchengine" },
+  { name: "update_id", type: "integer", description: "Per-market sequence counter, the same counter as `update_id` in `depth_update`." },
   { name: "asks", type: "array", required: true, description: "Asks sorted ascending" },
   { name: "bids", type: "array", required: true, description: "Bids sorted descending" },
 ];
@@ -110,6 +111,7 @@ export const exDepthResponse = {
   "id": 11,
   "result": {
     "timestamp": 1689600180.516447,
+    "update_id": 214403,
     "asks": [
       [
         "0.020846",

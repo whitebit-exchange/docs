@@ -74,7 +74,7 @@ export const candlesSubscribeParamsTupleFields = [
 
 export const channelOperations = [
   { name: "Query", send: "candles_request", receive: "Array of candlestick records", push: null },
-  { name: "Subscribe", send: "candles_subscribe", receive: "Confirmation (status: success)", push: "candles_update — periodic candlestick update (every 0.5 seconds)" },
+  { name: "Subscribe", send: "candles_subscribe", receive: "Confirmation (status: success)", push: "candles_update — candlestick update (at most every 0.5 seconds, when the current candle changes)" },
   { name: "Unsubscribe", send: "candles_unsubscribe", receive: "Confirmation (status: success)", push: null },
 ];
 

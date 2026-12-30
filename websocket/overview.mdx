@@ -195,7 +195,7 @@ asyncio.run(connect())
 
 ### Step 4: Receive update events
 
-After a successful subscription, the server sends update events every second. Each event contains the market name and the latest price.
+After a successful subscription, the server sends an update every second when the price changes, and sends nothing while the price is unchanged. Each event contains the market name and the latest price.
 
 **Example update event:**
 
@@ -226,7 +226,7 @@ The `params` array contains `[market_name, last_price]`. Parse each `lastprice_u
 **Types of request messages:**
 
 - **Query** — one-time requests (`ping`, `candles_request`, `balanceSpot_request`, etc.)
-- **Subscription** — streaming updates (`candles_subscribe`, `lastprice_subscribe`, `balanceSpot_subscribe`, etc.). Repeating a subscription cancels the previous one for the same data type.
+- **Subscription** — streaming updates (`candles_subscribe`, `lastprice_subscribe`, `balanceSpot_subscribe`, etc.). On most channels, repeating a subscription replaces the previous one for the same channel. Order Book Depth, Order book L2 and Book Ticker can add a market instead; see [Managing subscriptions](/websocket/market-streams/overview#managing-subscriptions).
 
 ### Response message
 
@@ -258,7 +258,7 @@ The `params` array contains `[market_name, last_price]`. Parse each `lastprice_u
 
 ```json
 // ⤴️ Request
-{ "id": 0, "method": "candles_subscribe", "params": [] }
+{ "id": 0, "method": "lastprice_subscribe", "params": ["BTC_USDT"] }
 
 // ⤵️ Response
 { "id": 0, "result": { "status": "success" }, "error": null }
@@ -267,7 +267,7 @@ The `params` array contains `[market_name, last_price]`. Parse each `lastprice_u
 **Update event:**
 
 ```json
-{ "id": null, "method": "candles_update", "params": [] }
+{ "id": null, "method": "lastprice_update", "params": ["BTC_USDT", "67500.50"] }
 ```
 
 ---

@@ -31,7 +31,7 @@ import { RelatedResources } from '/snippets/RelatedResources.jsx'
 
 <RegionHostWs />
 
-Query or subscribe to candlestick (OHLCV) data for a market and interval. Each candle contains open, high, low, close, and volume values for the specified interval. The server pushes updates every 0.5 seconds while a candle is active, reflecting the latest trade activity. Use this channel to power real-time charting or detect emerging price movements.
+Query or subscribe to candlestick (OHLCV) data for a market and interval. Each candle contains open, high, low, close, and volume values for the specified interval. The server pushes updates at most every 0.5 seconds when the current candle changes, reflecting the latest trade activity. Use this channel to power real-time charting or detect emerging price movements.
 
 <WsChannelOverview operations={channelOperations} />
 
@@ -104,14 +104,14 @@ The constraints above ensure candles align with natural time boundaries (minutes
   subscribeNote="See Interval constraints above for valid interval values."
   confirmation={exCandlesSubscribeResponse}
   update={exCandlesUpdate}
-  updateNote="The server pushes candles_update every 0.5 seconds with the current candle. The update payload is a positional array — fields are identified by index."
+  updateNote="The server pushes candles_update with the current candle when it changes, at most every 0.5 seconds. The update payload is a positional array — fields are identified by index."
   updateExtra={<WsTupleTable fields={candleTupleFields} />}
   unsubscribe={exCandlesUnsubscribe}
 />
 
 ## Update frequency
 
-The server pushes updates every **0.5 seconds** while the candle is active.
+The server pushes an update at most every **0.5 seconds**, and only when the current candle changes.
 
 ## Error codes
 

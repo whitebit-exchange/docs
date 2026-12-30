@@ -29,7 +29,7 @@ export const WsErrorCodes = ({ errorCodes }) => {
           </tbody>
         </table>
         <p>
-          Standard WebSocket error codes apply. See <a href="/websocket/overview">WebSocket overview</a> for error code reference.
+          Standard WebSocket error codes apply. See <a href="/websocket/rate-limits#error-codes">WebSocket error codes</a> for the code reference.
         </p>
       </div>
     );
@@ -37,7 +37,7 @@ export const WsErrorCodes = ({ errorCodes }) => {
 
   return (
     <p>
-      Standard WebSocket error codes apply. See <a href="/websocket/overview">WebSocket overview</a> for error code reference.
+      Standard WebSocket error codes apply. See <a href="/websocket/rate-limits#error-codes">WebSocket error codes</a> for the code reference.
     </p>
   );
 };

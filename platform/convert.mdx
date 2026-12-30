@@ -56,12 +56,12 @@ A `200` response means the conversion executed, and a request that fails never r
 
 A quote executes in full at the quoted amounts or not at all. With `direction: "to"`, the amount received equals the requested amount exactly, because the platform builds the fee into the amount given. Rarely, the platform refuses a confirm when the price moves after the estimate. The platform then converts nothing; request a new estimate.
 
-The following responses leave the outcome open, and the conversion may have executed:
+The following cases leave the outcome open, and the conversion may have executed:
 
-| Response | Find the outcome |
+| Case | Find the outcome |
 |----------|------------------|
-| Confirm: `400` with code `0`, or any `5xx` other than a `503` with code `10012` | Look up the `quoteId` in [Convert History](/api-reference/convert/convert-history). A missing record leaves the outcome open. |
-| Auto Confirm: `500` (the API timed out before the conversion service returned an outcome; the conversion can still complete) | With an idempotency key, resend the identical request with the same key, as the rules below the table describe. Without a key, search Convert History by time window, pair, and amounts. A missing record leaves the outcome open. |
+| Confirm: no response (a timeout or a dropped connection), `400` with code `0`, or any `5xx` other than a `503` with code `10012` | Look up the `quoteId` in [Convert History](/api-reference/convert/convert-history). A missing record leaves the outcome open. |
+| Auto Confirm: no response (a timeout or a dropped connection), or `500` (the API timed out before the conversion service returned an outcome; the conversion can still complete) | With an idempotency key, resend the identical request with the same key, as the rules below the table describe. Without a key, search Convert History by time window, pair, and amounts. A missing record leaves the outcome open. |
 | Auto Confirm: `502` (the conversion service returned no outcome) | Search Convert History by time window, pair, and amounts. A missing record leaves the outcome open. A retry with the same key returns the same `502`. |
 
 A resend with an idempotency key follows these rules:
@@ -106,6 +106,8 @@ Estimate a BTC-to-USDT conversion and confirm the quote.
 <Tabs>
   <Tab title="cURL">
     ```bash
+    # Body formatted for reading. Send it as compact JSON, and use the Base64
+    # encoding of that same string as X-TXC-PAYLOAD.
     # Step 1: Request a conversion estimate
     curl -X POST {{restHost}}/api/v4/convert/estimate \
       -H "X-TXC-APIKEY: YOUR_API_KEY" \
@@ -182,7 +184,7 @@ Estimate a BTC-to-USDT conversion and confirm the quote.
 
 [First API Call](/guides/first-api-call) documents the signing details (payload construction, nonce, and headers).
 
-For Go and PHP examples, see [SDKs](/sdks).
+For Go, PHP, TypeScript and Rust, see the official [SDKs](/sdks).
 
 ## History filters
 
