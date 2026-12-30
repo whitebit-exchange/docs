@@ -4,6 +4,6 @@
 
 export const signerFields = [
   {"name":"id","type":"string","required":true,"description":"Sub-account id","example":"8e667b4a-0b71-4988-8af5-9474dbfaeb51"},
-  {"name":"alias","type":"string","required":true,"description":"Name for sub-account","example":"training"},
+  {"name":"alias","type":"string","required":true,"description":"Name for sub-account, up to 127 characters","example":"training"},
   {"name":"permissions","type":"object","required":true},
 ];

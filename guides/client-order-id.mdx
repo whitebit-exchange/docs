@@ -182,22 +182,25 @@ const queryActiveOrders = {
 };
 ```
 <Note>
-Example response includes order details such as ID, status, and execution information:
+The response is an array, empty when no open order matches. Example response includes order details such as ID, status, and execution information:
 </Note>
 ```json
-{
-  "orderId": 4180284841,
-  "clientOrderId": "dca-btc-market-002",
-  "market": "BTC_USDT",
-  "side": "buy",
-  "type": "limit",
-  "timestamp": 1595792396.165973,
-  "dealMoney": "0",
-  "dealStock": "0",
-  "amount": "0.001",
-  "price": "40000",
-  "status": "NEW"
-}
+[
+  {
+    "orderId": 4180284841,
+    "clientOrderId": "dca-btc-market-002",
+    "market": "BTC_USDT",
+    "side": "buy",
+    "type": "limit",
+    "timestamp": 1595792396.165973,
+    "dealMoney": "0",
+    "dealStock": "0",
+    "amount": "0.001",
+    "left": "0.001",
+    "price": "40000",
+    "status": "OPEN"
+  }
+]
 ```
 
 **2. Query Order History**
@@ -313,19 +316,76 @@ try {
 
 ### Order lookup after a lost response
 
-A timeout, a server error (`5xx`) or a dropped connection on an order-creation request does not show whether the exchange placed the order. Resending the same request at once can place a second order. Before resending, look the order up by the `clientOrderId` set in the original request.
+A timeout, a server error (`5xx`) or a dropped connection on an order-creation request does not show whether the exchange placed the order. The one exception is a `503` with code `10012`: no order was placed, so resend the request with a new nonce after a short delay, and stop after a few attempts. After any other failure, resending the same request at once can place a second order. Before resending, look the order up by the `clientOrderId` set in the original request.
 
-The lookup covers the spot order-creation endpoints `POST /api/v4/order/new`, `/api/v4/order/market`, `/api/v4/order/stock_market`, `/api/v4/order/stop_limit` and `/api/v4/order/stop_market`, the margin and futures order-creation endpoints `POST /api/v4/order/collateral/limit`, `/api/v4/order/collateral/market`, `/api/v4/order/collateral/stop-limit` and `/api/v4/order/collateral/trigger-market`, and each order of a `POST /api/v4/order/bulk` or `POST /api/v4/order/collateral/bulk` batch. Both lookup endpoints return spot, margin and futures orders.
+The lookup covers the spot order-creation endpoints `POST /api/v4/order/new`, `/api/v4/order/market`, `/api/v4/order/stock_market`, `/api/v4/order/stop_limit`, `/api/v4/order/stop_market` and `/api/v4/order/stop_market_stock` (coming soon), the margin and futures order-creation endpoints `POST /api/v4/order/collateral/limit`, `/api/v4/order/collateral/market`, `/api/v4/order/collateral/stop-limit` and `/api/v4/order/collateral/trigger-market`, and each order of a `POST /api/v4/order/bulk` or `POST /api/v4/order/collateral/bulk` batch. Both lookup endpoints return spot, margin and futures orders.
 
 The lookup needs a `clientOrderId` on every order, including each order of a bulk batch, and works only with an identifier that no earlier order on the account used. A reused identifier can return an earlier order with the same `market`, `side` and `amount`, and the lookup then does not show whether the exchange placed the new order.
 
 1. Query open orders with [`POST /api/v4/orders`](/api-reference/trading/query-unexecuted-orders), passing `market` and `clientOrderId`. With `clientOrderId` set, the endpoint requires `market`. If the response holds no order with that `clientOrderId`, the order is not open.
 2. Query finished orders with [`POST /api/v4/trade-account/order/history`](/api-reference/trading/query-executed-orders), passing `market` and `clientOrderId`. [`POST /api/v4/trade-account/executed-history`](/api-reference/trading/query-executed-order-history) with the same `market` and `clientOrderId` returns the trades of the order. When no order matches, both history endpoints return a validation error with `OrderHistory was not found.` under `errors.orderHistory`, not an empty result. Any other error means that the lookup failed, not that no order exists.
-3. Compare the market, `side` and `amount` of a found order with the request; order history groups its orders by market name. With an identifier that no earlier order used, a matching order is the original request: do not send the same order again. The `dealStock` and `dealMoney` fields of the matching order show the amount executed so far, in the base and the quote asset. An order found in order history is finished: any order for the part not executed is a new order with a new `clientOrderId`.
+3. Compare the market, `side` and `amount` of a found order with the request; order history groups its orders by market name. For a buy sent to `POST /api/v4/order/market` or `POST /api/v4/order/stop_market` with an `amount` equal to the whole available balance, the found order can carry a smaller `amount`, reduced once by the taker fee (see [Create market order](/api-reference/trading/create-market-order)). On a margin or futures market, an order sent with `reduceOnly` set to `true` can also carry a smaller `amount`, reduced to the position size (see [Reduce-only orders](/concepts/order-types#reduce-only-orders)). Compare `amount` as a number, not as text: `0.010` and `0.01` are the same amount. Any other difference in `amount` means a different order. With an identifier that no earlier order used, a matching order is the original request: do not send the same order again. The `dealStock` and `dealMoney` fields of the matching order show the amount executed so far, in the base and the quote asset. An order found in order history is finished: any order for the part not executed is a new order with a new `clientOrderId`.
 4. Repeat the open-orders and order-history lookups before resending. WhiteBIT writes order history asynchronously, so a lookup made right after the failure can miss an order that exists.
 5. Resend with a new `clientOrderId` only when the repeated lookups find no order. The identifier is unique only among open orders on the same market, so reusing the identifier of a finished order can leave two orders with the same `clientOrderId`.
 
 On [B2B](/glossary#b2b-partner-account) accounts, order history leaves out canceled orders that had no execution, so the lookups do not find such orders. Such an order did not trade. Order history includes orders that executed at least partly, and WhiteBIT always records trades on every account type. The account manager can enable recording of canceled orders with no execution for the account.
+
+## Attributing fills on a shared account
+
+Bots or strategies that trade on one account share the balances and positions of the account (see [API key scope](/api-reference/authentication#api-key-scope)). A `clientOrderId` prefix for each flow records which flow placed an order. To keep balances and positions apart as well, use one [sub-account](/products/sub-accounts/overview) per flow.
+
+### Order tags on fills
+
+Start each `clientOrderId` with a prefix that names the flow, such as `mm1-` for a market-making bot and `hedge1-` for a hedging bot, and keep the rest of the value unique. Match the prefix in the client application. The tag of an order appears on the fills of the order:
+
+| Source of fills | Field with the tag |
+|-----------------|--------------------|
+| [Executed order history](/api-reference/trading/query-executed-order-history), `POST /api/v4/trade-account/executed-history` | `clientOrderId` |
+| [Order deals](/api-reference/trading/query-executed-order-deals), `POST /api/v4/trade-account/order` | `clientOrderId` |
+| [Deals](/websocket/account-streams/deals) stream, `deals_update` | `params[7]` |
+| [Deals](/websocket/account-streams/deals) query, `deals_request` | `client_order_id` |
+
+An order placed without a `clientOrderId` leaves the field empty.
+
+### Fills without a flow tag
+
+The fills of the following orders cannot carry a tag chosen by the flow:
+
+| Order | Client order ID |
+|-------|-----------------|
+| Take-profit and stop-loss legs from [`collateral_order_tpsl_place`](/websocket/order-management/collateral-order-tpsl-place) | The request has no client order ID parameter |
+| Orders from [Close Position](/api-reference/trading/close-position), `POST /api/v4/collateral-account/position/close` | The request has no `clientOrderId` parameter |
+| Liquidation orders | System value `liquidation_<order_id>_!` |
+| Auto-Deleveraging (ADL) orders | System value `adl_<order_id>_!` |
+| [Balance normalization](/concepts/balances#balance-normalization) orders | Empty |
+| Reverse close orders at a market delisting | System value with the `delisting-` prefix |
+
+For the channels that carry the liquidation and ADL values, see [Identifying liquidation and ADL fills](/concepts/auto-deleveraging#identifying-liquidation-and-adl-fills).
+
+### Close the position share of one flow
+
+[Close Position](/api-reference/trading/close-position) closes the whole position, including any amount that other flows opened. To close only the share of one flow on a margin or futures market, send a [collateral market order](/api-reference/trading/collateral-market-order) or [collateral limit order](/api-reference/trading/collateral-limit-order) with the following values:
+
+- `reduceOnly` set to `true`
+- `side` opposite to the position
+- `amount` equal to the amount that the flow holds, taken from the fills of the flow
+- `clientOrderId` with the prefix of the flow
+- `positionSide` set to `LONG` or `SHORT`, on futures markets in [hedge mode](/glossary#hedge-mode) only
+
+A [reduce-only order](/concepts/order-types#reduce-only-orders) cannot include `stopLoss` or `takeProfit`.
+
+In [one-way mode](/glossary#one-way-mode), opposite positions of two flows offset each other, so the account position can be smaller than the share of one flow. A reduce-only `amount` larger than the position is reduced to the position size. The request fails with error code `116` when no position exists or the `side` matches the position direction. When no position exists or the `side` matches the position direction, an order without `reduceOnly` changes the net position by the whole share.
+
+A take-profit or stop-loss attached to a position exits the whole position, including the shares of other flows.
+
+### Classification of untagged fills
+
+Record the `orderId` that each order-creation response returns, and the `id` of each leg in the `collateral_order_tpsl_place` response. A [modify request](/api-reference/trading/modify-order) replaces the order under a new order ID, so record the new ID too. Then classify a fill without a known prefix:
+
+1. Read the order ID of the fill: `orderId` in executed order history, `params[3]` in `deals_update`, or `order_id` in `deals_request` records.
+2. When a flow recorded the order ID, assign the fill to the flow.
+3. Otherwise, look up the order record in [Orders Pending](/websocket/account-streams/orders-pending), [Orders Executed](/websocket/account-streams/orders-executed), [Query executed orders](/api-reference/trading/query-executed-orders), or, for a delisted market, [Query delisting and maintenance orders](/api-reference/trading/query-delisting-orders). A client order ID with a `liquidation_`, `adl_`, or `delisting-` value, or [type `14`](/websocket/account-streams/overview#order-types), marks a system-generated order.
+4. Keep any other fill unassigned. Do not assume that the order record arrives before the fill.
 
 ## Example: Account-operator implementation
 

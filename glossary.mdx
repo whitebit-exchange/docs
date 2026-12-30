@@ -30,6 +30,11 @@ Sell [order](#orders).
 A digital representation of value transferable, storable, or tradable electronically.
 </Accordion>
 
+<Accordion title="Atomic execution">
+
+Execution in full or not at all, with no partial result. A conversion in [Convert](/platform/convert) executes atomically, while the platform writes the Convert History record separately; see [Results and retries](/platform/convert#results-and-retries).
+</Accordion>
+
 <Accordion title="Attribution">
 
 In Model B (customers' own accounts), the mechanism that links an end user's WhiteBIT account and activity to the partner that onboarded the user, so fee-share and reporting apply without the partner holding the account. See [Integration models](/concepts/integration-models).
@@ -115,7 +120,7 @@ Crypto Lending enables earning passive income by lending funds to the exchange i
 
 <Accordion title="Crypto-as-a-Service (CaaS)">
 
-A white-label crypto offering that a partner runs for the partner's own end users from the partner's own WhiteBIT account through the API: the partner issues a deposit address per end user, keeps the end-user ledger, and pays out from the account. See [Crypto-as-a-Service](/guides/caas-overview) and [Integration models](/concepts/integration-models#partners-own-account).
+A white-label crypto offering that a partner runs for the partner's own end users from the partner's own WhiteBIT account through the API: the partner issues a deposit address per end user, keeps the end-user ledger, and pays out from the account. See [Crypto-as-a-Service](/guides/caas-overview) and [Integration models](/concepts/integration-models#partner’s-own-account).
 </Accordion>
 </AccordionGroup>
 
@@ -187,6 +192,11 @@ A currency (a medium of exchange) established by government regulation as [money
 A list of all completed (executed) [orders](#orders) including order ID, date, amount, price, conditions, and other relevant data.
 </Accordion>
 
+<Accordion title="Flex fee">
+
+The percentage-based part of a deposit or withdrawal fee. The platform keeps the flex fee within the configured minimum and maximum, then adds the [fixed fee](/guides/payment-integration#fee-calculation) when enabled.
+</Accordion>
+
 <Accordion title="Futures">
 
 See [Perpetual futures](#perpetual-futures)
@@ -212,7 +222,7 @@ An automated strategy that places [limit orders](#limit-order) at fixed price in
 <AccordionGroup>
 <Accordion title="Hedge mode">
 
-An account-level setting for collateral trading accounts that allows simultaneous long and short [positions](#position-side) on the same market; when disabled, the account operates in one-way mode. Toggling requires zero open positions. See [Collateral account hedge mode](/api-reference/trading/collateral-account-hedge-mode) and [Update collateral account hedge mode](/api-reference/trading/update-collateral-account-hedge-mode).
+An account-level setting for collateral trading accounts that allows simultaneous long and short [positions](#position-side) on the same market; when disabled, the account operates in [one-way mode](#one-way-mode). Toggling requires zero open positions. See [Collateral account hedge mode](/api-reference/trading/collateral-account-hedge-mode) and [Update collateral account hedge mode](/api-reference/trading/update-collateral-account-hedge-mode).
 </Accordion>
 
 <Accordion title="High-frequency trading (HFT)">
@@ -307,7 +317,7 @@ The use of exchange's funds to trade [assets](#assets) enables placing [orders](
 
 <Accordion title="Market activity">
 
-[Market](#market) information (last price, [volume](#volumetrade-volume), high, low, change) for the last 24 hours.
+[Market](#market) information (last price, [volume](#volume-trade-volume), high, low, change) for the last 24 hours.
 </Accordion>
 
 <Accordion title="Market order">
@@ -327,7 +337,7 @@ The core system of an exchange pairing buy and sell [orders](#orders). In [coloc
 
 <Accordion title="Memo (destination tag)">
 
-A special identifier some cryptocurrency networks require for transactions. Depositing and withdrawing some cryptocurrencies, such as Ripple (XRP) and Stellar (XLM), requires specifying a memo; on deposits to WhiteBIT, the memo identifies the receiving account, so the platform does not credit a deposit without the issued memo to that account.
+A special identifier some cryptocurrency networks use to route a transfer to the right account behind a shared address, for example on Ripple (XRP) and Stellar (XLM). On deposits to WhiteBIT, the memo identifies the receiving account, so the platform does not credit a deposit without the issued memo to that account; on withdrawals, send the memo whenever the receiving platform issued one, as described in [Create withdraw request](/api-reference/account-wallet/create-withdraw-request).
 </Accordion>
 
 <Accordion title="MiCA">
@@ -352,7 +362,7 @@ The currency used to buy and sell [assets](#assets) on a trading platform.
 
 <Accordion title="Multinetwork">
 
-Cryptocurrency like USDT exists on different networks (e.g. OMNI, Tron, Ethereum). Traders select the network when making a deposit or withdrawal.
+Cryptocurrency like USDT exists on different networks (e.g. Tron, Ethereum, BSC). Traders select the network when making a deposit or withdrawal.
 </Accordion>
 </AccordionGroup>
 
@@ -376,12 +386,17 @@ An OCO order combines a [limit order](#limit-order) with a [stop-limit](#stop-li
 
 <Accordion title="Omnibus account">
 
-A single pooled account holding multiple end users' funds together, as in the [Crypto-as-a-Service](/guides/caas-overview) model. See [Integration models](/concepts/integration-models#partners-own-account).
+A single pooled account holding multiple end users' funds together, as in the [Crypto-as-a-Service](/guides/caas-overview) model. See [Integration models](/concepts/integration-models#partner’s-own-account).
 </Accordion>
 
 <Accordion title="One Triggers the Other (OTO)">
 
 OTO is a trading feature where fulfilling a primary [order](#orders) automatically sets corresponding stop loss and take profit orders. OTO allows specifying prices for stop loss and take profit when creating the primary order.
+</Accordion>
+
+<Accordion title="One-way mode">
+
+The default position mode of a collateral account: the account holds one netted position per [market](#market), and an order on the opposite side reduces the position. [Hedge mode](#hedge-mode), available on futures markets only, holds separate long and short positions instead.
 </Accordion>
 
 <Accordion title="Order book">
@@ -566,7 +581,7 @@ A price set in advance to trigger a stop order.
 
 A [main account](#main-account) manages a sub-account. The main account assigns specific permissions to the sub-account (for example, the main account disables [margin trading](#margin-trading)).
 
-Crypto deposits to a sub-account are off by default and require separate enablement through the assigned account manager. Each sub-account also needs its own deposit permission, set in the create request or, for a sub-account created with an email, with Edit Sub-Account once it is `active`.
+Crypto deposits to a sub-account and withdrawals from a sub-account are off by default and require separate enablement for the main account through the assigned account manager. Each sub-account also needs its own deposit and withdrawal permissions, set in the create request or, for a sub-account created with an email, with Edit Sub-Account once it is `active`.
 
 A sub-account can use a custom trading [fee](#fee) or rebate model defined for the sub-account. Use [`Query Market Fees`](/api-reference/trading/query-market-fee) to retrieve effective fees when an API key belongs to a sub-account.
 
@@ -600,12 +615,12 @@ See [Deal](#deal-trade)
 
 <Accordion title="Trade volume">
 
-See [Volume](#volumetrade-volume)
+See [Volume](#volume-trade-volume)
 </Accordion>
 
 <Accordion title="TradFi futures">
 
-Traditional-finance (TradFi) futures contracts on assets such as equities (for example, `AAPL_USD`). These contracts carry `type: tradfiFutures` and `isTradFiFutures: true` in the [markets](/api-reference/market-data/market-info) response, and availability is region-gated. Placing or modifying an order on a TradFi market additionally requires the account to hold the TradFi futures permission — see [Markets & Trading Pairs](/concepts/markets) for both gates. See [Perpetual futures](#perpetual-futures) for crypto-settled contracts.
+Traditional-finance (TradFi) futures contracts on assets such as equities (for example, `AAPL_PERP`). These contracts carry `type: tradfiFutures` and `isTradFiFutures: true` in the [markets](/api-reference/market-data/market-info) response, and availability is region-gated. Placing or modifying an order on a TradFi market additionally requires the account to hold the TradFi futures permission — see [Markets & Trading Pairs](/concepts/markets) for both gates. See [Perpetual futures](#perpetual-futures) for crypto-settled contracts.
 </Accordion>
 
 <Accordion title="Travel Rule">

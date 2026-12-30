@@ -112,6 +112,8 @@ sequenceDiagram
 <Tabs>
   <Tab title="cURL">
     ```bash
+    # Body formatted for reading. Send it as compact JSON, and use the Base64
+    # encoding of that same string as X-TXC-PAYLOAD.
     # EEA crypto withdrawal with Travel Rule (individual, hosted wallet)
     curl -X POST {{restHost}}/api/v4/main-account/withdraw \
       -H "Content-Type: application/json" \
@@ -129,7 +131,12 @@ sequenceDiagram
             "type": "individual",
             "firstName": "John",
             "lastName": "Doe",
-            "residenceCountry": "DEU"
+            "residenceCountry": "DEU",
+            "address": {
+              "country": "DEU",
+              "city": "Berlin",
+              "addressLine1": "Alexanderplatz 1"
+            }
           },
           "vaspData": {
             "vaspId": "vasp-001"
@@ -156,6 +163,11 @@ sequenceDiagram
                 "firstName": "John",
                 "lastName": "Doe",
                 "residenceCountry": "DEU",
+                "address": {
+                    "country": "DEU",
+                    "city": "Berlin",
+                    "addressLine1": "Alexanderplatz 1",
+                },
             },
             "vaspData": {"vaspId": "vasp-001"},
         },
@@ -170,7 +182,7 @@ sequenceDiagram
 
 [First API Call](/guides/first-api-call) documents the signing details (payload construction, nonce, and headers).
 
-For Go and PHP examples, see [SDKs](/sdks).
+For Go, PHP, TypeScript and Rust, see the official [SDKs](/sdks).
 
 **Entity example:**
 
@@ -182,7 +194,12 @@ For entity withdrawals, set `beneficiary.type` to `"entity"` and provide the leg
   "beneficiary": {
     "type": "entity",
     "fullName": "Acme Trading Ltd",
-    "residenceCountry": "DEU"
+    "residenceCountry": "DEU",
+    "address": {
+      "country": "DEU",
+      "city": "Berlin",
+      "addressLine1": "Alexanderplatz 1"
+    }
   },
   "vaspData": {
     "vaspName": "Famous Vasp Inc"
@@ -211,7 +228,7 @@ Partners must collect beneficiary information (wallet type, beneficiary details,
 
 ## Data processing and privacy
 
-- **Data residency:** WhiteBIT processes data in the European Union. A Data Processing Agreement (DPA) is available on request.
+- **Data residency:** WhiteBIT processes data in the European Union. A Data Processing Agreement (DPA) is available on request from the account manager.
 - **GDPR:** WhiteBIT processes data in accordance with the General Data Protection Regulation (GDPR).
 - **Sub-processors:** For the current list of sub-processors, contact compliance@whitebit.com.
 - **Data retention:** For data retention policies, contact compliance@whitebit.com.
@@ -246,9 +263,9 @@ Regulatory requirements are evolving. Travel Rule enforcement and MiCA restricti
 
 ## Contact
 
-- **compliance@whitebit.com** — DPA requests, sub-processor lists, data retention policies, VASP registration details, and restricted-jurisdiction confirmations
+- **compliance@whitebit.com** — sub-processor lists, data retention policies, VASP registration details, and restricted-jurisdiction confirmations
 - **institutional@whitebit.com** — certificate verification and institutional onboarding
-- **Account manager** — Travel Rule API access
+- **Account manager** — DPA requests and Travel Rule API access
 
 Include the account jurisdiction, the partner type, and the specific request in the first message to avoid an extra clarification round-trip.
 

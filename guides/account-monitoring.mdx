@@ -31,7 +31,7 @@ WhiteBIT separates funds into three balance types. Each has a dedicated balance 
 
 For an explanation of balance types and how funds move between balances, see [Balances & Transfers](/concepts/balances).
 
-Every endpoint and stream in this guide operates on the account that owns the API key — to monitor a sub-account, use the sub-account's dedicated key. A main-account key can also query a sub-account's Main, Spot, and Collateral balances via [`POST /api/v4/sub-account/balances`](/api-reference/sub-accounts/sub-account-balances). See [Sub-Accounts](/api-reference/sub-accounts/overview) for key management.
+Every endpoint and stream in this guide operates on the account that owns the API key — to monitor a sub-account, use the sub-account's dedicated key. A main-account key can also query a sub-account's Main, Spot, and Collateral balances via [`POST /api/v4/sub-account/balances`](/api-reference/sub-accounts/sub-account-balances). See [Sub-Accounts](/api-reference/sub-accounts/overview) for key management and [API key scope](/api-reference/authentication#api-key-scope) for the data that separate keys share.
 
 ### Fetch Trade balance
 
@@ -64,7 +64,7 @@ Every endpoint and stream in this guide operates on the account that owns the AP
             data = {}
         data["request"] = path
         data["nonce"] = int(time.time() * 1000)
-        data_json = json.dumps(data)
+        data_json = json.dumps(data, separators=(",", ":"))
         payload_b64 = base64.b64encode(data_json.encode()).decode()
         signature = hmac.new(
             API_SECRET.encode(), payload_b64.encode(), hashlib.sha512
@@ -85,7 +85,7 @@ Every endpoint and stream in this guide operates on the account that owns the AP
   </Tab>
 </Tabs>
 
-For Go and PHP examples, see [SDKs](/sdks).
+For Go, PHP, TypeScript and Rust, see the official [SDKs](/sdks).
 
 **Response fields:**
 
@@ -115,7 +115,15 @@ The following example assumes an authenticated WebSocket session. Private channe
     import json, websockets, asyncio
 
     async def monitor_balance():
-        async with websockets.connect("{{wsHost}}") as ws:
+        # The server does not answer protocol-level pings: turn them off and send "ping" messages
+        async with websockets.connect("{{wsHost}}", ping_interval=None) as ws:
+            async def keepalive():
+                while True:
+                    await asyncio.sleep(50)
+                    await ws.send(json.dumps({"id": 0, "method": "ping", "params": []}))
+
+            ping_task = asyncio.create_task(keepalive())
+
             # Authenticate first — see "Authenticate for private channels"
             # in the WebSocket Quickstart. Private channels require
             # authorization before subscribing.
@@ -201,7 +209,7 @@ See [Webhooks](/platform/webhook) for setup, signature verification, and event t
 
 ### Open orders
 
-Query active orders across all markets or filter by a specific market:
+Query active orders across all markets or filter by a specific market. The endpoint returns 50 orders per request by default and 100 at most: raise `limit` and page with `offset` until a page returns fewer orders than `limit`.
 
 **Endpoint:** [`POST /api/v4/orders`](/api-reference/trading/query-unexecuted-orders)
 

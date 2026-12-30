@@ -5,6 +5,7 @@ sidebarTitle: "Trading Bot"
 ---
 
 import RegionHostRest from '/snippets/region-host-rest.mdx';
+import RegionalRestrictionNote from '/snippets/RegionalRestrictionNote.mdx';
 
 <RegionHostRest />
 
@@ -88,7 +89,7 @@ For strategies that do not require sub-second data, poll market data via REST:
   </Tab>
 </Tabs>
 
-For Go and PHP examples, see [SDKs](/sdks).
+For Go, PHP, TypeScript and Rust, see the official [SDKs](/sdks).
 
 **Endpoints:**
 - [`GET /api/v4/public/ticker`](/api-reference/market-data/market-activity) — 24h ticker statistics for all markets
@@ -100,14 +101,16 @@ For real-time data, subscribe to WebSocket market streams:
 
 | Channel | Subscribe method | Data |
 |---------|-----------------|------|
-| [Last Price](/websocket/market-streams/lastprice) | `lastprice_subscribe` | Price updates on every trade |
+| [Last Price](/websocket/market-streams/lastprice) | `lastprice_subscribe` | Last traded price, every second when the price changes |
 | [Depth](/websocket/market-streams/depth) | `depth_subscribe` | Orderbook depth updates |
 
 ```python
 import json, asyncio, websockets
 
 async def stream_market_data():
-    async with websockets.connect("{{wsHost}}") as ws:
+    # The server does not answer protocol-level pings: turn them off. A long-running bot
+    # also sends "ping" messages, see "Ping/pong keepalive" below
+    async with websockets.connect("{{wsHost}}", ping_interval=None) as ws:
         # Subscribe to last price updates
         await ws.send(json.dumps({
             "id": 1,
@@ -145,6 +148,10 @@ See the [WebSocket Quickstart](/guides/websocket-quickstart) for connection setu
 
 ## Order placement
 
+<RegionalRestrictionNote />
+
+In the EU region, a limit order needs `ioc: true` and bulk orders are not available, so the grid bot in this guide cannot run there.
+
 Every private endpoint in this guide is signed with HMAC-SHA512. The `send_request` helper below handles the signing and a thread-safe nonce; the rest of the guide reuses it.
 
 <Note>
@@ -174,14 +181,14 @@ def _next_nonce():
         _last_nonce = n
         return str(n)
 
-def send_request(path, data=None):
+def send_request(path, data=None, timeout=15):
     """Send a signed request. Returns the decoded JSON body.
     Raises requests.HTTPError on HTTP 4xx/5xx — caller can inspect
     `.response.status_code` and `.response.json()`."""
     data = dict(data or {})
     data["request"] = path
     data["nonce"] = _next_nonce()
-    data_json = json.dumps(data)
+    data_json = json.dumps(data, separators=(",", ":"))
     payload_b64 = base64.b64encode(data_json.encode()).decode()
     signature = hmac.new(
         API_SECRET.encode(), payload_b64.encode(), hashlib.sha512
@@ -192,7 +199,8 @@ def send_request(path, data=None):
         "X-TXC-PAYLOAD": payload_b64,
         "X-TXC-SIGNATURE": signature,
     }
-    resp = requests.post(BASE_URL + path, headers=headers, data=data_json)
+    # requests has no default timeout: without one, a lost response blocks the call
+    resp = requests.post(BASE_URL + path, headers=headers, data=data_json, timeout=timeout)
     resp.raise_for_status()
     return resp.json()
 ```
@@ -230,16 +238,18 @@ Place a limit order using the order creation endpoint:
       -H "X-TXC-APIKEY: YOUR_API_KEY" \
       -H "X-TXC-PAYLOAD: BASE64_PAYLOAD" \
       -H "X-TXC-SIGNATURE: HMAC_SIGNATURE" \
-      -d '{"market":"BTC_USDT","side":"buy","amount":"0.001","price":"60000","clientOrderId":"bot-btc-buy-0001","request":"/api/v4/order/new","nonce":1700000000000}'
+      -d '{"market":"BTC_USDT","side":"buy","amount":"0.001","price":"30000","clientOrderId":"bot-btc-buy-0001","request":"/api/v4/order/new","nonce":1700000000000}'
     ```
   </Tab>
   <Tab title="Python">
     ```python
+    # Below the market, so the order stays open. Check the current price first:
+    # a price outside the market price bands is refused with code 250.
     order = send_request("/api/v4/order/new", {
         "market": "BTC_USDT",
         "side": "buy",
         "amount": "0.001",
-        "price": "60000",
+        "price": "30000",
         "clientOrderId": f"bot-btc-buy-{int(time.time() * 1000)}"
     })
     print(f"Order placed: {order.get('orderId')}")
@@ -270,28 +280,30 @@ Place up to 100 limit orders in a single request — one round trip instead of u
       -H "X-TXC-APIKEY: YOUR_API_KEY" \
       -H "X-TXC-PAYLOAD: BASE64_PAYLOAD" \
       -H "X-TXC-SIGNATURE: HMAC_SIGNATURE" \
-      -d '{"orders":[{"market":"BTC_USDT","side":"buy","amount":"0.001","price":"59900","clientOrderId":"bot-grid-1700000000000-0"},{"market":"BTC_USDT","side":"buy","amount":"0.001","price":"59800","clientOrderId":"bot-grid-1700000000000-1"}],"request":"/api/v4/order/bulk","nonce":1700000000000}'
+      -d '{"orders":[{"market":"BTC_USDT","side":"buy","amount":"0.001","price":"29900","clientOrderId":"bot-grid-1700000000000-0"},{"market":"BTC_USDT","side":"buy","amount":"0.001","price":"29800","clientOrderId":"bot-grid-1700000000000-1"}],"request":"/api/v4/order/bulk","nonce":1700000000000}'
     ```
   </Tab>
   <Tab title="Python">
     ```python
-    # Place 5 buy orders at descending prices.
+    # Place 5 buy orders at descending prices, all below the market.
     # Note: `market` goes on each order item, not at the top level.
     run_id = int(time.time() * 1000)
     orders = [
-        {"side": "buy", "amount": "0.001", "price": str(60000 - i * 100), "market": "BTC_USDT",
+        {"side": "buy", "amount": "0.001", "price": str(30000 - i * 100), "market": "BTC_USDT",
          "clientOrderId": f"bot-grid-{run_id}-{i}"}
         for i in range(5)
     ]
     result = send_request("/api/v4/order/bulk", {"orders": orders})
 
     # Bulk response is an array of {result, error} pairs. `result` is null on failure.
-    for i, item in enumerate(result):
-        if item.get("result"):
-            print(f"Order {i}: placed (ID {item['result']['orderId']})")
+    # Match a placed order by its clientOrderId, not by its position.
+    for item in result:
+        placed = item.get("result")
+        if placed:
+            print(f"{placed['clientOrderId']}: placed (ID {placed['orderId']})")
         else:
             err = item.get("error") or {}
-            print(f"Order {i}: failed — code {err.get('code')}, {err.get('message', 'unknown')}")
+            print(f"Order failed: code {err.get('code')}, {err.get('message', 'unknown')}")
     ```
   </Tab>
 </Tabs>
@@ -302,7 +314,7 @@ Place up to 100 limit orders in a single request — one round trip instead of u
 
 ### Placing orders over WebSocket
 
-The [WebSocket Order Management](/websocket/order-management/overview) methods place, modify, and cancel orders as JSON-RPC calls on the same authorized WebSocket connection used for [fill monitoring](#websocket-fill-monitoring) — an alternative to the REST order endpoints. Placing over the open socket removes the per-request HTTP round trip and the per-request HMAC signature: the connection authorizes once, and every later order frame rides that session. REST `/order/bulk` places up to 100 orders in one request, while the WebSocket methods place one order per frame, so keep REST bulk for atomic batches; the kill-switch deadman below stays on REST.
+The [WebSocket Order Management](/websocket/order-management/overview) methods place, modify, and cancel orders as JSON-RPC calls on the same authorized WebSocket connection used for [fill monitoring](#websocket-fill-monitoring) — an alternative to the REST order endpoints. Placing over the open socket removes the per-request HTTP round trip and the per-request HMAC signature: the connection authorizes once, and every later order frame rides that session. REST `/order/bulk` places up to 100 orders in one request, while the WebSocket methods place one order per frame, so keep REST bulk for large batches; the kill-switch deadman below stays on REST.
 
 A placement is one JSON-RPC frame; the server answers with a single frame carrying the same `id`, interleaved with the subscription pushes, so correlate answers by `id`:
 
@@ -311,7 +323,7 @@ A placement is one JSON-RPC frame; the server answers with a single frame carryi
   "id": 201,
   "method": "order_limit_place",
   "params": [
-    { "market": "BTC_USDT", "side": "buy", "amount": "0.01", "price": "60000", "client_order_id": "bot-1" }
+    { "market": "BTC_USDT", "side": "buy", "amount": "0.01", "price": "30000", "client_order_id": "bot-1" }
   ]
 }
 ```
@@ -361,7 +373,7 @@ The kill-switch cancels every active order on the configured market after a time
 
 ### Heartbeat refresh loop
 
-The bot must refresh the kill-switch before the timer expires. If the bot fails to refresh, all orders cancel automatically. Retry a failed refresh after a short delay instead of waiting the full interval — with a 45-second interval and a 60-second timeout, one skipped refresh expires the timer before the next scheduled attempt. A refresh only sets the timer again, so retrying it after a `5xx` is safe, unlike a retry of order placement.
+The bot must refresh the kill-switch before the timer expires. If the bot fails to refresh, all orders cancel automatically. Except after a `401` or `412`, retry a failed refresh after a short delay instead of waiting the full interval — with a 45-second interval and a 60-second timeout, one skipped refresh expires the timer before the next scheduled attempt. A refresh only sets the timer again, so retrying it after a `5xx` is safe, unlike a retry of order placement.
 
 ```python
 import threading
@@ -372,11 +384,16 @@ def kill_switch_heartbeat(market, timeout_seconds, refresh_interval):
     timeout_str = str(timeout_seconds)  # API requires timeout as string
     while True:
         try:
+            # 4 seconds to connect and 4 to read leave time for one retry before the timer expires
             send_request("/api/v4/order/kill-switch", {
                 "market": market,
                 "timeout": timeout_str,
-            })
+            }, timeout=4)
         except Exception as e:
+            status = getattr(getattr(e, "response", None), "status_code", None)
+            if status in (401, 412):
+                print(f"Kill-switch refresh refused: HTTP {status} — stopping")
+                return  # auth failure: the timer expires and cancels the orders
             print(f"Kill-switch refresh failed: {e} — retrying in 5s")
             time.sleep(5)
             continue
@@ -464,7 +481,7 @@ async def monitor_fills(ws):
 
 ## Error handling
 
-Unattended bots must handle three failure modes: HTTP 429 rate limits, transient HTTP 5xx responses, and HTTP 4xx validation errors that should not be retried.
+Unattended bots must handle three failure modes: HTTP 429 rate limits, transient HTTP 5xx responses, and HTTP 4xx validation errors that should not be retried, except error `10006` on order placement.
 
 ### Rate limit backoff
 
@@ -488,7 +505,7 @@ def send_request_with_retry(path, data=None, max_retries=5, retry_5xx=False):
     raise Exception(f"Max retries exceeded for {path}")
 ```
 
-Pass `retry_5xx=True` only on read-only requests. Order placement keeps the default: after a `5xx` or a timeout on order placement, look the order up by `clientOrderId` before resending, as described in [Client Order ID](/guides/client-order-id).
+Pass `retry_5xx=True` only on read-only requests. Order placement keeps the default: after a timeout or a `5xx` on order placement, other than a `503` with code `10012`, look the order up by `clientOrderId` before resending, as described in [Client Order ID](/guides/client-order-id).
 
 ### Error classification
 
@@ -497,17 +514,20 @@ Pass `retry_5xx=True` only on read-only requests. Order placement keeps the defa
 | HTTP `429` without a nonce error message | `Too many requests.` (rate limit) | Exponential backoff (1s → 2s → 4s → max 30s, with jitter) | Yes |
 | HTTP `429` + a nonce error message | `Nonce must be greater than the previous one.` | Resend with a new nonce. `send_request_with_retry` handles it, as each attempt signs a new nonce | Yes |
 | HTTP `401` | — | Stop trading, investigate — never auto-retry auth failures | No |
-| HTTP `422` + body `code: 10` | Not enough balance | Log, skip order, re-check balance | No |
-| HTTP `422` + body `code: 30/31/32/33` | Validation failed (field-specific) | Fix the request — inspect the `errors` map | No |
+| HTTP `412` + body `code: 2` | The API key is switched off, for example after a request from an IP address outside the whitelist | Stop trading. If a `401` with code `3` came before the first `412`, fix the IP whitelist. Then re-enable the key in the API settings. See [IP whitelist violations](/api-reference/authentication#ip-whitelist-violations) | No |
+| HTTP `422` + body `code: 10`, or `code: 37` with `errors.amount` on a market or stop-market buy | Not enough balance | Log, skip order, re-check balance | No |
+| HTTP `400` or `422`, depending on the endpoint, + body `code: 30/31/32/33/36` | Validation failed (field-specific) | Fix the request — inspect the `errors` map | No |
 | HTTP `422` + body `code: 51` | Trading in the market is not allowed | Skip market, check status via REST | No |
+| HTTP `422` + body `code: 10006` | Trading region of the account could not be verified or is not supported | Retry a few times after a short delay with exponential backoff. Do not treat the account or the API key as invalid. Contact support if it persists. The `send_request_with_retry` sample does not retry a `422`: add a check for this code to retry it. On `POST /api/v4/order/bulk`, the code comes with HTTP `200` inside the `error` object of the failed item: resend only the orders that were not placed. See [Order placement error 10006](/api-reference/rate-limits#order-placement-error-10006) | Yes, with a code check |
 | HTTP `5xx` on a read-only request | — | Backoff and retry | Yes |
-| HTTP `5xx` or a timeout on order placement | — | Before resending, look the order up by the `clientOrderId` set in the request. See [Client Order ID](/guides/client-order-id) | No |
+| HTTP `503` + body `code: 10012` | The API did not execute the request | Resend with a new nonce after a short delay, order placement included, and stop after a few attempts. The `send_request_with_retry` sample does not retry a `5xx` on order placement: add a check for this code to retry it | Yes, with a code check |
+| Any other HTTP `5xx` or a timeout on order placement | — | Before resending, look the order up by the `clientOrderId` set in the request. See [Client Order ID](/guides/client-order-id) | No |
 
 <Warning>
-  Never auto-retry `401` authentication errors. A failed auth indicates an incorrect signature, expired key, IP whitelist mismatch, or a block on the key's sub-account or its main account (`This user is blocked`) — retrying floods the API without resolving the root cause.
+  Never auto-retry `401` authentication errors. A failed auth indicates an incorrect signature, IP whitelist mismatch, or a block on the key's sub-account or its main account (`This user is blocked`) — retrying floods the API without resolving the root cause.
 </Warning>
 
-See [Rate Limits & Error Codes](/api-reference/rate-limits) for the complete error reference.
+See [Rate Limits & Error Codes](/api-reference/rate-limits) for authentication errors, HTTP status codes, and the retry strategy. Each endpoint page lists its error responses.
 
 ## Reconnection and recovery
 
@@ -551,7 +571,9 @@ async def connect_with_retry(url, max_delay=60):
     delay = 1
     while True:
         try:
-            ws = await websockets.connect(url)
+            # The server does not answer protocol-level pings: turn them off and send "ping"
+            # messages from the main message loop
+            ws = await websockets.connect(url, ping_interval=None)
             print("WebSocket connected")
             return ws
         except Exception as e:
@@ -585,6 +607,8 @@ async def run_bot():
             for i, sub in enumerate(subscriptions):
                 await ws.send(json.dumps({"id": i + 1, **sub}))
 
+            # Also send a "ping" every 50 seconds from this loop, see
+            # "Ping/pong keepalive" above.
             # Process messages — `handle_message` is a strategy-specific
             # callback the caller provides. The grid-bot walkthrough below
             # shows the strategy-specific replacement trigger.
@@ -604,8 +628,15 @@ WebSocket streams do not replay messages that arrived during a disconnection. Af
 ```python
 def reconcile_state(market, local_orders):
     """Query active orders; reconcile against local state."""
-    # 1. Active orders on the exchange right now
-    active = send_request("/api/v4/orders", {"market": market})
+    # 1. Active orders on the exchange right now. The endpoint returns 50 orders
+    #    by default and 100 at most, so read pages until one is not full.
+    active, offset = [], 0
+    while True:
+        page = send_request("/api/v4/orders", {"market": market, "limit": 100, "offset": offset})
+        active += page
+        if len(page) < 100:
+            break
+        offset += 100
     server_ids = {o["orderId"] for o in active}
 
     # 2. Drop any local order that the server no longer knows about
@@ -667,6 +698,8 @@ The lifecycle, mapped to the sections above:
 The replacement trigger is the only strategy-specific code — and the step bots most often get wrong:
 
 ```python
+from decimal import Decimal
+
 async def handle_message(data):
     """Replacement trigger. deals_update fires per PARTIAL execution —
     log fills there, never replace. Replace only on ordersPending
@@ -678,13 +711,20 @@ async def handle_message(data):
             if filled is None:
                 return  # not a grid order
             up = filled["side"] == "buy"
-            send_request("/api/v4/order/new", {
+            side = "sell" if up else "buy"
+            # Decimal keeps the price a multiple of tickSize; float math does not
+            step = Decimal(str(GRID_SPACING))
+            price = str(Decimal(str(filled["price"])) + (step if up else -step))
+            new = send_request("/api/v4/order/new", {
                 "market": MARKET,
-                "side": "sell" if up else "buy",
+                "side": side,
                 "amount": ORDER_AMOUNT,
-                "price": str(float(filled["price"]) + (GRID_SPACING if up else -GRID_SPACING)),
+                "price": price,
                 "clientOrderId": f"grid-{order['id']}-r",
             })
+            # Track the replacement, so that its fill places the next order
+            grid_orders[new["orderId"]] = {
+                "side": side, "price": price, "level": filled["level"] + (1 if up else -1)}
 ```
 
 <Note>

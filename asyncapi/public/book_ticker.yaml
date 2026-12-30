@@ -26,7 +26,7 @@ channels:
 
       **Update Interval**: Instant snapshot on subscribe, then an update on every best bid or ask change. The server sends no messages while the best bid and ask are unchanged.
 
-      **Subscription**: Can be for specific market or all markets (empty params)
+      **Subscription**: Can be for specific market or all markets (empty params). Each subscribe request for a market adds that market to the existing subscriptions on the connection.
     messages:
       bookTickerSubscribe:
         $ref: '#/components/messages/bookTickerSubscribe'
@@ -115,7 +115,7 @@ components:
       payload:
         $ref: '#/components/schemas/BookTickerUpdate'
       examples:
-        - name: bookTickerSnapshot
+        - name: bookTickerUpdate
           summary: |
             Book ticker update with 8 elements:
             - [0]: Transaction time (1751958383.5933869, Unix timestamp from matchengine)
@@ -138,6 +138,21 @@ components:
                 - "12547000"
                 - "0.000011776"
                 - "17424000"
+        - name: bookTickerUpdateNoBids
+          summary: |
+            Book ticker update for a market with no bids. Best bid price and amount are "0".
+          payload:
+            id: null
+            method: bookTicker_update
+            params:
+              - - 1798464712.632113
+                - 1798464994.607147
+                - BTC_USDT
+                - 1
+                - "0"
+                - "0"
+                - "1000"
+                - "1"
 
     bookTickerUnsubscribe:
       name: BookTickerUnsubscribe
@@ -226,7 +241,7 @@ components:
           description: Market name
           x-field-name: market
         - type: integer
-          description: Monotonic update counter
+          description: Monotonic but not consecutive update counter. The value can increase by more than 1 between two messages, which does not indicate a gap.
           x-field-name: update_id
         - type: string
           description: Current best bid price

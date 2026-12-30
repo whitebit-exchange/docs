@@ -21,6 +21,8 @@ Create separate API keys for each application, service, or environment.
 - **No client-side keys:** Never embed API secrets in client-side code (browser JavaScript, mobile apps). API secrets must remain server-side only.
 - **Environment isolation:** Use separate API keys for each application or service (e.g., one for the trading bot, one for the monitoring dashboard, one for the withdrawal service).
 
+Separate API keys do not separate balances, orders, or positions. See [API key scope](/api-reference/authentication#api-key-scope).
+
 <Warning>
   Never expose API secrets in client-side code, version control, or log files. Store secrets in environment variables or a dedicated secrets manager.
 </Warning>
@@ -32,8 +34,12 @@ Restrict API key usage to known IP addresses using the IP whitelist.
 - Each API key supports up to **50 IP addresses** in the whitelist
 - Configure the whitelist in the API key settings at [whitebit.com/settings/api](https://whitebit.com/settings/api)
 - **Production recommendation:** Always enable IP whitelisting for production API keys
-- If the application runs on dynamic infrastructure (e.g., autoscaling), whitelist the NAT gateway or load balancer IP range
+- If the application runs on dynamic infrastructure (e.g., autoscaling) or on a server without a fixed outgoing IP address, route requests through a gateway with a static IP address, such as a NAT gateway, and whitelist that address. Without one, add every address the server can use, up to 50 per key. The whitelist takes exact addresses only, not ranges or subnets. Turn the IP restriction off only when neither option is possible
 - IP whitelisting is the primary defense against stolen API credentials
+
+<Warning>
+  A single request made with the key from an IP address that is not on the whitelist returns HTTP `401` with code `3` (invalid IP address) and switches the API key off at once. Every later request with that key, from any IP address, returns HTTP `412` with code `2` until the key is re-enabled in the API settings on the website. A `401` with code `3` followed by `412` with code `2` in the logs means a whitelist violation switched the key off. See [IP whitelist violations](/api-reference/authentication#ip-whitelist-violations).
+</Warning>
 
 ## Secret storage
 
@@ -146,4 +152,4 @@ Create distinct API keys for distinct concerns:
 | Fund management | `Info + Trading + Deposit + Withdraw` | Full access required for deposits/withdrawals |
 | Monitoring / analytics | `Info + Trading` | Read-only usage with no trade execution |
 
-Each key has a dedicated IP whitelist — configure the whitelist to match the application's infrastructure. Revoking one key does not affect other applications.
+Each key has a dedicated IP whitelist — configure the whitelist to match the application's infrastructure. Revoking one key does not affect other applications. Separate keys do not separate account data: see [API key scope](/api-reference/authentication#api-key-scope).

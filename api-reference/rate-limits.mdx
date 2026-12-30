@@ -29,17 +29,29 @@ On private endpoints called with an API key, a `429` with code `0` can also be a
 
 ## REST API error format
 
-All v4 endpoints return errors as JSON. The format differs between public and private APIs.
+The v4 endpoints return application errors as JSON, and the format differs between public and private APIs. A failure at the gateway, such as a rate limit (`429`), maintenance (`503`) or an unknown route (`404`), can have an empty or non-JSON body, so check the status before parsing the body.
 
 ### Public endpoints
+
+Public endpoints do not share one error format. The order book, market depth and trades endpoints return HTTP `422` with each invalid field mapped to its error text, and [Funding history](/api-reference/market-data/funding-history) returns the same format for an unknown market:
+
+```json
+{
+  "market": ["Market is not available."]
+}
+```
+
+The collateral markets and futures endpoints return `success`, `message` and `errors`:
 
 ```json
 {
   "success": false,
   "message": "ERROR MESSAGE",
-  "params": []
+  "errors": []
 }
 ```
+
+[Pool Overview](/api-reference/mining-pool/pool-overview) returns HTTP `503` with only `message` and `code` when the statistics are unavailable.
 
 ### Private endpoints
 
@@ -54,9 +66,13 @@ All v4 endpoints return errors as JSON. The format differs between public and pr
 }
 ```
 
+On most main account, sub-account, Mining Pool, Travel Rule and Address Checker endpoints, a request that fails field validation returns HTTP `400` with `code` `0` and the message `Validation failed`. The Mining Pool [Get Payout Destination](/api-reference/mining-pool/get-payout-destination) and [Set Payout Destination](/api-reference/mining-pool/set-payout-destination) endpoints return HTTP `200` with `success` set to `false` instead. Trade endpoints return HTTP `422` or `400` for a failed field validation, depending on the endpoint, usually with code `30`, `31` or `32`. A rejected business rule returns HTTP `400` or `422`, depending on the endpoint; each endpoint page lists its error responses. One exception is [Create address check](/api-reference/address-checker/create-address-check): when the Main balance does not cover the check, it returns HTTP `200` with only an `errors` object and no `id`. Some failures, such as an unavailable endpoint, a locked request or a rate limit, return only `message` and `code`. Some `422` and `451` responses carry only `errors`, without `code` and `message`. Treat all three fields as optional when parsing an error, and do not expect every value in `errors` to be a list of messages: some endpoints return a single string, and the withdraw endpoints can add a `required` object with the current limits and fees. The timeout error of [Create code](/api-reference/account-wallet/create-code) carries the created code string in `code` instead of a number.
+
+The `code` value does not identify an error on its own. For example, `code: 1` is a blocked user at `401` and a required two-factor step at `412`, and `code: 3` is an invalid IP address at `401`. The same HTTP status and code can also repeat across endpoints: `422` with `code: 3` on [Create withdraw request](/api-reference/account-wallet/create-withdraw-request) is an amount that is too small or, with the message `Unique ID already exists`, the second of two simultaneous requests with the same `uniqueId`; on [Transfer between balances](/api-reference/account-wallet/transfer-between-balances) it is not enough balance. Read the status and the code together with the `message` and `errors` fields, and use the error list on the endpoint's page, or the [Authentication error reference](#authentication-error-reference) for authentication errors.
+
 ## Authentication error reference
 
-The following errors are returned by private REST endpoints when the request signature or credentials are invalid, when the nonce is refused, or when the key belongs to a sub-account that is blocked or whose main account is blocked.
+The following errors are returned by private REST endpoints when the request signature or credentials are invalid, when the nonce is refused, when the request comes from an IP address that is not on the key's whitelist, when the key is switched off, when the key belongs to a sub-account that is blocked or whose main account is blocked, or, coming soon, when the API cannot load the account behind the key.
 
 <ConceptTable
   columns={[
@@ -66,6 +82,57 @@ The following errors are returned by private REST endpoints when the request sig
   ]}
   rows={authErrors}
 />
+
+## Order placement error 10006
+
+REST order placement can return HTTP `422` with code `10006` when the trading region of the account could not be verified or is not supported:
+
+```json
+{
+  "code": 10006,
+  "message": "Validation failed",
+  "errors": {
+    "error": ["We could not verify trading restrictions for your account. Please contact support."]
+  }
+}
+```
+
+It is the same error on REST and WebSocket, and only the message differs: REST returns the text above, and WebSocket returns `region is unknown or not supported`. See [WebSocket Order Management](/websocket/order-management/overview#regional-availability). The error is separate from the regional refusals `10007`–`10010`.
+
+The check can fail temporarily on the platform side. For REST requests, retry a few times after a short delay with exponential backoff, as in [Exponential backoff](#exponential-backoff). Do not treat the account or the API key as invalid. Contact support if the error persists after the retries.
+
+The spot and collateral endpoints that create one order, and [Create collateral OCO order](/api-reference/trading/create-collateral-oco-order), return `10006` with HTTP `422`. [Bulk Limit Order](/api-reference/trading/bulk-limit-order) does not return `422` for it: a rejected item comes back with HTTP `200`, and its integer `code` is inside that item's `error` object. Withdrawal endpoints never return `10006`.
+
+## Regional asset restriction
+
+Withdrawal, deposit and code requests can be refused with HTTP `451 Unavailable For Legal Reasons` when the asset is restricted in the country of the account. The restriction is set for each asset and country, not for an individual account.
+
+The country stored on the account applies.
+
+The body has `errors.error` only, with no `code` and no `message`:
+
+```json
+{
+  "errors": {
+    "error": ["Unfortunately, this asset is unavailable in your country"]
+  }
+}
+```
+
+Check for the `451` status, not the message text. The text can change without an API change, and no request header changes the language of the text.
+
+The following endpoints return this refusal:
+
+- [Create withdraw request](/api-reference/account-wallet/create-withdraw-request)
+- [Create withdraw request with specific amount](/api-reference/account-wallet/create-withdraw-request-with-specific-amount)
+- [Get cryptocurrency deposit address](/api-reference/account-wallet/get-cryptocurrency-deposit-address)
+- [Create new address for deposit](/api-reference/account-wallet/create-new-address-for-deposit)
+- [Get fiat deposit address](/api-reference/account-wallet/get-fiat-deposit-url)
+- [Create virtual account](/api-reference/account-wallet/create-virtual-account)
+- [Get virtual account status](/api-reference/account-wallet/get-virtual-account-status)
+- [Create fiat deposit](/api-reference/account-wallet/create-fiat-deposit)
+- [Create code](/api-reference/account-wallet/create-code)
+- [Apply code](/api-reference/account-wallet/apply-code), for the currency of the code
 
 ## HTTP status codes
 
@@ -85,18 +152,21 @@ The following errors are returned by private REST endpoints when the request sig
 | Error type | Retry? | Strategy |
 |-----------|--------|----------|
 | Rate limit (`429` without a nonce error message) | Yes | Exponential backoff: start at 1s, double on each retry, cap at 30s. Add jitter. |
-| Nonce error (`429` with a nonce error message) | Yes | Resend at once with a new, higher nonce. Do not back off. |
+| Nonce error (`429` with a nonce error message) | Yes | Resend at once with a new, higher nonce. Do not back off. If the resends are refused too, stop and check the clock and any other process that uses the same key. |
 | Authentication error | No | Fix the root cause: check API key validity, signature computation, and header names. |
-| Validation error | No | Fix the request parameters. Read the `errors` field for field-level feedback. |
+| Validation error (any code except `10006`) | No | Fix the request parameters. Read the `errors` field for field-level feedback. |
+| Order placement error `10006` (`422`) | Yes, a few times | Exponential backoff, as for a rate limit. The region check can fail temporarily on the platform side. Do not treat the account or the API key as invalid. Contact support if it persists after the retries. See [Order placement error 10006](#order-placement-error-10006). |
 | Insufficient balance | No | Check the account balance and wait for pending operations to settle. For a conversion, transfer the source currency to the Trade balance; see [Convert balances](/platform/convert#balances). |
 | Server error (5xx) on a read-only request | Yes | Exponential backoff. If persistent, check platform status. |
+| `503` with code `10012` (request not sent, coming soon) | Yes | The API did not execute the request, on order creation included. Resend the request with a new nonce after a short delay, and stop after a few attempts. |
 | Timeout or server error on order creation | Only after a check | The exchange may have placed the order. Look the order up by its `clientOrderId` and resend only as described in [Order lookup after a lost response](/guides/client-order-id#order-lookup-after-a-lost-response). |
-| Server error or confirm code `0` on a conversion | Only after a check | The conversion may have executed. Follow [Results and retries](/platform/convert#results-and-retries) before converting again. |
+| Timeout, server error or confirm code `0` on a conversion | Only after a check | The conversion may have executed. Follow [Results and retries](/platform/convert#results-and-retries) before converting again. |
 | Timeout or server error on a transfer between balances | No | [Transfer between balances](/api-reference/account-wallet/transfer-between-balances) takes no idempotency key, and a transfer can still complete after a timeout or a server error. A matching record in [Get transfer history](/api-reference/account-wallet/get-transfer-history) means the transfer completed. No record can also mean the transfer is still queued, so repeat the check and do not resend automatically. A transfer that never shows is a manual check. |
 | Timeout, server error or `200` on a sub-account transfer | No | [Sub-Account Transfer](/api-reference/sub-accounts/sub-account-transfer) takes no idempotency key. A transfer can still complete after a timeout or a server error, and can still fail after a `200`. The transfer history shows that the request was received, not that the funds moved. Store a record of each transfer before the call, then read `main` for the ticker with [Sub-Account Balances](/api-reference/sub-accounts/sub-account-balances) until it shows the transfer, and do not resend while waiting. A transfer that does not show is a manual check. |
 | Timeout or server error on a withdrawal | Only after a check | Look up the stored unique withdrawal ID in the [deposit and withdrawal history](/api-reference/account-wallet/get-deposit-withdraw-history) before sending any new withdrawal request. |
+| Timeout or server error on WhiteBIT code creation | Only after a check | The code may already exist and hold the amount. Look for it in [Get account codes](/api-reference/account-wallet/get-my-codes) before creating another one. |
 
-The flowchart shows the check that each operation needs after a failed request. A `429` with a nonce error message needs no check: resend the request at once with a new nonce. Order creation is not in the flowchart: a timeout or a server error on order creation needs the lookup in [Order lookup after a lost response](/guides/client-order-id#order-lookup-after-a-lost-response) before any resend.
+The flowchart shows the check that each operation needs after a failed request. A `429` with a nonce error message needs no check: resend the request at once with a new nonce. A `503` with code `10012` needs no check either, on any operation: resend the request with a new nonce after a short delay. Order creation is not in the flowchart: a timeout or any other server error on order creation needs the lookup in [Order lookup after a lost response](/guides/client-order-id#order-lookup-after-a-lost-response) before any resend. WhiteBIT code creation is not in the flowchart either; its check is in the table.
 
 ```mermaid
 flowchart TD

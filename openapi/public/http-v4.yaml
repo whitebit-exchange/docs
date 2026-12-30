@@ -26,11 +26,12 @@ info:
 
     ## Error responses
 
-    Public V4 endpoints do not share a single error schema. Depending on the endpoint, an error arrives in one of three shapes (there is no `params` field on any public error):
+    Public V4 endpoints do not share a single error schema. Depending on the endpoint, an error arrives in one of four shapes (there is no `params` field on any public error):
 
     - **Flat validation bag (HTTP 422)** — `{ "<field>": ["<message>"] }`. No envelope. Used by the market endpoints (`orderbook`, `orderbook/depth`, `trades`). Example: `{ "market": ["Market is not available."] }`. On `funding-history` most validation values are single strings rather than arrays; the market-not-available case and the upstream `error` key keep the array shape.
     - **Wrapped, HTTP 200 even on validation errors** — `{ "success": false, "message": { "<field>": ["<message>"] }, "result": null }`. Used by the V4 `kline` endpoint (not part of this portal — the documented Kline endpoint is V1).
     - **Wrapped string message (HTTP 4xx)** — `{ "success": false, "message": "<string>", "errors": [] }`. Used by the margin/futures collateral subset of endpoints, including the HTTP 451 regional-availability responses on `collateral/markets` and `futures`. Parameterless endpoints (`markets`, `ticker`, `assets`, `fee`) take no input and so produce no validation errors — they fail only at the infrastructure level below.
+    - **Message and code (HTTP 503)** — `{ "message": "<string>", "code": 0 }`. Used by `mining-pool` when the pool statistics are unavailable.
 
     Common failures are produced at the infrastructure layer, not by the application, and do not follow these shapes:
 
@@ -90,6 +91,10 @@ paths:
 
         <Note>
         A market with an announced delisting carries the announced date in `delistedAt` and stays tradeable until the delisting runs. Once the delisting runs, the platform cancels the active orders on the market and drops the market from this response — [Query delisting and maintenance orders](/api-reference/trading/query-delisting-orders) is a signed request that returns the authenticated account's resulting spot order records. An announcement can be rescheduled or canceled, so treat `delistedAt` as the current plan rather than a settled fact and re-read the value on the next poll.
+        </Note>
+
+        <Note>
+        `delistedAt` covers market delistings only. The field does not show an asset delisting — [Asset status list](/api-reference/market-data/asset-status-list) explains how to track one through `can_deposit` and `can_withdraw`.
         </Note>
 
         <Warning>
@@ -193,7 +198,7 @@ paths:
                       type: integer
                       format: int64
                       nullable: true
-                      description: "Announced delisting date as a Unix timestamp in seconds. `null` when no delisting is announced for the market. The field is always present in the response."
+                      description: "Announced delisting date as a Unix timestamp in seconds. `null` when no delisting is announced for the market. The field is always present in the response. The field covers market delistings only: the date is the one WhiteBIT announced for removing that market, and an asset delisting does not appear in this field."
                       example: 1786752000
                     tickSize:
                       type: string
@@ -285,7 +290,7 @@ paths:
     get:
       summary: Asset Status List
       description: |
-        The endpoint retrieves the deposit and withdrawal status for every supported asset. Use the response to check whether deposits and withdrawals are enabled, read per-network fee and limit details, and determine required blockchain confirmation counts. The response includes crypto assets, fiat currencies, and fiat payment methods.
+        The endpoint retrieves the deposit and withdrawal status for every supported asset. Use the response to check whether deposits and withdrawals are enabled, read per-network limits, and determine required blockchain confirmation counts. The response includes crypto assets, fiat currencies, and fiat payment methods.
 
         <Note>
         Asset status is reference data, re-synced approximately once per minute. Polling more frequently returns identical data. The cache is shared across all callers.
@@ -355,8 +360,8 @@ paths:
                     deposit: false
                     withdraw: false
                   networks:
-                    deposits: ["ERC20", "TRC20", "OMNI", "BEP20"]
-                    withdraws: ["ERC20", "TRC20", "OMNI", "BEP20"]
+                    deposits: ["ERC20", "TRC20", "BEP20"]
+                    withdraws: ["ERC20", "TRC20", "BEP20"]
                     default: "ERC20"
                   limits:
                     deposit:
@@ -377,6 +382,13 @@ paths:
                   confirmations_for_trading:
                     ERC20: 6
                     TRC20: 6
+                  contracts:
+                    ERC20:
+                      address: "0xdac17f958d2ee523a2206206994597c13d831ec7"
+                      explorer_url: "https://etherscan.io/token/0xdac17f958d2ee523a2206206994597c13d831ec7"
+                    TRC20:
+                      address: "TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"
+                      explorer_url: "https://tronscan.org/#/token20/TR7NHqjeKQxGTCi8q8ZY4pL8otSzgjLj6t"
         'default':
           description: Error response
           content:
@@ -435,7 +447,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/OrderbookResponse'
         '422':
-          description: "Validation error. Returned when the `market` path parameter is unknown, missing, or not enabled for trading, or when `limit` or `level` is not an integer."
+          description: "Validation error. Returned when the `market` path parameter is unknown, missing, or not enabled for trading, or when `limit` is not an integer. A `level` that is not an integer returns HTTP `200` with `asks` and `bids` set to `null`."
           content:
             application/json:
               schema:
@@ -444,9 +456,9 @@ paths:
                 marketNotAvailable:
                   summary: Unknown or disabled market
                   value: { "market": ["Market is not available."] }
-                levelNotInteger:
-                  summary: Non-integer level
-                  value: { "level": ["The level must be an integer."] }
+                limitNotInteger:
+                  summary: Non-integer limit
+                  value: { "limit": ["The limit must be an integer."] }
 
   /api/v4/public/orderbook/depth/{market}:
     get:
@@ -629,7 +641,7 @@ paths:
               schema:
                 type: object
                 description: |
-                  Map of currency tickers to fee information. Each key is an asset ticker (e.g., `BTC`, `EUR`).
+                  Map of currency tickers to fee information. A key is an asset ticker (e.g., `EUR`, `ETHFI`), a ticker with the network in parentheses (e.g., `BTC (BTC)`, `USDT (TRC20)`), or a fiat provider ID (e.g., `EUR_SEPA_BCB`). An asset with several networks has one key per network. For a key with a network, the `ticker` field holds the ticker alone.
 
                   **Crypto assets** — `providers` is an empty array; `withdraw` and `deposit` are flat objects with fee fields.
 
@@ -641,7 +653,7 @@ paths:
                 crypto:
                   summary: Crypto asset
                   value:
-                    BTC:
+                    BTC (BTC):
                       is_depositable: true
                       is_withdrawal: true
                       is_api_withdrawal: true
@@ -788,7 +800,7 @@ paths:
     get:
       summary: Collateral Markets List
       description: |
-        The endpoint returns the list of [market](/glossary#market) pair names available for [collateral](/glossary#collateral) trading. Use the response to determine which markets support margin positions. Each item in the result array is a market pair name in `BASE_QUOTE` format (e.g., `BTC_USDT`).
+        The endpoint returns the list of [market](/glossary#market) pair names available for [collateral](/glossary#collateral) trading. Use the response to determine which markets support margin positions. Each item in the result array is a market name: a pair in `BASE_QUOTE` format (e.g., `BTC_USDT`) or a futures market with the `_PERP` suffix (e.g., `BTC_PERP`).
 
         The list includes TradFi futures markets that are enabled for collateral trading, alongside crypto markets. TradFi entries are ordinary market pair names in the same array — the response carries no per-market type field, so read `type` and `isTradFiFutures` from [`GET /api/v4/public/markets`](/api-reference/market-data/market-info) to tell the market types apart.
 
@@ -827,12 +839,12 @@ paths:
                     type: array
                     items:
                       type: string
-                      description: "Market pair name in `BASE_QUOTE` format. Crypto and TradFi futures markets share the same array."
-                    example: ["AAPL_USD", "ADA_USDT", "BCH_USDT", "BTC_USDT", "DOGE_USDT"]
+                      description: "Market name: a pair in `BASE_QUOTE` format or a futures market with the `_PERP` suffix. Crypto and TradFi futures markets share the same array."
+                    example: ["AAPL_PERP", "ADA_USDT", "BCH_USDT", "BTC_USDT", "DOGE_USDT"]
               example:
                 success: true
                 message: null
-                result: ["AAPL_USD", "ADA_USDT", "BCH_USDT", "BTC_USDT", "DOGE_USDT"]
+                result: ["AAPL_PERP", "ADA_USDT", "BCH_USDT", "BTC_USDT", "DOGE_USDT"]
         '451':
           description: "Returned when the service is not available in the caller's region."
           content:
@@ -885,37 +897,37 @@ paths:
                 success: true
                 message: null
                 result:
-                  - ticker_id: "BTC_PERP"
-                    stock_currency: "BTC"
+                  - ticker_id: "ZRO_PERP"
+                    stock_currency: "ZRO"
                     money_currency: "USDT"
-                    last_price: "24005.5"
-                    stock_volume: "196965.591"
-                    money_volume: "4737879075.7817"
-                    bid: "24005.4"
-                    ask: "24005.6"
-                    high: "24295.1"
-                    low: "23765.3"
+                    last_price: "0.6638"
+                    stock_volume: "3812125.3"
+                    money_volume: "2634993.79841"
+                    bid: "0.6633"
+                    ask: "0.6649"
+                    high: "0.7352"
+                    low: "0.6604"
                     product_type: "Perpetual"
-                    open_interest: "6000"
-                    mark_price: "24012.75"
-                    index_price: "24019.25"
-                    index_name: "Bitcoin"
-                    index_currency: "BTC"
-                    funding_rate: "0.000044889033693137"
-                    funding_cap: "0.0003"
-                    funding_floor: "-0.0003"
-                    next_funding_rate_timestamp: "1660665600000"
+                    open_interest: "5191692.1"
+                    mark_price: "0.6638"
+                    index_price: "0.6624"
+                    index_name: "LayerZero"
+                    index_currency: "ZRO"
+                    funding_rate: "0.00016153"
+                    funding_cap: "0.02"
+                    funding_floor: "-0.02"
+                    next_funding_rate_timestamp: "1797854400000"
                     brackets:
-                      "1": 0
-                      "2": 0
-                      "3": 0
-                      "5": 0
-                      "10": 0
-                      "20": 0
-                      "50": 20
-                      "100": 50
-                    max_leverage: 100
-                    funding_interval_minutes: 300
+                      "1": 250000
+                      "2": 220000
+                      "3": 180000
+                      "5": 150000
+                      "10": 100000
+                      "20": 50000
+                      "50": 10000
+                      "100": 0
+                    max_leverage: 50
+                    funding_interval_minutes: 240
         '451':
           description: "Returned when the service is not available in the caller's region."
           content:
@@ -1086,7 +1098,7 @@ paths:
                   data:
                     type: object
                     properties:
-                      connection_links:
+                      connectionLinks:
                         type: array
                         items:
                           type: string
@@ -1099,18 +1111,18 @@ paths:
                         items:
                           type: string
                         example: ["BTC"]
-                      reward_schemes:
+                      rewardSchemes:
                         type: array
                         items:
                           type: string
-                        example: ["FPPS"]
+                        example: ["fpps"]
                       workers:
                         type: integer
                         example: 1846
-                      current_hash_rate:
+                      currentHashRate:
                         type: string
                         example: "39353570.8006319183174839"
-                      last7days_hash_rate:
+                      last7daysHashRate:
                         type: array
                         items:
                           type: object
@@ -1126,12 +1138,26 @@ paths:
                         items:
                           type: object
                           properties:
-                            block_found_at:
+                            blockFoundAt:
                               type: integer
                               example: 1715339355
-                            block_height:
+                            blockHeight:
                               type: integer
                               example: 18329
+        '503':
+          description: Mining pool statistics are temporarily unavailable
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                  code:
+                    type: integer
+              example:
+                message: "Mining pool statistics are temporarily unavailable"
+                code: 0
 
 components:
   schemas:
@@ -1216,11 +1242,15 @@ components:
           example: 18
         is_memo:
           type: boolean
-          description: Indicates whether the asset requires a memo address
+          description: "Whether the asset uses a memo. The flag is per asset, not per network: it
+            is `false` for USDT, USDC, DYDX and INJ, although deposits of USDT on TON, USDC on
+            Stellar, DYDX on dYdX and INJ on Injective carry a memo."
           example: false
         memo:
           type: object
-          description: Indicates whether the asset requires a memo for deposits and withdrawals
+          description: "Whether deposits and withdrawals of the asset use a memo, per asset and not
+            per network. For the memo rules on withdrawals, see [Create withdraw
+            request](/api-reference/account-wallet/create-withdraw-request)."
           properties:
             deposit:
               type: boolean
@@ -1306,23 +1336,50 @@ components:
             type: integer
           example:
             BTC: 1
+        contracts:
+          type: object
+          description: "Coming soon: this field is not yet returned by the endpoint. Token contracts,
+            mapped by network name with the same codes as in networks. A network has an entry
+            when deposits or withdrawals on that network are enabled and the token has a contract
+            there. A native coin has no entry for the coin's own network. Absent for fiat currencies
+            and for assets without a configured contract on any network (e.g., BTC). A contract
+            address is not a deposit address."
+          additionalProperties:
+            type: object
+            required:
+              - address
+            properties:
+              address:
+                type: string
+                description: "Identifier of the token on the network. On most networks, the token
+                  contract address. On networks without token contracts, the native identifier of
+                  the token, such as the issuer account on Stellar."
+                example: "0xdac17f958d2ee523a2206206994597c13d831ec7"
+              explorer_url:
+                type: string
+                description: "Link to the token page in a block explorer. Absent when no link is
+                  configured for the token."
+                example: "https://etherscan.io/token/0xdac17f958d2ee523a2206206994597c13d831ec7"
+          example:
+            ERC20:
+              address: "0xdac17f958d2ee523a2206206994597c13d831ec7"
+              explorer_url: "https://etherscan.io/token/0xdac17f958d2ee523a2206206994597c13d831ec7"
         providers:
           type: object
           description: "Payment provider identifiers for fiat assets (e.g., VISAMASTER,
-            ADVCASH, GEOPAY). Use these identifiers as the network parameter value when
-            making fiat deposits or withdrawals via the API — equivalent to network codes
-            such as ERC20 or TRC20 for crypto assets."
+            SEPA_BCB_GROUP). Send the identifier in the `provider` parameter of a fiat
+            deposit or withdrawal request. The `network` parameter is for crypto assets only."
           properties:
             deposits:
               type: array
               items:
                 type: string
-              example: ["VISAMASTER", "ADVCASH"]
+              example: ["VISAMASTER", "SEPA_BCB_GROUP"]
             withdraws:
               type: array
               items:
                 type: string
-              example: ["VISAMASTER", "GEOPAY"]
+              example: ["VISAMASTER", "SEPA_BCB_GROUP"]
 
     OrderbookResponse:
       type: object
@@ -1337,6 +1394,7 @@ components:
           example: 1594391413
         asks:
           type: array
+          nullable: true
           description: Array of ask orders
           items:
             type: array
@@ -1348,6 +1406,7 @@ components:
             description: "[price, quantity] — price in quote currency, quantity in base currency"
         bids:
           type: array
+          nullable: true
           description: Array of bid orders
           items:
             type: array
@@ -1373,9 +1432,10 @@ components:
           example: "Bitcoin"
         providers:
           type: array
-          description: "Payment provider identifiers used as the network parameter value
-            for fiat deposits and withdrawals via the API. See GET /api/v4/public/assets
-            providers field for context."
+          description: "Fiat payment methods of the asset (e.g., EUR_SEPA_BCB). The values are
+            the keys of the `withdraw` and `deposit` objects, not request values: take the
+            `provider` parameter of a fiat deposit or withdrawal request from the `providers`
+            field of GET /api/v4/public/assets."
           items:
             type: string
           example: []
@@ -1622,27 +1682,29 @@ components:
           type: object
           description: "Leverage brackets defining position size limits. Object keys are
             leverage multipliers (e.g., \"1\", \"2\", \"5\", \"10\", \"20\", \"50\", \"100\").
-            Values are the maximum allowed open position size in USDT equivalent at the
-            corresponding leverage level."
+            Each value is the upper notional limit, in USDT, of that leverage tier. A value
+            of `0` on a tier above the market's `max_leverage` means the tier is not
+            available for the market (for example, `\"100\": 0` on a market with
+            `max_leverage` 50)."
           additionalProperties:
             type: integer
           example:
-            "1": 0
-            "2": 0
-            "3": 0
-            "5": 0
-            "10": 0
-            "20": 0
-            "50": 20
-            "100": 50
+            "1": 250000
+            "2": 220000
+            "3": 180000
+            "5": 150000
+            "10": 100000
+            "20": 50000
+            "50": 10000
+            "100": 0
         max_leverage:
           type: integer
           description: "Maximum leverage multiplier allowed for the market."
-          example: 100
+          example: 50
         funding_interval_minutes:
           type: integer
           description: Funding interval in minutes
-          example: 300
+          example: 240
 
 tags:
   - name: Public API V4

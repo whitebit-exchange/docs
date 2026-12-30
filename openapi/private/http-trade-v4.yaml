@@ -411,7 +411,7 @@ paths:
                   type:
                     type: string
                     description: Order type
-                    example: "limit"
+                    example: "margin limit"
                   timestamp:
                     type: number
                     description: "Unix timestamp in seconds (UTC) of order creation, with microsecond precision."
@@ -493,7 +493,7 @@ paths:
                 clientOrderId: "order1987111"
                 market: "BTC_USDT"
                 side: "buy"
-                type: "limit"
+                type: "margin limit"
                 timestamp: 1595792396.165973
                 dealMoney: "0"
                 dealStock: "0"
@@ -534,11 +534,21 @@ paths:
             - `114` - hedge mode position side does not match (sent `BOTH` or omitted `positionSide` in hedge mode, or sent `LONG`/`SHORT` in one-way mode)
             - `115` - order would open a position in the opposite direction (one-way mode)
             - `116` - reduce-only validation failed (no position exists or order side matches position direction)
+            - `10006` - the trading region of the account could not be verified or is not supported. It is the same error as `10006` on WebSocket, which returns the message `region is unknown or not supported`, and it is separate from the regional refusals `10007`–`10010`. The check can fail temporarily on the platform side: retry a few times after a short delay with exponential backoff, and contact support if the error persists. Do not treat the account or the API key as invalid. Order placement only. See [Order placement error 10006](/api-reference/rate-limits#order-placement-error-10006)
             - `10011` - the market is a TradFi market and TradFi trading is restricted for the account
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                trading10006:
+                  summary: "Region could not be verified"
+                  value:
+                    code: 10006
+                    message: Validation failed
+                    errors:
+                      error:
+                      - We could not verify trading restrictions for your account. Please contact support.
         '503':
           description: Service temporarily unavailable
 
@@ -547,7 +557,11 @@ paths:
       summary: Collateral bulk limit order
       operationId: createCollateralBulkOrder
       description: |
-        The endpoint creates multiple collateral [limit orders](/glossary#limit-order) in a single request. Each order in the `orders` array is validated and processed individually. The `stopOnFail` parameter controls whether processing stops at the first failure or continues through all orders. The response array contains a result or error object for each submitted order, in the same order as the request.
+        The endpoint creates multiple collateral [limit orders](/glossary#limit-order) in a single request. Each order in the `orders` array is validated and processed individually. The `stopOnFail` parameter controls whether processing stops at the first failure or continues through all orders. The response array contains a result or error object for each processed order, in the same order as the request. Every item of `orders` must be a JSON object: a request with any other item returns HTTP 422 and places no order.
+
+        <Note>
+        Coming soon: response items in request order, the HTTP 422 for an item that is not a JSON object, and, with `stopOnFail` set to `true`, orders placed one at a time, the failed order as the last item, and the 10-second limit. Until the release, set a `clientOrderId` on every order and match each successful item by it. A failed item carries no order identifier.
+        </Note>
 
         **Price and amount steps:** from September 18, 2026, the `price` of each order and any attached `stopLoss` or `takeProfit` price must be multiples of the market `tickSize`, and its `amount` a multiple of `stepSize`. See [Price and amount steps](/concepts/markets#price-and-amount-steps).
 
@@ -672,7 +686,7 @@ paths:
                   description: |
                     Controls how the bulk order processor handles failures.
 
-                    When true: Processing stops at the first order that fails validation or execution. Only orders up to (but not including) the failed order are processed.
+                    When true: orders are placed one at a time, in request order, and processing stops at the first order that fails validation or execution. The failed order gets the last item of the response, and no order after it is sent. Processing also stops when 10 seconds have passed since the first order was sent: no further order is sent, and the last item, for the first order not sent, has `result` set to `null` and the error message `Bulk processing time limit exceeded`. The orders from that item on are not placed.
 
                     When false (default): All orders in the bulk request are processed regardless of individual failures. Each order result is returned in the response array.
                   example: true
@@ -714,7 +728,7 @@ paths:
                   positionSide: LONG
                   rpi: true
                   reduceOnly: false
-              stopOnFail: true
+              stopOnFail: false
               request: "{{request}}"
               nonce: 1594297865000
       responses:
@@ -753,7 +767,7 @@ paths:
                         type:
                           type: string
                           description: Order type
-                          example: "limit"
+                          example: "margin limit"
                         timestamp:
                           type: number
                           description: "Unix timestamp in seconds (UTC) of order creation, with microsecond precision."
@@ -845,7 +859,7 @@ paths:
                         clientOrderId: ""
                         market: "BTC_USDT"
                         side: "buy"
-                        type: "limit"
+                        type: "margin limit"
                         timestamp: 1684916268.825564
                         dealMoney: "641.988"
                         dealStock: "0.02"
@@ -872,7 +886,7 @@ paths:
                         clientOrderId: ""
                         market: "BTC_USDT"
                         side: "sell"
-                        type: "limit"
+                        type: "margin limit"
                         timestamp: 1684916268.825564
                         dealMoney: "641.988"
                         dealStock: "0.02"
@@ -931,6 +945,15 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                ordersItem30:
+                  summary: "An item of orders is not a JSON object"
+                  value:
+                    code: 30
+                    message: Validation failed
+                    errors:
+                      orders:
+                      - invalid orders format
         '503':
           description: Service temporarily unavailable
 
@@ -1063,7 +1086,7 @@ paths:
                   type:
                     type: string
                     description: Order type
-                    example: "market"
+                    example: "margin market"
                   timestamp:
                     type: number
                     description: "Unix timestamp in seconds (UTC) of order creation, with microsecond precision."
@@ -1125,7 +1148,7 @@ paths:
                 clientOrderId: "order1987111"
                 market: "BTC_USDT"
                 side: "sell"
-                type: "market"
+                type: "margin market"
                 timestamp: 1595792396.165973
                 dealMoney: "0"
                 dealStock: "0"
@@ -1156,11 +1179,21 @@ paths:
             - `114` - hedge mode position side does not match (sent `BOTH` or omitted `positionSide` in hedge mode, or sent `LONG`/`SHORT` in one-way mode)
             - `115` - order would open a position in the opposite direction (one-way mode)
             - `116` - reduce-only validation failed (no position exists or order side matches position direction)
+            - `10006` - the trading region of the account could not be verified or is not supported. It is the same error as `10006` on WebSocket, which returns the message `region is unknown or not supported`, and it is separate from the regional refusals `10007`–`10010`. The check can fail temporarily on the platform side: retry a few times after a short delay with exponential backoff, and contact support if the error persists. Do not treat the account or the API key as invalid. Order placement only. See [Order placement error 10006](/api-reference/rate-limits#order-placement-error-10006)
             - `10011` - the market is a TradFi market and TradFi trading is restricted for the account
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                trading10006:
+                  summary: "Region could not be verified"
+                  value:
+                    code: 10006
+                    message: Validation failed
+                    errors:
+                      error:
+                      - We could not verify trading restrictions for your account. Please contact support.
         '503':
           description: Service temporarily unavailable
 
@@ -1308,7 +1341,7 @@ paths:
                   type:
                     type: string
                     description: Order type
-                    example: "stop limit"
+                    example: "margin stop limit"
                   timestamp:
                     type: number
                     description: "Unix timestamp in seconds (UTC) of order creation, with microsecond precision."
@@ -1378,7 +1411,7 @@ paths:
                 clientOrderId: "order1987111"
                 market: "BTC_USDT"
                 side: "buy"
-                type: "stop limit"
+                type: "margin stop limit"
                 timestamp: 1595792396.165973
                 dealMoney: "0"
                 dealStock: "0"
@@ -1418,11 +1451,24 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '422':
-          description: Request validation failed
+          description: |
+            Request validation failed
+
+            Error codes:
+            - `10006` - the trading region of the account could not be verified or is not supported. It is the same error as `10006` on WebSocket, which returns the message `region is unknown or not supported`, and it is separate from the regional refusals `10007`–`10010`. The check can fail temporarily on the platform side: retry a few times after a short delay with exponential backoff, and contact support if the error persists. Do not treat the account or the API key as invalid. Order placement only. See [Order placement error 10006](/api-reference/rate-limits#order-placement-error-10006)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                trading10006:
+                  summary: "Region could not be verified"
+                  value:
+                    code: 10006
+                    message: Validation failed
+                    errors:
+                      error:
+                      - We could not verify trading restrictions for your account. Please contact support.
         '503':
           description: Service temporarily unavailable
 
@@ -1561,7 +1607,7 @@ paths:
                   type:
                     type: string
                     description: Order type
-                    example: "stop market"
+                    example: "trigger margin market"
                   timestamp:
                     type: number
                     description: "Unix timestamp in seconds (UTC) of order creation, with microsecond precision."
@@ -1627,7 +1673,7 @@ paths:
                 clientOrderId: "order1987111"
                 market: "BTC_USDT"
                 side: "sell"
-                type: "stop market"
+                type: "trigger margin market"
                 timestamp: 1595792396.165973
                 dealMoney: "0"
                 dealStock: "0"
@@ -1659,11 +1705,21 @@ paths:
             - `114` - hedge mode position side does not match (sent `BOTH` or omitted `positionSide` in hedge mode, or sent `LONG`/`SHORT` in one-way mode)
             - `115` - order would open a position in the opposite direction (one-way mode)
             - `116` - reduce-only validation failed (no position exists or order side matches position direction)
+            - `10006` - the trading region of the account could not be verified or is not supported. It is the same error as `10006` on WebSocket, which returns the message `region is unknown or not supported`, and it is separate from the regional refusals `10007`–`10010`. The check can fail temporarily on the platform side: retry a few times after a short delay with exponential backoff, and contact support if the error persists. Do not treat the account or the API key as invalid. Order placement only. See [Order placement error 10006](/api-reference/rate-limits#order-placement-error-10006)
             - `10011` - the market is a TradFi market and TradFi trading is restricted for the account
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                trading10006:
+                  summary: "Region could not be verified"
+                  value:
+                    code: 10006
+                    message: Validation failed
+                    errors:
+                      error:
+                      - We could not verify trading restrictions for your account. Please contact support.
         '503':
           description: Service temporarily unavailable
 
@@ -1839,14 +1895,13 @@ paths:
                       example: "45658.349"
                     pnl:
                       type: string
-                      description: "Realized profit and loss accumulated from partial position
-                        closes, in money currency. Zero for newly opened positions that have not
-                        been partially closed."
+                      description: "Unrealized (mark-to-market) profit and loss of the open
+                        position, in the market's money currency."
                       example: "-168.42"
                     pnlPercent:
                       type: string
                       description: Unrealized profit and loss in percentage
-                      example: "-0.43"
+                      example: "-3.69"
                     margin:
                       type: string
                       description: Amount of funds in open position money
@@ -1862,11 +1917,6 @@ paths:
                         and other _PERP pairs), the value is always \"0\" — futures funding is
                         applied via periodic balance updates rather than being tracked per position."
                       example: "0"
-                    unrealizedPnl:
-                      type: string
-                      description: "Floating (mark-to-market) unrealized profit and loss in
-                        money currency. Updates continuously as the market price changes."
-                      example: "0.0019142920201966"
                     positionSide:
                       type: string
                       description: Position side
@@ -1931,7 +1981,7 @@ paths:
                   liquidationPrice: null
                   liquidationState: margin_call
                   pnl: "-168.42"
-                  pnlPercent: "-0.43"
+                  pnlPercent: "-3.69"
                   margin: "8316.74"
                   freeMargin: "619385.67"
                   funding: "0"
@@ -1951,7 +2001,7 @@ paths:
                   liquidationPrice: null
                   liquidationState: margin_call
                   pnl: "-168.42"
-                  pnlPercent: "-0.43"
+                  pnlPercent: "-29.77"
                   margin: "8316.74"
                   freeMargin: "19385.67"
                   funding: "0"
@@ -1979,7 +2029,7 @@ paths:
         The endpoint closes an open [collateral](/glossary#balance-collateral) position at the current market price. The system places a market order in the opposite direction to fully close the specified position. Any attached take-profit or stop-loss orders are cancelled automatically.
 
         <Note>
-        Coming soon: a position can be closed even when the trading restrictions on the account no longer allow trading on its market, for example after futures trading was disabled for the account. New orders on that market are still rejected.
+        A position can be closed even when the trading restrictions on the account no longer allow trading on its market, for example after futures trading was disabled for the account. New orders on that market are still rejected.
         </Note>
 
         <Warning>
@@ -2741,7 +2791,7 @@ paths:
         </Note>
 
         <Note>
-        Coming soon: the maximum accepted `leverage` can be lower than `100` for an account due to trading restrictions. A value above the account's maximum is rejected with `422` and error code `30` on `leverage`. Leverage already set above the new maximum stays in effect until the next change.
+        The maximum accepted `leverage` can be lower than `100` for an account due to trading restrictions. A value above the account's maximum is rejected with `422` and error code `30` on `leverage`. Leverage already set above the new maximum stays in effect until the next change.
         </Note>
 
         <Warning>
@@ -2768,7 +2818,7 @@ paths:
                   type: integer
                   minimum: 1
                   maximum: 100
-                  description: "Target leverage level: `1`, `2`, `3`, `5`, `10`, `20`, `50` or `100`. Coming soon: trading restrictions can set a lower maximum for the account. The market's `max_leverage` also applies."
+                  description: "Target leverage level: `1`, `2`, `3`, `5`, `10`, `20`, `50` or `100`. Trading restrictions can set a lower maximum for the account. The market's `max_leverage` also applies."
                   example: 5
                 request:
                   type: string
@@ -2799,7 +2849,7 @@ paths:
             Inner validation failed
 
             Error codes:
-            - `30` - invalid `leverage` value (out of range, non-integer, or wrong type). Setting leverage above a market's `max_leverage` also surfaces here as an out-of-range value. Coming soon: a value above the maximum allowed for the account by trading restrictions also returns `30`
+            - `30` - invalid `leverage` value (out of range, non-integer, or wrong type). Setting leverage above a market's `max_leverage` also surfaces here as an out-of-range value. A value above the maximum allowed for the account by trading restrictions also returns `30`
             - `17` - the requested leverage is valid but available balance is insufficient to support it
             - `113` - leverage cannot be changed while open positions or orders exist
           content:
@@ -3521,7 +3571,7 @@ paths:
                       type:
                         type: string
                         description: Order type
-                        example: "stop limit"
+                        example: "margin stop limit"
                       timestamp:
                         type: number
                         description: "Unix timestamp in seconds (UTC) of order creation, with microsecond precision."
@@ -3616,7 +3666,7 @@ paths:
                       type:
                         type: string
                         description: Order type
-                        example: "limit"
+                        example: "margin limit"
                       timestamp:
                         type: number
                         description: "Unix timestamp in seconds (UTC) of order creation, with microsecond precision."
@@ -3681,7 +3731,7 @@ paths:
                   clientOrderId: ""
                   market: "BTC_USDT"
                   side: "buy"
-                  type: "stop limit"
+                  type: "margin stop limit"
                   timestamp: 1594605801.49815
                   dealMoney: "0"
                   dealStock: "0"
@@ -3704,7 +3754,7 @@ paths:
                   clientOrderId: ""
                   market: "BTC_USDT"
                   side: "buy"
-                  type: "limit"
+                  type: "margin limit"
                   timestamp: 1662478154.941582
                   dealMoney: "0"
                   dealStock: "0"
@@ -3742,11 +3792,24 @@ paths:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
         '422':
-          description: Request validation failed
+          description: |
+            Request validation failed
+
+            Error codes:
+            - `10006` - the trading region of the account could not be verified or is not supported. It is the same error as `10006` on WebSocket, which returns the message `region is unknown or not supported`, and it is separate from the regional refusals `10007`–`10010`. The check can fail temporarily on the platform side: retry a few times after a short delay with exponential backoff, and contact support if the error persists. Do not treat the account or the API key as invalid. Order placement only. See [Order placement error 10006](/api-reference/rate-limits#order-placement-error-10006)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                trading10006:
+                  summary: "Region could not be verified"
+                  value:
+                    code: 10006
+                    message: Validation failed
+                    errors:
+                      error:
+                      - We could not verify trading restrictions for your account. Please contact support.
         '503':
           description: Service temporarily unavailable
 
@@ -4337,7 +4400,7 @@ paths:
         An expired quote returns `400` with code `20` or `24`; once a confirm has failed as expired, any later attempt returns code `24`. A quote that does not exist and a quote that was already confirmed both return `400` with code `24`. The `id` returned by [Convert Auto Confirm](/api-reference/convert/convert-auto-confirm) belongs to an already executed conversion, so passing the `id` as `quoteId` also returns `400` with code `24`. The endpoint re-checks the trade balance at confirm time and can fail with code `37` even when the estimate succeeded, because the balance can change within the quote window.
 
         <Note>
-        A quote that was already confirmed and a quote that does not exist return the same response: `400` with code `24` under `errors.quoteId`. In both cases, request a new estimate. If an earlier confirm of the same quote returned `400` with code `0` or a `5xx`, look up the `quoteId` in [Convert History](/api-reference/convert/convert-history) first: code `24` can mean that confirm executed.
+        A quote that was already confirmed and a quote that does not exist return the same response: `400` with code `24` under `errors.quoteId`. In both cases, request a new estimate. If an earlier confirm of the same quote got no response, or returned `400` with code `0` or a `5xx` other than a `503` with code `10012`, look up the `quoteId` in [Convert History](/api-reference/convert/convert-history) first: code `24` can mean that confirm executed.
         </Note>
 
         <Note>
@@ -4345,7 +4408,7 @@ paths:
         </Note>
 
         <Warning>
-        After a `400` with code `0` or any `5xx`, the conversion may have executed. Look up the `quoteId` in [Convert History](/api-reference/convert/convert-history) before converting the same funds again; a record means the conversion executed.
+        After a timeout, a `400` with code `0` or any `5xx` other than a `503` with code `10012`, the conversion may have executed. Look up the `quoteId` in [Convert History](/api-reference/convert/convert-history) before converting the same funds again; a record means the conversion executed. A missing record does not prove that the conversion failed: the record can take a short time to appear, with no guaranteed window, so treat the outcome as open and look the `quoteId` up again.
         </Warning>
 
         <Warning>
@@ -4508,7 +4571,7 @@ paths:
         </Note>
 
         <Warning>
-        After a `500` or a `502`, the conversion may have executed, and a retry with a new key can convert a second time. Check [Convert History](/api-reference/convert/convert-history) before converting again: a record means the conversion executed and the converted amount is on the trade balance.
+        After a `500` or a `502`, the conversion may have executed, and a retry with a new key can convert a second time. Check [Convert History](/api-reference/convert/convert-history) before converting again: a record means the conversion executed and the converted amount is on the trade balance. A missing record does not prove that the conversion failed: the record can take a short time to appear, with no guaranteed window, so treat the outcome as open and check again before converting.
         </Warning>
 
         <Note>
@@ -4700,10 +4763,10 @@ paths:
                       from: ["Conversion markets not available"]
         '500':
           description: |
-            The API timed out before the conversion service returned an outcome, and the conversion can still complete. With an idempotency key, resend the identical request with the same key: the endpoint returns the recorded response, or `409` while the conversion is still running. If processing stops without recording an outcome, the claim on the key lapses after 60 seconds, and a retry with the same key can then convert a second time. Check [Convert History](/api-reference/convert/convert-history) by time window, pair, and amounts before any resend that comes more than 60 seconds after the first request. Without a key, search [Convert History](/api-reference/convert/convert-history) by time window, pair, and amounts before converting again.
+            The API timed out before the conversion service returned an outcome, and the conversion can still complete. With an idempotency key, resend the identical request with the same key: the endpoint returns the recorded response, or `409` while the conversion is still running. If processing stops without recording an outcome, the claim on the key lapses after 60 seconds, and a retry with the same key can then convert a second time. Check [Convert History](/api-reference/convert/convert-history) by time window, pair, and amounts before any resend that comes more than 60 seconds after the first request. Without a key, search [Convert History](/api-reference/convert/convert-history) by time window, pair, and amounts before converting again. A missing record leaves the outcome open: the record has no guaranteed window to appear.
         '502':
           description: |
-            The conversion service returned no outcome, and the conversion may have executed. A retry with the same key returns the same `502`; a retry with a new key can convert a second time. Search Convert History by time window, pair, and amounts before converting again. A record means the conversion executed. The error text in `errors.request` is not part of the contract and does not change the instruction.
+            The conversion service returned no outcome, and the conversion may have executed. A retry with the same key returns the same `502`; a retry with a new key can convert a second time. Search Convert History by time window, pair, and amounts before converting again. A record means the conversion executed. A missing record leaves the outcome open: the record has no guaranteed window to appear. The error text in `errors.request` is not part of the contract and does not change the instruction.
           content:
             application/json:
               schema:
@@ -4732,7 +4795,7 @@ paths:
 
         The endpoint does not filter by idempotency key. Filter by `quoteId`, time window, or pair; the `quoteId` filter accepts the `id` returned by [Convert Auto Confirm](/api-reference/convert/convert-auto-confirm).
 
-        The platform writes the record when the conversion executes, so a conversion that executed appears in the history at once.
+        A conversion executes [atomically](/glossary#atomic-execution), but its record in Convert History is written separately and can take a short time to appear, for example under high load or after an uncertain response. There is no guaranteed window for the record to appear. A missing record therefore does not prove that the conversion failed: treat the outcome as open and look up the `quoteId` again before converting the same funds.
 
         <Warning>
         Rate limit: 10000 requests/10 sec.
@@ -5158,7 +5221,7 @@ paths:
       summary: Trading Balance
       operationId: tradeAccountBalance
       description: |
-        The endpoint retrieves the [trade balance](/glossary#balance-spotbalance-trade) by currency [ticker](/glossary#ticker) or all balances. When the `ticker` parameter is provided, the response contains a single currency entry. When omitted, the response contains all currencies with non-zero balances. Each entry includes the `available` balance (funds ready to trade) and the `freeze` balance (funds locked in open orders).
+        The endpoint retrieves the [trade balance](/glossary#balance-spot-balance-trade) by currency [ticker](/glossary#ticker) or all balances. When the `ticker` parameter is provided, the response contains a single currency entry. When omitted, the response contains all currencies with non-zero balances. Each entry includes the `available` balance (funds ready to trade) and the `freeze` balance (funds locked in open orders).
 
         <Warning>
         Rate limit: 12000 requests/10 sec.
@@ -5330,6 +5393,7 @@ paths:
             - `43` - `rpi=true` is not allowed for the account
             - `51` - trading in the market is not allowed
             - `250` - `price` is outside the market price bands
+            - `10006` - the trading region of the account could not be verified or is not supported. It is the same error as `10006` on WebSocket, which returns the message `region is unknown or not supported`, and it is separate from the regional refusals `10007`–`10010`. The check can fail temporarily on the platform side: retry a few times after a short delay with exponential backoff, and contact support if the error persists. Do not treat the account or the API key as invalid. Order placement only. See [Order placement error 10006](/api-reference/rate-limits#order-placement-error-10006)
           content:
             application/json:
               schema:
@@ -5486,6 +5550,14 @@ paths:
                     errors:
                       retail:
                       - api.validation.retail.not_allowed
+                trading10006:
+                  summary: "Region could not be verified"
+                  value:
+                    code: 10006
+                    message: Validation failed
+                    errors:
+                      error:
+                      - We could not verify trading restrictions for your account. Please contact support.
         '429':
           description: |
             The trading engine rate limit is exceeded.
@@ -5519,10 +5591,11 @@ paths:
                 $ref: '#/components/schemas/ErrorResponse'
         '503':
           description: |
-            The trading engine is unreachable or timed out.
+            Service temporarily unavailable
 
             Error codes:
             - `0` - engine unreachable or timed out (message: `Server busy.`)
+            - `10012` - coming soon: the API did not execute the request. Resend it with a new nonce; see [HTTP status codes](/api-reference/rate-limits#http-status-codes)
           content:
             application/json:
               schema:
@@ -5533,7 +5606,11 @@ paths:
       summary: Bulk limit order
       operationId: createBulkLimitOrder
       description: |
-        The endpoint creates bulk [limit trading orders](/glossary#limit-order). Each order in the batch follows the same validation rules as a single limit order. The `stopOnFail` parameter controls whether processing stops at the first failure or continues through all orders. The response contains a result-or-error pair for each submitted order.
+        The endpoint creates bulk [limit trading orders](/glossary#limit-order). Each order in the batch follows the same validation rules as a single limit order. The `stopOnFail` parameter controls whether processing stops at the first failure or continues through all orders. The response contains a result-or-error pair for each processed order, in the same order as the request. Every item of `orders` must be a JSON object: a request with any other item returns HTTP 422 and places no order.
+
+        <Note>
+        Coming soon: response items in request order, the HTTP 422 for an item that is not a JSON object, and, with `stopOnFail` set to `true`, orders placed one at a time, the failed order as the last item, and the 10-second limit. Until the release, set a `clientOrderId` on every order and match each successful item by it. A failed item carries no order identifier.
+        </Note>
 
         **Price and amount steps:** from September 18, 2026, the `price` of each order must be a multiple of the market `tickSize` and its `amount` a multiple of `stepSize`. See [Price and amount steps](/concepts/markets#price-and-amount-steps).
 
@@ -5580,7 +5657,7 @@ paths:
                   description: |
                     Controls how the bulk order processor handles failures.
 
-                    When true: Processing stops at the first order that fails validation or execution. Only orders up to (but not including) the failed order are processed.
+                    When true: orders are placed one at a time, in request order, and processing stops at the first order that fails validation or execution. The failed order gets the last item of the response, and no order after it is sent. Processing also stops when 10 seconds have passed since the first order was sent: no further order is sent, and the last item, for the first order not sent, has `result` set to `null` and the error message `Bulk processing time limit exceeded`. The orders from that item on are not placed.
 
                     When false (default): All orders in the bulk request are processed regardless of individual failures. Each order result is returned in the response array.
                   example: true
@@ -5622,9 +5699,11 @@ paths:
       responses:
         '200':
           description: |
-            Orders processed. The request returns HTTP 200 even when some orders fail. The response is an array with one item per submitted order; each item contains a `result` (order created) and an `error`. A successful item has an empty `error` object (`{}`).
+            Orders processed. The request returns HTTP 200 even when some orders fail. The response is an array with one item per processed order, in request order: one item per submitted order when `stopOnFail` is `false`, and items up to the order where processing stopped when `stopOnFail` is `true`. Each item contains a `result` (order created) and an `error`. A successful item has an empty `error` object (`{}`).
 
             A failed item carries an `error` object in the standard error shape. Items do not carry an HTTP status. Per-item error codes are the same as the HTTP 422 codes of [Create limit order](/api-reference/trading/create-limit-order), plus trading engine codes. When the trading engine rejects an item, the item's `message` is `Inner validation failed`.
+
+            Error `10006` (the trading region of the account could not be verified or is not supported) is returned this way too: the item carries the integer `code` `10006` in its `error` object, and the response stays HTTP 200.
           content:
             application/json:
               schema:
@@ -5640,6 +5719,35 @@ paths:
                         errors:
                           retail:
                             - The RPI and Retail flags cannot be combined in the same request
+                stopOnFailTimeLimit:
+                  summary: "stopOnFail=true: the 10-second limit was reached before the second order"
+                  value:
+                    - result:
+                        orderId: 4180284841
+                        clientOrderId: "order-1"
+                        market: BTC_USDT
+                        side: buy
+                        type: limit
+                        timestamp: 1595792396.165973
+                        dealMoney: "800"
+                        dealStock: "0.02"
+                        amount: "0.02"
+                        left: "0"
+                        dealFee: "0.8"
+                        price: "40000"
+                        postOnly: false
+                        ioc: false
+                        status: FILLED
+                        stp: "no"
+                        rpi: false
+                      error: {}
+                    - result: null
+                      error:
+                        code: 0
+                        message: Bulk processing time limit exceeded
+                        errors:
+                          error:
+                            - Bulk processing time limit exceeded
         '400':
           description: |
             The trading engine rejected the request.
@@ -5685,6 +5793,14 @@ paths:
                     errors:
                       orders:
                       - The orders must be an array.
+                ordersItem30:
+                  summary: "An item of orders is not a JSON object"
+                  value:
+                    code: 30
+                    message: Validation failed
+                    errors:
+                      orders:
+                      - invalid orders format
                 amount30:
                   summary: "Amount field is required"
                   value:
@@ -5763,6 +5879,17 @@ paths:
         The endpoint creates a [market trading order](/glossary#market-order). The matching engine executes the order immediately at the best available price. For buy orders, `amount` represents the total in quote (money) currency to spend. For sell orders, `amount` represents the quantity in base (stock) currency to sell. Minimum and maximum values are market-dependent. Query `GET /api/v4/public/markets` for `minAmount`, `minTotal`, and `maxTotal`.
 
         **Amount step:** from September 18, 2026, `amount` on a sell order must be a multiple of the market `stepSize`. A buy order carries the quote-currency total in `amount`, so the step does not apply to it. See [Price and amount steps](/concepts/markets#price-and-amount-steps).
+
+        **Buy orders and the available balance:**
+
+        Coming soon: the rules in this list. Until the release, a buy that the matching engine rejects for insufficient balance returns code `10`.
+
+        - A buy `amount` with at most `moneyPrec` decimal places goes to the matching engine as sent, with no balance check first, so a buy for the whole available quote balance is placed for the full amount.
+        - When the matching engine rejects a buy for insufficient balance and `amount` equals the available balance, the endpoint resends the order once with `amount / (1 + taker fee)`, truncated to `moneyPrec` decimal places, where the taker fee is the account's taker fee for the market. A `200` response then carries the smaller amount.
+        - A buy `amount` with more decimal places than `moneyPrec` is compared with the available balance before the order is sent. An `amount` equal to the balance goes to the matching engine reduced by the taker fee in the same way. An `amount` above the balance returns `422` with code `37`, and an `amount` below the balance returns `422` with code `32`.
+        - Validation errors, such as an amount below `minTotal`, are returned before an insufficient-balance error.
+        - Insufficient balance on a buy returns `422` with code `37`. A sell keeps the matching engine's code `10`.
+        - A `503` response with code `10012` means the endpoint could not read the balance, and no order was placed. Resend the request with a new nonce.
 
         <Warning>
         Rate limit: 10000 requests/10 sec.
@@ -5844,14 +5971,6 @@ paths:
                     errors:
                       market:
                       - Market field should not be empty string.
-                amount32_2:
-                  summary: "Not enough balance"
-                  value:
-                    code: 32
-                    message: Validation failed
-                    errors:
-                      amount:
-                      - Not enough balance.
                 amount32_3:
                   summary: "Given amount is less than min amount 0.001"
                   value:
@@ -5878,13 +5997,53 @@ paths:
                       clientOrderId:
                       - ClientOrderId field should contain only latin letters, numbers and dashes.
         '422':
-          description: Request validation failed
+          description: |
+            Request validation failed
+
+            Error codes:
+            - `10` - insufficient balance for a sell order and, until the release of the rules above, for a buy order
+            - `32` - amount validation failed
+            - `37` - coming soon: insufficient balance for a buy order
+            - `10006` - the trading region of the account could not be verified or is not supported. It is the same error as `10006` on WebSocket, which returns the message `region is unknown or not supported`, and it is separate from the regional refusals `10007`–`10010`. The check can fail temporarily on the platform side: retry a few times after a short delay with exponential backoff, and contact support if the error persists. Do not treat the account or the API key as invalid. Order placement only. See [Order placement error 10006](/api-reference/rate-limits#order-placement-error-10006)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                balance37:
+                  summary: "Not enough balance for a buy order"
+                  value:
+                    code: 37
+                    message: Validation failed
+                    errors:
+                      amount:
+                      - Not enough balance.
+                trading10006:
+                  summary: "Region could not be verified"
+                  value:
+                    code: 10006
+                    message: Validation failed
+                    errors:
+                      error:
+                      - We could not verify trading restrictions for your account. Please contact support.
         '503':
-          description: Service temporarily unavailable
+          description: |
+            Service temporarily unavailable
+
+            Coming soon: code `10012` on a buy order. The endpoint could not read the available balance, either after the matching engine rejected the order for insufficient balance or before sending an `amount` with more decimal places than `moneyPrec`. No order was placed. Resend the request with a new nonce. Also coming soon: code `10012` from authentication on any private endpoint; see [HTTP status codes](/api-reference/rate-limits#http-status-codes).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                requestNotSent10012:
+                  summary: "The request was not sent"
+                  value:
+                    code: 10012
+                    message: The request was not sent. Please retry.
+                    errors:
+                      error:
+                      - The request was not sent. Please retry.
 
   /api/v4/order/stock_market:
     post:
@@ -6001,11 +6160,24 @@ paths:
                       clientOrderId:
                       - ClientOrderId field should be a string.
         '422':
-          description: Request validation failed
+          description: |
+            Request validation failed
+
+            Error codes:
+            - `10006` - the trading region of the account could not be verified or is not supported. It is the same error as `10006` on WebSocket, which returns the message `region is unknown or not supported`, and it is separate from the regional refusals `10007`–`10010`. The check can fail temporarily on the platform side: retry a few times after a short delay with exponential backoff, and contact support if the error persists. Do not treat the account or the API key as invalid. Order placement only. See [Order placement error 10006](/api-reference/rate-limits#order-placement-error-10006)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                trading10006:
+                  summary: "Region could not be verified"
+                  value:
+                    code: 10006
+                    message: Validation failed
+                    errors:
+                      error:
+                      - We could not verify trading restrictions for your account. Please contact support.
         '503':
           description: Service temporarily unavailable
 
@@ -6153,11 +6325,24 @@ paths:
                       clientOrderId:
                       - ClientOrderId field should contain only latin letters, numbers and dashes.
         '422':
-          description: Request validation failed
+          description: |
+            Request validation failed
+
+            Error codes:
+            - `10006` - the trading region of the account could not be verified or is not supported. It is the same error as `10006` on WebSocket, which returns the message `region is unknown or not supported`, and it is separate from the regional refusals `10007`–`10010`. The check can fail temporarily on the platform side: retry a few times after a short delay with exponential backoff, and contact support if the error persists. Do not treat the account or the API key as invalid. Order placement only. See [Order placement error 10006](/api-reference/rate-limits#order-placement-error-10006)
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                trading10006:
+                  summary: "Region could not be verified"
+                  value:
+                    code: 10006
+                    message: Validation failed
+                    errors:
+                      error:
+                      - We could not verify trading restrictions for your account. Please contact support.
         '503':
           description: Service temporarily unavailable
 
@@ -6169,6 +6354,17 @@ paths:
         The endpoint creates a [stop-market trading order](/glossary#stop-market-order). The order remains inactive until the market price reaches the `activation_price`, at which point the system executes a market order immediately at the best available price. For buy orders, `amount` represents the total in quote currency and activation triggers when the market price rises to or above `activation_price`. For sell orders, `amount` represents the quantity in base currency and activation triggers when the market price falls to or below `activation_price`. Minimum and maximum values are market-dependent. Query `GET /api/v4/public/markets` for `minAmount`, `minTotal`, and `maxTotal`.
 
         **Price and amount steps:** from September 18, 2026, `activation_price` must be a multiple of the market `tickSize` on both sides. `amount` on a sell order must be a multiple of `stepSize`; a buy order carries the quote-currency total in `amount`, so the step does not apply to it. See [Price and amount steps](/concepts/markets#price-and-amount-steps).
+
+        **Buy orders and the available balance:**
+
+        Coming soon: the rules in this list. Until the release, a buy that the matching engine rejects for insufficient balance returns code `10`.
+
+        - A buy `amount` with at most `moneyPrec` decimal places goes to the matching engine as sent, with no balance check first, so a buy for the whole available quote balance is placed for the full amount.
+        - When the matching engine rejects a buy for insufficient balance and `amount` equals the available balance, the endpoint resends the order once with `amount / (1 + taker fee)`, truncated to `moneyPrec` decimal places. A `200` response then carries the smaller amount.
+        - A buy `amount` with more decimal places than `moneyPrec` is compared with the available balance before the order is sent: equal to the balance, the order goes out reduced by the taker fee; above the balance, the endpoint returns `422` with code `37`; below the balance, `422` with code `32`.
+        - Validation errors, such as an invalid `activation_price` or an amount below `minTotal`, are returned before an insufficient-balance error.
+        - Insufficient balance on a buy returns `422` with code `37`. A sell keeps the matching engine's code `10`.
+        - A `503` response with code `10012` means the endpoint could not read the balance, and no order was placed. Resend the request with a new nonce.
 
         <Warning>
         Rate limit: 10000 requests/10 sec.
@@ -6197,10 +6393,13 @@ paths:
             Inner validation failed
 
             Error codes:
+            - `10` - insufficient balance for a sell order and, until the release of the rules above, for a buy order
             - `30` - default validation error code
             - `31` - market validation failed
             - `32` - amount validation failed
             - `36` - clientOrderId validation failed
+            - `37` - coming soon: insufficient balance for a buy order
+            - `10006` - the trading region of the account could not be verified or is not supported. It is the same error as `10006` on WebSocket, which returns the message `region is unknown or not supported`, and it is separate from the regional refusals `10007`–`10010`. The check can fail temporarily on the platform side: retry a few times after a short delay with exponential backoff, and contact support if the error persists. Do not treat the account or the API key as invalid. Order placement only. See [Order placement error 10006](/api-reference/rate-limits#order-placement-error-10006)
           content:
             application/json:
               schema:
@@ -6252,14 +6451,6 @@ paths:
                     errors:
                       market:
                       - Market field should not be empty string.
-                amount32_2:
-                  summary: "Not enough balance"
-                  value:
-                    code: 32
-                    message: Validation failed
-                    errors:
-                      amount:
-                      - Not enough balance.
                 amount32_3:
                   summary: "Given amount is less than min amount 0.001"
                   value:
@@ -6301,8 +6492,199 @@ paths:
                     errors:
                       amount:
                       - Amount should be greater than 0.
+                balance37:
+                  summary: "Not enough balance for a buy order"
+                  value:
+                    code: 37
+                    message: Validation failed
+                    errors:
+                      amount:
+                      - Not enough balance.
+                trading10006:
+                  summary: "Region could not be verified"
+                  value:
+                    code: 10006
+                    message: Validation failed
+                    errors:
+                      error:
+                      - We could not verify trading restrictions for your account. Please contact support.
         '503':
-          description: Service temporarily unavailable
+          description: |
+            Service temporarily unavailable
+
+            Coming soon: code `10012` on a buy order. The endpoint could not read the available balance, either after the matching engine rejected the order for insufficient balance or before sending an `amount` with more decimal places than `moneyPrec`. No order was placed. Resend the request with a new nonce. Also coming soon: code `10012` from authentication on any private endpoint; see [HTTP status codes](/api-reference/rate-limits#http-status-codes).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                requestNotSent10012:
+                  summary: "The request was not sent"
+                  value:
+                    code: 10012
+                    message: The request was not sent. Please retry.
+                    errors:
+                      error:
+                      - The request was not sent. Please retry.
+
+  /api/v4/order/stop_market_stock:
+    post:
+      summary: Create stop-market order in stock
+      operationId: createStopMarketStockOrder
+      description: |
+        Coming soon: this endpoint is not yet available.
+
+        The endpoint creates a [stop-market trading order](/glossary#stop-market-order) on a spot market. Unlike `POST /api/v4/order/stop_market`, the `amount` parameter always represents the quantity in the base ([stock](/glossary#stock)) currency for both buy and sell orders. The order remains inactive until the market price reaches the `activation_price`, at which point the system executes a market order immediately at the best available price. The `activationCondition` response field shows the trigger direction: `gte` when the order activates at or above `activation_price`, `lte` when it activates at or below. Minimum values are market-dependent. Query `GET /api/v4/public/markets` for `minAmount` and `minTotal`.
+
+        **Price and amount steps:** `activation_price` must be a multiple of the market `tickSize`, and `amount` must be a multiple of `stepSize`, on both sides. See [Price and amount steps](/concepts/markets#price-and-amount-steps).
+
+        **Minimum order value:** `activation_price` multiplied by `amount` must reach the market `minTotal` on both sides.
+
+        **Insufficient balance:** the endpoint does not reduce `amount` by the taker fee. When the matching engine rejects the order for insufficient balance, the endpoint returns `422` with code `10` on both sides.
+
+        <Warning>
+        Rate limit: 10000 requests/10 sec.
+        </Warning>
+      tags:
+        - Spot Trading
+      security:
+        - ApiKeyAuth: []
+          PayloadAuth: []
+          SignatureAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/StopMarketStockOrderRequest'
+      responses:
+        '200':
+          description: Order created successfully
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/OrderResponse'
+              example:
+                orderId: 2547880327552
+                clientOrderId: "order1987111"
+                market: "BTC_USDT"
+                side: "buy"
+                type: "stop market stock"
+                timestamp: 1795629129.609734
+                dealMoney: "0"
+                dealStock: "0"
+                amount: "0.01"
+                left: "0.01"
+                dealFee: "0"
+                ioc: false
+                status: "OPEN"
+                postOnly: false
+                stp: "no"
+                rpi: false
+                activated: 0
+                activation_price: "60000"
+                activationCondition: "gte"
+        '400':
+          description: |
+            The matching engine rejected the activation price
+
+            Error codes:
+            - `101` - `activation_price` equals the last price of the market
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: |
+            Inner validation failed
+
+            Error codes:
+            - `1` - `amount` is not a multiple of `stepSize`, or `activation_price` is not a multiple of `tickSize`
+            - `10` - insufficient balance
+            - `11` - `amount` is below `minAmount`, or `activation_price` multiplied by `amount` is below `minTotal`
+            - `30` - default validation error code
+            - `31` - market validation failed
+            - `32` - amount validation failed, including an `amount` with more decimal places than `stockPrec`
+            - `33` - activation price validation failed, including an `activation_price` with more decimal places than `tickSize`
+            - `36` - clientOrderId validation failed
+            - `10006` - the trading region of the account could not be verified or is not supported. It is the same error as `10006` on WebSocket, which returns the message `region is unknown or not supported`, and it is separate from the regional refusals `10007`–`10010`. The check can fail temporarily on the platform side: retry a few times after a short delay with exponential backoff, and contact support if the error persists. Do not treat the account or the API key as invalid. Order placement only. See [Order placement error 10006](/api-reference/rate-limits#order-placement-error-10006)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              examples:
+                activationPrice30:
+                  summary: "Activation price field is required"
+                  value:
+                    code: 30
+                    message: Validation failed
+                    errors:
+                      activation_price:
+                      - Activation price field is required.
+                      amount:
+                      - Amount field is required.
+                      market:
+                      - Market field is required.
+                      side:
+                      - Side field is required.
+                side30:
+                  summary: "Side field should contain only"
+                  value:
+                    code: 30
+                    message: Validation failed
+                    errors:
+                      side:
+                      - Side field should contain only 'buy' or 'sell' values.
+                amountStep1:
+                  summary: "Amount is not a multiple of the step"
+                  value:
+                    code: 1
+                    message: Validation failed
+                    errors:
+                      amount:
+                      - Amount must be a multiple of 0.001.
+                amount11:
+                  summary: "Amount is below the market minimum"
+                  value:
+                    code: 11
+                    message: Validation failed
+                    errors:
+                      amount:
+                      - Given amount is less than min amount 0.001
+                balance10:
+                  summary: "Not enough balance"
+                  value:
+                    code: 10
+                    message: Validation failed
+                    errors:
+                      amount:
+                      - Not enough balance.
+                trading10006:
+                  summary: "Region could not be verified"
+                  value:
+                    code: 10006
+                    message: Validation failed
+                    errors:
+                      error:
+                      - We could not verify trading restrictions for your account. Please contact support.
+        '453':
+          description: |
+            The order type is not available in the account's region.
+
+            Error codes:
+            - `30` - order type not available in the region
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+              example:
+                code: 30
+                message: Validation failed
+                errors:
+                  orderType:
+                  - This order type is not available
+        '503':
+          description: Service temporarily unavailable. Code `10012` can come from authentication on any private endpoint; see [HTTP status codes](/api-reference/rate-limits#http-status-codes).
 
   /api/v4/order/cancel:
     post:
@@ -7186,7 +7568,7 @@ paths:
                     properties:
                       amount:
                         type: string
-                        description: "Order quantity in base currency for limit orders, or in quote currency for buy market orders."
+                        description: "Order quantity in base currency. For `market` and `stop market` buy orders, the total in quote currency instead. `stock market` and `stop market stock` orders carry the base currency quantity on both sides."
                         example: "0.0009"
                       price:
                         type: string
@@ -7194,7 +7576,7 @@ paths:
                         example: "40000"
                       type:
                         type: string
-                        description: "Order type. Possible values: `limit`, `market`, `stock market`, `stop limit`, `stop market`."
+                        description: "Order type. Spot values: `limit`, `market`, `stock market`, `stop limit`, `stop market`, `stop market stock`. Margin orders return margin values, such as `margin limit`, `margin market` or `margin stop limit`."
                         example: "limit"
                       id:
                         type: integer
@@ -7438,7 +7820,7 @@ paths:
                       example: "sell"
                     type:
                       type: string
-                      description: "Order type. Possible values: `limit`, `market`, `stock market`, `stop limit`, `stop market`."
+                      description: "Order type. Possible values: `limit`, `market`, `stock market`, `stop limit`, `stop market`, `stop market stock`."
                       example: "market"
                     price:
                       type: string
@@ -7446,7 +7828,7 @@ paths:
                       example: "61234.5000000000"
                     amount:
                       type: string
-                      description: "Order quantity in base currency for limit orders, or in quote currency for buy market orders."
+                      description: "Order quantity in base currency. For `market` and `stop market` buy orders, the total in quote currency instead. `stock market` and `stop market stock` orders carry the base currency quantity on both sides."
                       example: "0.0500000000"
                     dealStock:
                       type: string
@@ -7546,6 +7928,10 @@ paths:
         Request must contain at least one of the following parameters: amount, total, price, activationPrice.
 
         **Price and amount steps:** from September 18, 2026, a `price` or `activationPrice` sent in the request must be a multiple of the market `tickSize`, and `amount` a multiple of `stepSize`. A buy stop-market modification sends `total` in quote currency, which the step does not apply to. See [Price and amount steps](/concepts/markets#price-and-amount-steps).
+
+        **New-listing window:** while the trading-open time of a spot market is in the future, the endpoint modifies only post-only orders. Any other order returns `422` with code `30` on `side`. When the market has a distribution price, the order price is also checked against the current distribution price: a sell price must be above the distribution price, and a buy price must not exceed it. Otherwise the endpoint returns `422` with code `33` on `price`. The check uses `price` from the request, or the price of the existing order when the request has no `price`. The distribution price can rise after the order is placed, so a request that changes only `amount` can also return code `33`. See [New-listing window](/concepts/order-types#new-listing-window).
+
+        Coming soon: post-only orders cannot yet be modified in the new-listing window, and every modification there returns code `30`.
 
         <Warning>
         Rate limit: 10000 requests/10 sec.
@@ -7660,9 +8046,13 @@ paths:
           description: |
             Unprocessable entity. Business-logic validation failed: balance insufficient, trading restrictions, order type conflicts, price bands exceeded.
 
-            Error codes: `10`, `11`, `12`, `13`, `14`, `15`, `16`, `17`, `25`, `27`, `40`, `42`, `51`, `103`, `104`, `105`, `106`, `111`, `112`, `113`, `114`, `115`, `150`, `151`, `152`, `153`, `155`, `157`, `159`, `160`, `161`, `162`, `163`, `250`, `251`, `300`, `302`, `330`, `10011`.
+            Error codes: `10`, `11`, `12`, `13`, `14`, `15`, `16`, `17`, `25`, `27`, `30`, `33`, `40`, `42`, `51`, `103`, `104`, `105`, `106`, `111`, `112`, `113`, `114`, `115`, `150`, `151`, `152`, `153`, `155`, `157`, `159`, `160`, `161`, `162`, `163`, `250`, `251`, `300`, `302`, `330`, `10011`.
 
             `10011` is returned when the order being modified belongs to a TradFi market and TradFi trading is restricted for the account. Canceling such an order is always allowed.
+
+            `30` is the default validation error code. On `side`, code `30` means that the market is in the new-listing window and the order is not post-only. On `postOnly`, code `30` means that the modified post-only order would match immediately.
+
+            `33` is returned when price validation fails. In the new-listing window, code `33` on `price` means that the order price does not fit the current distribution price, even when the request does not change `price`.
           content:
             application/json:
               schema:
@@ -7682,6 +8072,20 @@ paths:
                     message: "Validation failed"
                     errors:
                       amount: ["Not enough balance."]
+                postOnlyRequired:
+                  summary: "Order is not post-only in the new-listing window"
+                  value:
+                    code: 30
+                    message: "Validation failed"
+                    errors:
+                      side: ["Only limit postonly orders are allowed."]
+                distributionPrice:
+                  summary: "Sell price is not above the distribution price"
+                  value:
+                    code: 33
+                    message: "Validation failed"
+                    errors:
+                      price: ["Price should be greater than 15"]
         '503':
           description: Service temporarily unavailable
 
@@ -7958,7 +8362,7 @@ components:
       example: "FILLED"
     OrderStatus:
       type: string
-      description: "Order lifecycle status. `FILLED` — fully executed. `CANCELED` — canceled before execution. `PARTIALLY_FILLED` — partially executed, remainder still active. `CANCELED_TAKER_BAND` — partially filled up to the taker band limit, remainder canceled to protect against excessive order book slippage. `AUTO_CANCELED_REDUCE_ONLY` — pending reduce-only order auto-canceled because the associated position was closed. `AUTO_CANCELED_LIQUIDATION` — pending order auto-canceled because the associated position was force-liquidated. `CANCELED_STP` — order canceled by [Self-Trade Prevention](/platform/self-trade-prevention). REST returns the single-`L` spelling throughout; `NEW` and `PARTIAL_FILLED` are not REST values (`NEW` is WebSocket-only; the partially-filled state is `PARTIALLY_FILLED`)."
+      description: "Order lifecycle status. `OPEN` — resting in the order book, or waiting for activation. `FILLED` — fully executed. `CANCELED` — canceled before execution. `PARTIALLY_FILLED` — partially executed, remainder still active. `CANCELED_TAKER_BAND` — partially filled up to the taker band limit, remainder canceled to protect against excessive order book slippage. `AUTO_CANCELED_REDUCE_ONLY` — pending reduce-only order auto-canceled because the associated position was closed. `AUTO_CANCELED_LIQUIDATION` — pending order auto-canceled because the associated position was force-liquidated. `CANCELED_STP` — order canceled by [Self-Trade Prevention](/platform/self-trade-prevention). REST returns the single-`L` spelling throughout; `NEW` and `PARTIAL_FILLED` are not REST values (`NEW` is WebSocket-only; the partially-filled state is `PARTIALLY_FILLED`)."
       example: "FILLED"
     OrderHistoryStatus:
       type: string
@@ -7998,7 +8402,7 @@ components:
           description: "Fee charged for the deal, denominated in the asset specified by `feeAsset`."
         orderId:
           type: integer
-          description: "Identifier of the parent order that produced the deal."
+          description: "Identifier of the parent order that produced the deal. The deal carries no order type: to tell a spot fill from a margin fill on the same market, look up this order with [Query executed orders](/api-reference/trading/query-executed-orders) or, while it is still open, [Query unexecuted orders](/api-reference/trading/query-unexecuted-orders), and read its `type`. Margin orders return values such as `margin limit`, `margin market`, or `margin stop limit`."
         feeAsset:
           type: string
           description: "Currency ticker of the asset used to pay the trading fee."
@@ -8300,6 +8704,55 @@ components:
           type: integer
           example: 1594297865000
 
+    StopMarketStockOrderRequest:
+      type: object
+      required:
+        - market
+        - side
+        - amount
+        - activation_price
+        - request
+        - nonce
+      properties:
+        market:
+          type: string
+          description: "Trading pair. Format: `BASE_QUOTE` (e.g., `BTC_USDT`). Query `GET /api/v4/public/markets` for available markets."
+          example: "BTC_USDT"
+        side:
+          type: string
+          enum: [buy, sell]
+          description: "Order side. Allowed values: `buy`, `sell`."
+          example: "buy"
+        amount:
+          type: string
+          description: "Quantity in base (stock) currency for both buy and sell orders. Must be a multiple of the market `stepSize`. Query `GET /api/v4/public/markets` for `minAmount`, `minTotal` and `stepSize`."
+          example: "0.01"
+        activation_price:
+          type: string
+          description: "Trigger price in quote (money) currency. Must be a multiple of the market `tickSize` and differ from the last price of the market."
+          example: "60000"
+        clientOrderId:
+          type: string
+          description: "Custom client order identifier. Uniqueness is enforced only among the account's open (pending) orders on the same market — once a previous order is filled or canceled, the same identifier can be reused, including on the same market. Contains only letters, numbers, dashes, dots, or underscores."
+          example: "order1987111"
+        stp:
+          type: string
+          enum: ["no", cb, cn, co]
+          default: "no"
+          description: |
+            Self-trade prevention mode. Allowed values: `no` (self-trades allowed), `cb` (cancel both the new and the existing order), `cn` (cancel the new order, keep the existing), `co` (cancel the existing order, place the new one). Default: `no`.
+
+            Legacy values `cancel_both`, `cancel_new`, `cancel_old` are deprecated: the API accepts the legacy values with identical behavior until a deprecation deadline is announced, then rejects the legacy values. Responses always return the abbreviated form, regardless of which variant the request used.
+
+            See [Self-Trade Prevention](/platform/self-trade-prevention).
+          example: "no"
+        request:
+          type: string
+          example: "{{request}}"
+        nonce:
+          type: integer
+          example: 1594297865000
+
     BulkOrderItem:
       type: object
       required:
@@ -8409,7 +8862,7 @@ components:
           example: "buy"
         type:
           type: string
-          description: "Order type. Possible values: `limit`, `market`, `stock market`, `stop limit`, `stop market`."
+          description: "Order type. Spot values: `limit`, `market`, `stock market`, `stop limit`, `stop market`, `stop market stock`. Margin orders return margin values, such as `margin limit`, `margin market` or `margin stop limit`."
           example: "limit"
         timestamp:
           type: number
@@ -8425,7 +8878,7 @@ components:
           example: "0"
         amount:
           type: string
-          description: "Order quantity in base currency for limit and stop-limit orders, or in quote currency for buy market orders."
+          description: "Order quantity in base currency. For `market` and `stop market` buy orders, the total in quote currency instead. `stock market` and `stop market stock` orders carry the base currency quantity on both sides."
           example: "0.01"
         left:
           type: string

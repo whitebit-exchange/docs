@@ -34,6 +34,8 @@ The four endpoints below cover the full Flex lifecycle — fetch plans, invest, 
     <Tabs>
       <Tab title="cURL">
         ```bash
+        # Body formatted for reading. Send it as compact JSON, and use the Base64
+        # encoding of that same string as X-TXC-PAYLOAD.
         curl -X POST {{restHost}}/api/v4/main-account/smart-flex/plans \
           -H "Content-Type: application/json" \
           -H "X-TXC-APIKEY: YOUR_API_KEY" \
@@ -54,7 +56,7 @@ The four endpoints below cover the full Flex lifecycle — fetch plans, invest, 
             nonce = int(time.time() * 1000)
             body["request"] = endpoint
             body["nonce"] = nonce
-            data_json = json.dumps(body)
+            data_json = json.dumps(body, separators=(",", ":"))
             payload = base64.b64encode(data_json.encode())
             signature = hmac.new(
                 API_SECRET.encode(), payload, hashlib.sha512
@@ -75,20 +77,22 @@ The four endpoints below cover the full Flex lifecycle — fetch plans, invest, 
       </Tab>
     </Tabs>
 
-    For Go and PHP examples, see [SDKs](/sdks).
+    For Go, PHP, TypeScript and Rust, see the official [SDKs](/sdks).
 
     **Expected response:**
     ```json
-    [
-      {
-        "id": "8f2e9d3c-1a4b-4c2d-9e5f-6a7b8c9d0e1f",
-        "ticker": "USDT",
-        "minInvestment": "10.0",
-        "maxInvestment": "100000.0",
-        "maxRate": "0.15"
-      },
-      "..."
-    ]
+    {
+      "data": [
+        {
+          "id": "8f2e9d3c-1a4b-4c2d-9e5f-6a7b8c9d0e1f",
+          "ticker": "USDT",
+          "minInvestment": "10",
+          "maxInvestment": "100000",
+          "maxRate": "0.15"
+        },
+        "..."
+      ]
+    }
     ```
 
     Save the `id` value from a plan to use in the next step.
@@ -110,7 +114,7 @@ The four endpoints below cover the full Flex lifecycle — fetch plans, invest, 
     ```json
     {
       "data": {
-        "transaction_id": "tx_9f3e0d4c-2b5c-4d3e-8f6g-7a8b9c0d1e2f"
+        "transactionId": "9f3e0d4c-2b5c-4d3e-8f6a-7a8b9c0d1e2f"
       }
     }
     ```
@@ -148,20 +152,20 @@ The four endpoints below cover the full Flex lifecycle — fetch plans, invest, 
     | Field | Type | Required | Description |
     |-------|------|----------|-------------|
     | `plan` | string (UUID) | Yes | The plan to withdraw from |
-    | `amount` | string | Yes | Amount to withdraw; partial withdrawals supported (use the full invested amount to withdraw everything) |
+    | `amount` | string | Yes | Amount to withdraw. A partial withdrawal must leave at least the plan's minimum investment; otherwise the request returns `422`. To withdraw everything, use [Close Flex Investment](/api-reference/account-wallet/close-flex-investment) |
 
     **Expected response:**
     ```json
     {
       "data": {
-        "transaction_id": "tx_9f3e0d4c-2b5c-4d3e-8f6g-7a8b9c0d1e2f"
+        "transactionId": "9f3e0d4c-2b5c-4d3e-8f6a-7a8b9c0d1e2f"
       }
     }
     ```
   </Step>
 </Steps>
 
-After completing Step 4, the withdrawn amount returns to the [Main balance](/concepts/balances). Verify by checking the [Main balance endpoint](/api-reference/account-wallet/overview).
+After completing Step 4, the withdrawn amount returns to the [Main balance](/concepts/balances). Verify by checking the [Main balance endpoint](/api-reference/account-wallet/main-balance).
 
 ## What's Next
 
@@ -174,4 +178,4 @@ After completing Step 4, the withdrawn amount returns to the [Main balance](/con
   </Card>
 </CardGroup>
 
-For Go and PHP examples, see [SDKs](/sdks).
+For Go, PHP, TypeScript and Rust, see the official [SDKs](/sdks).

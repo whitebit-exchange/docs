@@ -31,16 +31,17 @@ See [Authentication](/api-reference/authentication) and [Security Best Practices
 
 ## Error handling
 
-- [ ] HTTP status codes handled: `200` (success), `400` (validation), `401` (auth), `403` (forbidden), `422` (unprocessable), `429` (rate limit or refused nonce), `500`/`503` (server error).
+- [ ] HTTP status codes handled: `200`/`201` (success), `400` (validation), `401` (auth), `403` (forbidden), `404` (not found, or a feature not enabled for the account), `412` (API key switched off, or two-factor authentication required), `422` (unprocessable), `423` (a previous request still in progress), `429` (rate limit or refused nonce), `451` (not available to the account for legal reasons), `453` (order type or flag not available), `500`/`503` (server error).
 - [ ] Rate limit responses (`429`) handled with exponential backoff and retry.
-- [ ] Nonce errors resent at once with a new nonce, without a backoff. A nonce error is a `429` with one of the three messages listed with HTTP `429` in the [Authentication error reference](/api-reference/rate-limits#authentication-error-reference). The integration handles every other `429` as a rate limit.
-- [ ] Authentication errors (`401`) do NOT trigger automatic retry — investigate the cause.
+- [ ] Nonce errors resent at once with a new nonce, without a backoff, and no further resends when the new nonce is refused too. A nonce error is a `429` with one of the three messages listed with HTTP `429` in the [Authentication error reference](/api-reference/rate-limits#authentication-error-reference). The integration handles every other `429` as a rate limit.
+- [ ] Authentication errors (`401`, and `412` with code `2`, a switched-off API key) do NOT trigger automatic retry — investigate the cause.
 - [ ] Validation errors (`400`, `422`) logged with the full response body for debugging.
-- [ ] Server errors (`500`, `503`) on read-only requests handled with retry and exponential backoff. After a server error or a timeout on order placement, the integration looks the order up by its `clientOrderId` before any resend, as described in [Client Order ID](/guides/client-order-id).
-- [ ] A timeout or a `5xx` on a transfer between balances or with a sub-account does not trigger an automatic retry, because the transfer requests take no idempotency key and a transfer can still complete after the failure. Between balances: a matching record in the transfer history means the transfer completed, and no record can also mean the transfer is still queued, so repeat the check instead of resending. Sub-account transfer: the sub-account's `main` balance from `POST /api/v4/sub-account/balances` confirms the transfer, after a `200` as well, because the transfer can still fail after the response. The integration stores a record of each transfer before the call and reads the balance until it shows the transfer. A transfer that never shows is a manual check.
+- [ ] Server errors (`500`, `503`) on read-only requests handled with retry and exponential backoff. After a server error or a timeout on order placement, the integration looks the order up by its `clientOrderId` before any resend, as described in [Client Order ID](/guides/client-order-id). The exception is a `503` with code `10012`: the API did not execute the request, so the integration resends it with a new nonce after a short delay, and stops after a few attempts.
+- [ ] A timeout or a `5xx`, other than a `503` with code `10012`, on a transfer between balances or with a sub-account does not trigger an automatic retry, because the transfer requests take no idempotency key and a transfer can still complete after the failure. Between balances: a matching record in the transfer history means the transfer completed, and no record can also mean the transfer is still queued, so repeat the check instead of resending. Sub-account transfer: the sub-account's `main` balance from `POST /api/v4/sub-account/balances` confirms the transfer, after a `200` as well, because the transfer can still fail after the response. The integration stores a record of each transfer before the call and reads the balance until it shows the transfer. A transfer that never shows is a manual check.
+- [ ] A timeout or a `5xx` on a withdrawal does not trigger an automatic resend. The integration stores the `uniqueId` before the request and looks it up in the [deposit and withdrawal history](/api-reference/account-wallet/get-deposit-withdraw-history) before sending any new withdrawal request, because the first request may already have created the withdrawal.
 - [ ] Error response JSON parsed for `code`, `message`, and `errors` fields.
 
-See [Errors and Error Handling](/api-reference/rate-limits) for the complete error code reference.
+See [Errors and Error Handling](/api-reference/rate-limits) for the error format, authentication errors and the retry strategy. Each endpoint page lists its error responses.
 
 ## Rate limits
 
@@ -66,7 +67,7 @@ See [Regulatory Compliance](/institutional/compliance) and [Payment Integration]
 
 - [ ] Automatic reconnection implemented with exponential backoff.
 - [ ] Channel re-subscription occurs after every reconnection.
-- [ ] Ping/pong heartbeat mechanism implemented to detect stale connections.
+- [ ] JSON-RPC `ping` request sent every 50 seconds to keep each connection alive and to detect stale connections. The server does not answer protocol-level WebSocket pings.
 - [ ] WebSocket authentication token refreshed before expiry (if using private channels).
 - [ ] Message ordering verified — check sequence numbers where available.
 
@@ -102,7 +103,7 @@ WhiteBIT does not offer a public testnet. The following approach validates an in
 
 2. **Start with public endpoints:** Verify connectivity and parsing by calling read-only public endpoints ([`GET /api/v4/public/time`](/api-reference/market-data/server-time), [`GET /api/v4/public/markets`](/api-reference/market-data/market-info)). No authentication required.
 
-3. **Verify authentication:** Make an authenticated call to [`POST /api/v4/trade-account/balance`](/api-reference/trading/trading-balance). If the response is `401`, debug the HMAC signing implementation before proceeding.
+3. **Verify authentication:** Make an authenticated call to [`POST /api/v4/trade-account/balance`](/api-reference/trading/trading-balance). If the response is `401`, read `code` first: `1` means the sub-account behind the key or its main account is blocked, `3` means the request came from an IP address outside the whitelist, and `4` means the endpoint is not enabled on the key. For any other `401`, check the API key and debug the HMAC signing implementation before proceeding. A `412` with code `2` means the key is switched off; see [IP whitelist violations](/api-reference/authentication#ip-whitelist-violations).
 
 4. **Use minimum order sizes:** Query `GET /api/v4/public/markets` to find pairs with the lowest `minAmount`. Place test orders at minimum sizes to verify the full order lifecycle.
 

@@ -12,7 +12,7 @@ Connect to the WhiteBIT WebSocket API for real-time streaming data. The guide ta
 
 ## Prerequisites
 
-- A terminal with a WebSocket client (Python `websocket-client` library, or `wscat` for interactive testing)
+- A terminal with a WebSocket client: Python with the `websocket-client` and `requests` packages, plus `websockets` for the reconnection examples, or `wscat` for interactive testing
 - For private channels: a WhiteBIT API key with **Trading** permission and familiarity with [Authentication](/api-reference/authentication)
 - No special setup for public channels — same zero-authentication principle as the [Market Data API](/products/market-data/overview)
 
@@ -56,7 +56,7 @@ Connect to the WhiteBIT WebSocket API for real-time streaming data. The guide ta
 
     A successful connection produces no immediate response. The server is ready to receive subscription messages.
 
-    For Go and PHP examples, see [SDKs](/sdks).
+    For Go, see the official [SDKs](/sdks).
   </Step>
 
   <Step title="Subscribe to last price updates">
@@ -65,6 +65,17 @@ Connect to the WhiteBIT WebSocket API for real-time streaming data. The guide ta
     <Tabs>
       <Tab title="Python">
         ```python
+        def receive(msg_id=None, method=None):
+            """Read until the reply with this id or an update of this method arrives."""
+            while True:
+                message = json.loads(ws.recv())
+                if message.get("error"):
+                    raise RuntimeError(message["error"])
+                if method and message.get("method") == method:
+                    return message
+                if msg_id is not None and message.get("id") == msg_id:
+                    return message
+
         # Subscribe to BTC_USDT last price
         subscribe_msg = {
             "id": 1,
@@ -74,11 +85,11 @@ Connect to the WhiteBIT WebSocket API for real-time streaming data. The guide ta
         ws.send(json.dumps(subscribe_msg))
 
         # Receive subscribe confirmation
-        result = json.loads(ws.recv())
+        result = receive(1)
         print(f"Subscribe result: {result}")
 
         # Receive price updates
-        update = json.loads(ws.recv())
+        update = receive(method="lastprice_update")
         print(f"Price update: {update}")
         ```
       </Tab>
@@ -103,7 +114,7 @@ Connect to the WhiteBIT WebSocket API for real-time streaming data. The guide ta
     }
     ```
 
-    The `params` array contains: market name (index 0) and last traded price (index 1). The server pushes updates at 1-second intervals while the subscription is active.
+    The `params` array contains: market name (index 0) and last traded price (index 1). The server pushes an update every second when the price changes, and sends nothing while the price is unchanged.
   </Step>
 
   <Step title="Subscribe to orderbook depth">
@@ -121,11 +132,11 @@ Connect to the WhiteBIT WebSocket API for real-time streaming data. The guide ta
         ws.send(json.dumps(depth_msg))
 
         # Receive subscribe confirmation
-        result = json.loads(ws.recv())
+        result = receive(2)
         print(f"Depth subscribe: {result}")
 
         # Receive depth snapshot/update
-        depth = json.loads(ws.recv())
+        depth = receive(method="depth_update")
         print(f"Depth update: {depth}")
         ```
       </Tab>
@@ -185,7 +196,7 @@ Connect to the WhiteBIT WebSocket API for real-time streaming data. The guide ta
         # Part A — Get WebSocket token via REST API
         path = "/api/v4/profile/websocket_token"
         data = {"request": path, "nonce": int(time.time() * 1000)}
-        data_json = json.dumps(data)
+        data_json = json.dumps(data, separators=(",", ":"))
         payload_b64 = base64.b64encode(data_json.encode()).decode()
         signature = hmac.new(
             API_SECRET.encode(), payload_b64.encode(), hashlib.sha512
@@ -207,7 +218,7 @@ Connect to the WhiteBIT WebSocket API for real-time streaming data. The guide ta
             "params": [ws_token, "public"]
         }
         ws.send(json.dumps(auth_msg))
-        auth_result = json.loads(ws.recv())
+        auth_result = receive(3)
         print(f"Auth result: {auth_result}")
         ```
       </Tab>
@@ -243,11 +254,11 @@ Connect to the WhiteBIT WebSocket API for real-time streaming data. The guide ta
         ws.send(json.dumps(balance_msg))
 
         # Receive subscribe confirmation
-        result = json.loads(ws.recv())
+        result = receive(4)
         print(f"Balance subscribe: {result}")
 
-        # Updates arrive within 1 second of any balance change
-        update = json.loads(ws.recv())
+        # Updates arrive within 1 second of any balance change; the call waits for the next change
+        update = receive(method="balanceSpot_update")
         print(f"Balance update: {update}")
         ```
       </Tab>
@@ -285,7 +296,7 @@ Connect to the WhiteBIT WebSocket API for real-time streaming data. The guide ta
         ```python
         ping_msg = {"id": 0, "method": "ping", "params": []}
         ws.send(json.dumps(ping_msg))
-        pong = json.loads(ws.recv())
+        pong = receive(0)
         print(f"Ping result: {pong}")
         ```
       </Tab>
@@ -367,7 +378,8 @@ async def listen_with_reconnect():
     delay = 1
     while True:
         try:
-            async with websockets.connect("{{wsHost}}") as ws:
+            # The server does not answer protocol-level pings: turn them off
+            async with websockets.connect("{{wsHost}}", ping_interval=None) as ws:
                 delay = 1  # reset backoff after a successful connection
                 # Private channels: authorize first with a fresh token
                 # ("Authenticate for private channels" above)
@@ -378,7 +390,7 @@ async def listen_with_reconnect():
                 while True:
                     update = json.loads(await ws.recv())
                     # Resync per channel type ("State recovery after reconnect" below)
-        except (OSError, websockets.exceptions.ConnectionClosed):
+        except (OSError, websockets.exceptions.WebSocketException):
             wait = min(delay + random.uniform(0, delay * 0.5), 30)
             delay = min(delay * 2, 30)  # exponential backoff, 1s → 30s max
             await asyncio.sleep(wait)
@@ -399,7 +411,8 @@ Different channels use different update models. The recovery strategy depends on
 | Update model | Channels | Recovery strategy |
 |---|---|---|
 | Snapshot on subscribe | [Depth](/websocket/market-streams/depth) | First message after subscribe is a full snapshot — local state auto-recovers. Apply incremental updates from subsequent messages. Detect gaps via the `past_update_id` chain on incremental deltas; keepalive snapshots (`params[0]` is `true`) are full resets, not gaps. |
-| Periodic full snapshot | [Positions](/websocket/account-streams/positions), [Borrows](/websocket/account-streams/borrows), [Market](/websocket/market-streams/market), [Market Today](/websocket/market-streams/market-today) | Full state arrives within 1–1.5s of subscribing — no gap to fill. |
+| Periodic full snapshot | [Positions](/websocket/account-streams/positions), [Borrows](/websocket/account-streams/borrows) | Full state arrives within 1–1.5s of subscribing — no gap to fill. |
+| Full snapshot on change | [Market](/websocket/market-streams/market), [Market Today](/websocket/market-streams/market-today) | Each update is a full snapshot, sent when the statistics change. For the state right after a reconnect, send the one-time query (`market_request` / `marketToday_query`). |
 | Incremental delta | [Balance Spot](/websocket/account-streams/balance-spot), [Balance Margin](/websocket/account-streams/balance-margin) | **Query first, then subscribe.** Send a one-time query (`balanceSpot_request` / `balanceMargin_request`) to get full state, then subscribe for incremental changes. |
 | Event stream | [Orders Pending](/websocket/account-streams/orders-pending), [Orders Executed](/websocket/account-streams/orders-executed), [Deals](/websocket/account-streams/deals), [Trades](/websocket/market-streams/trades) | **Query first, then subscribe.** The server does not buffer events during a disconnection. Use the one-time query operation or the REST equivalent to backfill, then subscribe. A Trades resubscription to specific markets replays a snapshot of up to the 100 latest trades per market — deduplicate by trade `id`. An all-markets subscription sends no snapshot, so backfill with the query operation or REST first. |
 | Event-only (no snapshot) | [Margin Positions Events](/websocket/account-streams/margin-positions-events), [Borrows Events](/websocket/account-streams/borrows-events) | Pair with the snapshot channel ([Positions](/websocket/account-streams/positions) / [Borrows](/websocket/account-streams/borrows)) for complete state awareness. |
@@ -432,7 +445,7 @@ The connection this guide opens and authorizes also carries order flow. The [Web
   "id": 101,
   "method": "order_limit_place",
   "params": [
-    { "market": "BTC_USDT", "side": "buy", "amount": "0.01", "price": "60000", "client_order_id": "quote-1" }
+    { "market": "BTC_USDT", "side": "buy", "amount": "0.01", "price": "30000", "client_order_id": "quote-1" }
   ]
 }
 ```

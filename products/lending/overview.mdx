@@ -17,7 +17,7 @@ Earn yield on crypto assets through fixed-term and flexible lending plans -- 13 
 
 The Crypto Lending API supports two plan types with distinct yield mechanics.
 
-- **Fixed plans** -- lock assets for 10-360 day terms. Interest paid at maturity. Interest ratio conversion when target currency differs from source currency.
+- **Fixed plans** -- lock assets for 10-360 day terms. Interest paid at maturity, or during the term for an investment with periodic payouts. Interest ratio conversion when target currency differs from source currency.
 - **Flexible plans** -- deposit and withdraw anytime. Interest calculated hourly, credited daily.
 - **~90 supported assets** -- invest in a wide range of crypto assets (check available plans dynamically via the plans endpoint)
 - **Auto-reinvestment** -- enable or disable automatic reinvestment of Flex plan returns for an existing investment
@@ -39,8 +39,8 @@ The Crypto Lending API supports two plan types with distinct yield mechanics.
 | Feature | Fixed Plans | Flex Plans |
 |---------|------------|------------|
 | Lock-up | 10, 20, 30, 90, 180, or 360 days | None (withdraw anytime) |
-| Interest | Paid at maturity | Calculated hourly, credited daily |
-| Early withdrawal | Allowed — but **interest is forfeited** | Allowed — **accrued interest is retained** |
+| Interest | Paid at maturity, or during the term for an investment with periodic payouts | Calculated hourly, credited daily |
+| Early withdrawal | Allowed — but **interest is forfeited**. For an investment with periodic payouts, an early closure fee can apply, and [Close investment](/api-reference/account-wallet/close-investment) returns the breakdown | Allowed — **accrued interest is retained** |
 | Auto-reinvestment | N/A | Available |
 | API access | B2B partners only | B2B partners only |
 
@@ -50,8 +50,13 @@ The Crypto Lending API supports two plan types with distinct yield mechanics.
   [institutional services form](https://whitebit.com/institutional-services/b2b) to request access.
   Until access is granted, these endpoints return `403`
   with `"You don't have permission to use this endpoint. Please contact support for more details"`.
+  On [Get plans](/api-reference/account-wallet/get-plans), [Invest](/api-reference/account-wallet/invest) and
+  [Get Flex Plans](/api-reference/account-wallet/get-flex-plans), a `404` with an empty `message` means the Earn
+  feature is not enabled for the account.
 
   With a sub-account's API key (`type: 2`), these endpoints operate on that sub-account's own Main balance. Lending is not enabled on sub-accounts by default and is enabled per sub-account on request; see [YaaS integration](/guides/yaas-integration#prerequisites).
+
+  Until lending is enabled on the sub-account, [Get plans](/api-reference/account-wallet/get-plans), [Invest](/api-reference/account-wallet/invest) and [Get Flex Plans](/api-reference/account-wallet/get-flex-plans) can return HTTP `451` with `"not permitted in your country"` to requests signed with that sub-account's key. The same status also reports a legal restriction on the account, so a `451` alone does not show which case applies. If the main account's key works from the same IP address, the IP address itself is not the cause. Confirm with the account manager that lending is enabled for the sub-account, then retry. Do not confuse the `451` with `403`, which means the account has no Crypto Lending permission at all.
 </Note>
 
 ## Technical Overview

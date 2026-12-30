@@ -56,7 +56,7 @@ def send_request(path, data=None):
         data = {}
     data["request"] = path
     data["nonce"] = int(time.time() * 1000)
-    data_json = json.dumps(data)
+    data_json = json.dumps(data, separators=(",", ":"))
     payload_b64 = base64.b64encode(data_json.encode()).decode()
     signature = hmac.new(
         API_SECRET.encode(), payload_b64.encode(), hashlib.sha512
@@ -70,7 +70,7 @@ def send_request(path, data=None):
     return requests.post(BASE_URL + path, headers=headers, data=data_json).json()
 ```
 
-For Go and PHP examples, see [SDKs](/sdks).
+For Go, PHP, TypeScript and Rust, see the official [SDKs](/sdks).
 
 ## Steps
 
@@ -143,7 +143,7 @@ For Go and PHP examples, see [SDKs](/sdks).
         }
         ```
 
-        Allowed leverage values: 1, 2, 3, 5, 10. Margin Trading supports up to 10x.
+        Allowed leverage values: 1, 2, 3, 5, 10. Margin Trading supports up to 10x. Trading restrictions on an account can set a lower maximum.
       </Step>
 
       <Step title="Place a collateral limit order">
@@ -181,7 +181,7 @@ For Go and PHP examples, see [SDKs](/sdks).
           "orderId": 12345678,
           "market": "BTC_USDT",
           "side": "buy",
-          "type": "limit",
+          "type": "margin limit",
           "amount": "0.001",
           "price": "30000",
           "...": "..."
@@ -342,11 +342,11 @@ For Go and PHP examples, see [SDKs](/sdks).
         }
         ```
 
-        Allowed leverage values: 1, 2, 3, 5, 10, 20, 50, 100.
+        Allowed leverage values: 1, 2, 3, 5, 10, 20, 50, 100. Trading restrictions on an account can set a lower maximum.
       </Step>
 
       <Step title="Enable Hedge Mode (optional)">
-        Hedge Mode allows simultaneous long and short positions on the same pair. Skip to disable (default: one-directional positions only).
+        Hedge Mode allows simultaneous long and short positions on the same pair. The default is one-way mode, with one position per pair; skip this step to keep the current mode. With Hedge Mode enabled, every futures order needs `positionSide` set to `LONG` or `SHORT`: add `"positionSide": "LONG"` to the order in the next step. Without it, the API rejects the order with error code `114`.
 
         <Tabs>
           <Tab title="cURL">
@@ -411,7 +411,7 @@ For Go and PHP examples, see [SDKs](/sdks).
           "orderId": 12345678,
           "market": "BTC_PERP",
           "side": "buy",
-          "type": "limit",
+          "type": "margin limit",
           "amount": "0.001",
           "price": "30000",
           "...": "..."
@@ -525,6 +525,6 @@ The limit order is canceled and the reserved collateral returns to the available
     Perpetual contracts, Hedge Mode, funding rates, and risk mechanics.
   </Card>
   <Card title="API Reference" icon="square-terminal" href="/api-reference/trading/collateral-overview">
-    Full endpoint documentation for all 21 collateral trading endpoints.
+    Full endpoint documentation for the collateral trading endpoints.
   </Card>
 </CardGroup>

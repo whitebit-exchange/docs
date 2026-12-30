@@ -39,7 +39,7 @@ export const bookTickerUpdateDataTupleFields = [
   { index: 0, field: "transaction_time", type: "number", description: "Unix timestamp from matching engine" },
   { index: 1, field: "message_time", type: "number", description: "Unix timestamp from WebSocket" },
   { index: 2, field: "market", type: "string", description: "Market name" },
-  { index: 3, field: "update_id", type: "integer", description: "Monotonic update counter" },
+  { index: 3, field: "update_id", type: "integer", description: "Monotonic but not consecutive update counter. The value can increase by more than 1 between two messages, which does not indicate a gap." },
   { index: 4, field: "best_bid_price", type: "string", description: "Current best bid price" },
   { index: 5, field: "best_bid_amount", type: "string", description: "Current best bid quantity" },
   { index: 6, field: "best_ask_price", type: "string", description: "Current best ask price" },
@@ -101,6 +101,23 @@ export const exBookTickerUpdate = {
       "12547000",
       "0.000011776",
       "17424000"
+    ]
+  ]
+};
+
+export const exBookTickerUpdateNoBids = {
+  "id": null,
+  "method": "bookTicker_update",
+  "params": [
+    [
+      1798464712.632113,
+      1798464994.607147,
+      "BTC_USDT",
+      1,
+      "0",
+      "0",
+      "1000",
+      "1"
     ]
   ]
 };

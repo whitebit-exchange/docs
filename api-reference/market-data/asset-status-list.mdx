@@ -13,7 +13,7 @@ import { RelatedResources } from '/snippets/RelatedResources.jsx';
 
 ### Asset type classification
 
-The endpoint returns three structurally distinct asset types. Use the presence or absence of the `confirmations` and `providers` fields to classify each asset.
+The endpoint returns three main asset types. The presence or absence of the `confirmations` and `providers` fields tells crypto assets and fiat currencies apart.
 
 | Asset type | `confirmations` field | `providers` field |
 |---|---|---|
@@ -27,6 +27,8 @@ The endpoint returns three structurally distinct asset types. Use the presence o
 
 **Fiat payment methods** (e.g., `EUR_ADVCASH`, `USD_VISAMASTER`) represent individual payment channels. These entries include neither `confirmations` nor `providers`. The network identifier in the `networks` field matches the asset ticker.
 
+The absence of both fields does not prove a fiat payment method: demo assets (`DBTC`, `DUSDT`) and some crypto assets with deposits and withdrawals disabled carry neither field.
+
 ### Deposit confirmation thresholds
 
 A crypto network can have two confirmation counts, and a deposit becomes usable in two steps.
@@ -38,6 +40,27 @@ A crypto network can have two confirmation counts, and a deposit becomes usable 
 
 Both maps always carry the same network keys, so a network listed in `confirmations` is listed in `confirmations_for_trading` too. Where a network has no earlier threshold, or while the platform has early trading availability switched off, the two values are equal — trading then opens at the same point as withdrawal. Compare the values rather than checking whether the field is there, and read the values on every poll rather than caching the thresholds as a static setting.
 
+### Token contracts
+
+Coming soon: the `contracts` field is not yet returned by the endpoint.
+
+The `contracts` object maps a network code to the token on that network. Compare `address` with the contract shown by a wallet or a block explorer before sending a deposit: a token with the same ticker but another contract is a different token. On EVM networks (e.g., `ERC20`, `BEP20`), addresses are case-insensitive. On networks without token contracts, `address` holds the native identifier of the token, such as the issuer account on Stellar.
+
+| Case | What the response contains |
+|---|---|
+| Token (e.g., `USDT`, `LINK`) | One entry per network with a configured contract and with deposits or withdrawals enabled |
+| Token without a configured explorer link | `address` only, without `explorer_url` |
+| Native coin (e.g., `ETH`) | No entry for the coin's own network; one entry per other network where the coin has a configured token contract and deposits or withdrawals are enabled |
+| Fiat currency, fiat payment method, or asset without a configured contract on any network (e.g., `BTC`) | No `contracts` field |
+
+<Warning>
+A contract address is not a deposit address. Funds sent to a contract address can be lost. Request a deposit address through [Get cryptocurrency deposit address](/api-reference/account-wallet/get-cryptocurrency-deposit-address).
+</Warning>
+
+### Asset delistings
+
+To track an asset delisting, check `can_deposit` and `can_withdraw` for the asset in this response: `false` means that deposits or withdrawals of the asset are disabled. The flags alone do not confirm a delisting, because deposits and withdrawals can also be disabled for other reasons, for example during a technical update. The [System page](https://whitebit.com/system-page) shows a notification for an asset in the process of delisting. The `delistedAt` field of [Market info](/api-reference/market-data/market-info) does not show an asset delisting: it covers market delistings only.
+
 ## Used in these guides
 
 - [On/Off-Ramp integration](/guides/on-off-ramp-integration) — corporate fiat ↔ crypto over EUR/SEPA rails.
@@ -47,4 +70,4 @@ Both maps always carry the same network keys, so a network listed in `confirmati
 - [Wallet-as-a-Service integration](/guides/waas-integration) — programmatic wallets and payouts for businesses.
 - [Wallet-as-a-Service FAQ](/guides/waas-faq) — per-asset minimums before testing signed calls.
 - [Embedded Trading integration guide](/guides/sub-account-integration) — per-asset minimums before placing sub-account orders.
-- [Crypto-as-a-Service integration](/guides/caas-integration) — prefetching networks, memo rules, and confirmation thresholds before issuing addresses.
+- [Crypto-as-a-Service integration](/guides/caas-integration) — prefetching networks, deposit limits, and confirmation thresholds before issuing addresses.

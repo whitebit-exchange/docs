@@ -127,12 +127,14 @@ components:
           summary: |
             Order book depth response containing:
             - timestamp: Timestamp from matchengine (1689600180.5164471)
+            - update_id: Per-market sequence counter (214403)
             - asks: Array of [price, amount] tuples sorted ascending
             - bids: Array of [price, amount] tuples sorted descending
           payload:
             id: 11
             result:
               timestamp: 1689600180.5164471
+              update_id: 214403
               asks:
                 - - "0.020846"
                   - "29.369"
@@ -227,8 +229,8 @@ components:
             params:
               - false
               - timestamp: 1689600180.5164471
-                update_id: 214403
-                past_update_id: 214399
+                update_id: 214407
+                past_update_id: 214403
                 asks:
                   - - "0.020861"
                     - "0"
@@ -285,6 +287,9 @@ components:
         timestamp:
           type: number
           description: Timestamp from matchengine
+        update_id:
+          type: integer
+          description: "Per-market sequence counter, the same counter as `update_id` in `depth_update`."
         asks:
           type: array
           description: Asks sorted ascending
@@ -300,8 +305,6 @@ components:
       type: object
       required:
         - timestamp
-        - asks
-        - bids
         - event_time
       properties:
         timestamp:
@@ -315,10 +318,12 @@ components:
           description: "Previous update ID (present in incremental updates only, not in first snapshot)"
         asks:
           type: array
+          description: "Ask levels as [price, amount] pairs. A full snapshot sends an empty side as an empty array. An incremental update omits the field when no ask level changed."
           items:
             $ref: '#/components/schemas/DepthLevel'
         bids:
           type: array
+          description: "Bid levels as [price, amount] pairs. A full snapshot sends an empty side as an empty array. An incremental update omits the field when no bid level changed."
           items:
             $ref: '#/components/schemas/DepthLevel'
         event_time:

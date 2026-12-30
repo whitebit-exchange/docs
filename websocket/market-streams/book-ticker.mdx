@@ -21,6 +21,7 @@ import {
   exSubscribeSpecificMarket,
   exBookTickerSubscribeResponse,
   exBookTickerUpdate,
+  exBookTickerUpdateNoBids,
   exBookTickerUnsubscribe,
 } from '/snippets/ws-data/book_ticker.jsx'
 
@@ -42,14 +43,22 @@ Real-time best bid and best ask price updates for a market. The server sends an 
 
 <WsSubscribeSteps
   subscribe={exSubscribeSpecificMarket}
-  subscribeNote="Pass a market name in params to subscribe to a specific market (`params[0]`: market name, STRING, e.g. `&quot;BTC_USDT&quot;`), or pass an empty array to subscribe to all markets."
+  subscribeNote="Pass a market name in params to subscribe to a specific market (params[0]: market name, STRING, e.g. &quot;BTC_USDT&quot;), or pass an empty array to subscribe to all markets. Each subscribe request for another market adds that market to the existing subscriptions on the connection."
   confirmation={exBookTickerSubscribeResponse}
   update={exBookTickerUpdate}
   updateNote="The server pushes bookTicker_update on every best bid/ask change. The update is a positional array — fields are identified by index."
   updateExtra={<WsTupleTable fields={bookTickerUpdateDataTupleFields} />}
   unsubscribe={exBookTickerUnsubscribe}
-  unsubscribeNote="Pass a market name in params to unsubscribe from that market only (`params[0]`: market name, e.g. `&quot;BTC_USDT&quot;`), or pass an empty array to unsubscribe from all markets."
+  unsubscribeNote="Pass a market name in params to unsubscribe from that market only (params[0]: market name, e.g. &quot;BTC_USDT&quot;), or pass an empty array to unsubscribe from all markets."
 />
+
+## Empty order book side
+
+The server sends `bookTicker_update` even when one side of the order book has no orders. The price and the amount of the empty side are both `"0"`. Read `"0"` as "no orders on this side", not as a market price. When the whole order book is empty, all four bid and ask values are `"0"`.
+
+Update for a market with no bids:
+
+<WsMessageExample data={exBookTickerUpdateNoBids} />
 
 ## Update frequency
 

@@ -6,28 +6,108 @@ description: "Track updates, improvements, and fixes to the WhiteBIT API platfor
 
 
 <Update label="Coming soon">
-## Closing a position despite trading restrictions
-**`POST /api/v4/collateral-account/position/close` closes a position whose market the account can no longer trade**
+## Withdrawal details in the unconfirmed sub-account withdrawal list
+**`POST /api/v4/sub-account/withdraw/unconfirmed-list` returns `uniqueId`, `address`, `network`, and `memo` per item and accepts a `uniqueId` filter**
 
-When the trading restrictions on an account change after it opened a position, for example when futures trading is disabled for it, the endpoint still closes that position at the market price. Until now the close was rejected like a new order. Only the close is allowed: new orders on that market are still rejected.
+Each item of the list carries the `uniqueId` from the request to create the withdrawal and the destination of the withdrawal: `address`, `network`, and `memo`. The new optional `uniqueId` request parameter returns only the withdrawals created with the given value and works together with `subAccountId`. Use the new fields to match a waiting withdrawal to the request to create the withdrawal and to check the destination before confirming. Existing request parameters and response fields do not change.
 
 <CardGroup cols={2}>
-  <Card title="Close Position" href="/api-reference/trading/close-position" icon="xmark" horizontal/>
+  <Card title="List Unconfirmed Sub-Account Withdrawals" href="/api-reference/sub-accounts/list-unconfirmed-sub-account-withdrawals" icon="list-check" horizontal/>
 </CardGroup>
 </Update>
 
 <Update label="Coming soon">
+## Modify post-only orders in the new-listing window
+**`POST /api/v4/order/modify` modifies post-only orders on a spot market that has not opened for trading yet**
+
+Orders that are not post-only return code `30` on `side`. When the market has a distribution price, a sell price must be above the distribution price and a buy price must not exceed it; otherwise the endpoint returns code `33` on `price`. The check also applies to a request that changes only `amount`, because the distribution price can rise after the order is placed.
+
+<CardGroup cols={2}>
+  <Card title="Modify order" href="/api-reference/trading/modify-order" icon="pen-to-square" horizontal/>
+</CardGroup>
+</Update>
+
+<Update label="Coming soon">
+## Stop-market orders sized in the base currency
+**`POST /api/v4/order/stop_market_stock` places a spot stop-market order with `amount` in the base currency on both sides**
+
+A stop-market buy through `POST /api/v4/order/stop_market` takes `amount` as the total in quote currency. The new endpoint takes the quantity in base currency for a buy as well as for a sell. The other request parameters are the same, and the response returns `type` as `stop market stock`. `POST /api/v4/order/stop_market` does not change.
+
+<CardGroup cols={2}>
+  <Card title="Create stop-market order in stock" href="/api-reference/trading/create-stop-market-stock-order" icon="cart-shopping" horizontal/>
+</CardGroup>
+</Update>
+
+<Update label="Coming soon">
+## Token contracts in the asset status list
+**`GET /api/v4/public/assets` returns the token contract address and block explorer link per network**
+
+The new `contracts` response field maps a network code to an object with the token `address` and, when a link is configured, `explorer_url`. Use the field to check that a token matches the one WhiteBIT accepts before sending a deposit. Fiat currencies and assets without a configured contract have no `contracts` field. Existing response fields do not change.
+
+<CardGroup cols={2}>
+  <Card title="Asset status list" href="/api-reference/market-data/asset-status-list" icon="coins" horizontal/>
+</CardGroup>
+</Update>
+
+<Update label="Coming soon">
+## Bulk limit order: request order and `stopOnFail`
+**`POST /api/v4/order/bulk` and `POST /api/v4/order/collateral/bulk` return items in request order and reject a non-object item before placing any order**
+
+Item *i* of the response belongs to order *i* of the request. A request with an item of `orders` that is not a JSON object returns HTTP 422 with code `30` and places no order. With `stopOnFail=true`, orders are placed one at a time, and no order after the first failed one reaches the trading engine. Processing also stops when 10 seconds have passed since the first order was sent; the last item then carries the error message `Bulk processing time limit exceeded`, and the orders from that item on are not placed.
+
+<CardGroup cols={2}>
+  <Card title="Bulk limit order" href="/api-reference/trading/bulk-limit-order" icon="layer-group" horizontal/>
+  <Card title="Collateral bulk limit order" href="/api-reference/trading/collateral-bulk-limit-order" icon="layer-group" horizontal/>
+</CardGroup>
+</Update>
+
+<Update label="Coming soon">
+## Request not sent error on private endpoints
+**Private REST endpoints return `503` with code `10012` when the API did not execute the request**
+
+A private endpoint returns HTTP `503` with code `10012` and the message `The request was not sent. Please retry.` when a temporary failure prevents the API from loading the account behind the API key. The API rejects the request before executing it, so no order, cancellation, or other action takes place. Resend the request with a new nonce after a short delay. Market and stop-market buy orders also return code `10012` when the balance read fails; see [Create market order](/api-reference/trading/create-market-order) and [Create stop-market order](/api-reference/trading/create-stop-market-order).
+
+<CardGroup cols={2}>
+  <Card title="Rate limits and error codes" href="/api-reference/rate-limits#http-status-codes" icon="triangle-exclamation" horizontal/>
+</CardGroup>
+</Update>
+
+<Update label="Coming soon">
+## Market buy orders and the available balance
+**Breaking change: `POST /api/v4/order/market` and `POST /api/v4/order/stop_market` return code `37` instead of `10` for insufficient balance on a buy, and send a buy for the whole balance at the full amount**
+
+A buy `amount` with at most `moneyPrec` decimal places goes to the matching engine without a balance check first, so a buy for the whole available balance is no longer reduced by the taker fee in advance. When the matching engine rejects a buy for insufficient balance and `amount` equals the balance, the endpoint resends the order once reduced by the taker fee, so a `200` response can carry a smaller amount than requested. Insufficient balance on a buy returns `422` with code `37` instead of the matching engine code `10`, and validation errors such as an amount below `minTotal` or an invalid `activation_price` come before it. When the endpoint cannot read the balance, it returns `503` with code `10012` and places no order. Sell orders do not change.
+
+**Migration guide:**
+- On a buy through either endpoint, handle `422` with code `37` and the key `amount` under `errors` as insufficient balance. Keep the handling of code `10` for sell orders and, until the release, for buy orders.
+- Read the key under `errors` together with the code: on limit orders, code `37` reports `ioc=true` combined with `postOnly=true`.
+- Read `amount` from the `200` response instead of calculating the reduced amount. A buy for the whole balance can be placed at the full amount or reduced once by the taker fee.
+- On `503` with code `10012`, resend the request with a new nonce after a short delay.
+
+**Sunset date:** To be announced.
+
+**Replacement:** code `37` in [Create market order](/api-reference/trading/create-market-order) and [Create stop-market order](/api-reference/trading/create-stop-market-order).
+
+**Impact:** integrations that detect insufficient balance on a buy through these endpoints by any code other than `37`, such as `10`, or that expect a buy for the whole balance to be reduced by the taker fee in advance.
+
+<CardGroup cols={2}>
+  <Card title="Create market order" href="/api-reference/trading/create-market-order" icon="cart-shopping" horizontal/>
+  <Card title="Create stop-market order" href="/api-reference/trading/create-stop-market-order" icon="cart-shopping" horizontal/>
+</CardGroup>
+</Update>
+
+<Update label="December 17, 2026">
 ## AML wait status in deposit and withdrawal history
 **Breaking change: `POST /api/v4/main-account/history` returns status 26 for transactions waiting for an AML check**
 
-The endpoint returns deposits and withdrawals that wait for the AML check result as `Pending` (15 for deposits, 2 for withdrawals). From December 3, 2026, it returns these transactions with status 26 (`AML wait`). The `status` filter accepts 26, and a filter on `Pending` codes alone does not return these transactions. While a deposit waits for the result, `deposit.accepted` carries status 26 instead of 2 (`Pending`). The OAuth2 route `POST /api/v4/accounts/transactions` returns the same codes.
+The endpoint returns deposits and withdrawals that wait for the AML check result with status 26 (`AML wait`). Until this release, it returned these transactions as `Pending` (15 for deposits, 2 for withdrawals). The `status` filter accepts 26, and a filter on `Pending` codes alone does not return these transactions. While a deposit waits for the result, `deposit.accepted` carries status 26 instead of 2 (`Pending`). The OAuth2 route `POST /api/v4/accounts/transactions` returns the same codes.
 
 **Migration guide:**
 - Handle status 26 as a non-final status for deposits and withdrawals, and wait for a final status.
 - To find transactions that wait for an AML check, filter on 26 or omit `status`. Do not rely on 15 or 2.
 - Expect status 26 instead of 2 in `deposit.accepted`.
 
-**Sunset date:** December 3, 2026. Until then, the endpoint returns 15 and 2 for these transactions.
+**Sunset date:** December 17, 2026. From that date, the endpoint no longer returns 15 or 2 for these transactions.
 
 **Replacement:** status 26 in [Get deposit/withdraw history](/api-reference/account-wallet/get-deposit-withdraw-history).
 
@@ -37,9 +117,7 @@ The endpoint returns deposits and withdrawals that wait for the AML check result
   <Card title="Get deposit/withdraw history" href="/api-reference/account-wallet/get-deposit-withdraw-history" icon="clock-rotate-left" horizontal/>
   <Card title="Deposit and withdrawal status codes" href="/platform/webhook#deposit-and-withdrawal-status-codes" icon="bell" horizontal/>
 </CardGroup>
-</Update>
 
-<Update label="[PENDING: backend release date]">
 ## Payout time in mining rewards
 **Breaking change: `payoutTime` in `POST /api/v4/mining/rewards` holds the payout send time and is `null` until a payout to an external address completes successfully**
 
@@ -49,7 +127,7 @@ The `payoutTime` response field holds the time the payout to the external addres
 - Read `payoutTime` as the time the payout started sending to the network, not as the network confirmation time.
 - Handle `null` on a reward paid to an external address as a payout that has not completed successfully.
 
-**Sunset date:** [PENDING: backend release date]. The new values apply from that date without a transition period.
+**Sunset date:** December 17, 2026. The new values apply from that date without a transition period.
 
 **Replacement:** the updated `payoutTime` description in [Get Rewards](/api-reference/mining-pool/get-rewards).
 
@@ -58,9 +136,7 @@ The `payoutTime` response field holds the time the payout to the external addres
 <CardGroup cols={2}>
   <Card title="Get Rewards" href="/api-reference/mining-pool/get-rewards" icon="coins" horizontal/>
 </CardGroup>
-</Update>
 
-<Update label="[PENDING: backend release date]">
 ## Payout time filter for mining rewards
 **`POST /api/v4/mining/rewards` filters rewards by payout time with `payoutTimeFrom` and `payoutTimeTo`**
 
@@ -68,6 +144,25 @@ The optional `payoutTimeFrom` and `payoutTimeTo` parameters take Unix timestamps
 
 <CardGroup cols={2}>
   <Card title="Get Rewards" href="/api-reference/mining-pool/get-rewards" icon="coins" horizontal/>
+</CardGroup>
+
+## Position close despite trading restrictions
+**`POST /api/v4/collateral-account/position/close` closes a position whose market the account can no longer trade**
+
+When the trading restrictions on an account change after it opened a position, for example when futures trading is disabled for it, the endpoint still closes that position at the market price. Only the close is allowed: new orders on that market are still rejected.
+
+<CardGroup cols={2}>
+  <Card title="Close Position" href="/api-reference/trading/close-position" icon="xmark" horizontal/>
+</CardGroup>
+
+## Account-level maximum leverage on Collateral Trading
+**`POST /api/v4/collateral-account/leverage` can accept a lower maximum per account**
+
+The accepted `leverage` values stay `1`, `2`, `3`, `5`, `10`, `20`, `50` and `100`, but trading restrictions on an account can set a lower maximum. A request above the account's maximum returns HTTP 422 with error code `30` and the message under `errors.leverage`. Leverage already set above the new maximum stays in effect until the next change, so read the current value before assuming a request will be accepted.
+
+<CardGroup cols={2}>
+  <Card title="Change collateral account leverage" href="/api-reference/trading/change-collateral-account-leverage" icon="sliders" horizontal/>
+  <Card title="Collateral account summary" href="/api-reference/trading/collateral-account-summary" icon="wallet" horizontal/>
 </CardGroup>
 </Update>
 
@@ -111,9 +206,6 @@ The webhook API now sends `deposit.virtual_account_status` when a [virtual accou
 <Update label="October 26, 2026">
 ## Collateral account summary: `marginFraction` definition and new fields
 **`POST /api/v4/collateral-account/summary` documents `maintenanceMarginFraction`, `futuresEquity`, and `futuresFreeMargin`**
-  
-## Collateral account summary: `marginFraction` definition and new fields
-**`POST /api/v4/collateral-account/summary` documents `maintenanceMarginFraction`, `futuresEquity`, and `futuresFreeMargin`**  
 
 The Collateral account summary reference now documents three response fields: `maintenanceMarginFraction`, `futuresEquity`, and `futuresFreeMargin`. The reference defines `marginFraction` as the ratio of account value (`equity` + `pnl`) to the total notional value of open positions, so a lower value means higher risk. Earlier documentation described the field as used margin divided by equity. The reference defines `equity` as the sum of the collateral balances, excluding `pnl` and the USDTB bonus balance, and `freeMargin` as `equity` + `pnl` − `margin`. Review any risk alert built on `marginFraction` against the definition above.
 
@@ -208,7 +300,7 @@ Collateral limit orders now accept the `retail` flag with the same rules as spot
 ## Trading on deposits awaiting confirmation
 **Deposits become tradable at the first confirmations, and the part still awaiting the network is reported separately**
 
-A crypto deposit can now be credited before the network fully confirms it, so the funds are tradable earlier. Until confirmation completes, that part of the balance is held back: it can be moved to the [trade balance](/glossary#balance-spotbalance-trade) and traded, but it cannot be withdrawn, sent as a WhiteBIT Code, or moved to the [collateral balance](/glossary#balance-collateral).
+A crypto deposit can now be credited before the network fully confirms it, so the funds are tradable earlier. Until confirmation completes, that part of the balance is held back: it can be moved to the [trade balance](/glossary#balance-spot-balance-trade) and traded, but it cannot be withdrawn, sent as a WhiteBIT Code, or moved to the [collateral balance](/glossary#balance-collateral).
 
 [Main balance](/api-reference/account-wallet/main-balance) gains a `pending_deposit_amount` field per currency — the part of `main_balance` that is still held back. It is `0` when nothing is held.
 
@@ -245,21 +337,6 @@ A limit order may now set both `rpi=true` and `retail=true`; the API no longer r
   <Card title="Create Limit Order" href="/api-reference/trading/create-limit-order" icon="chart-line" horizontal/>
   <Card title="Retail flag" href="/glossary#retail-flag" icon="tag" horizontal/>
 </CardGroup>
-
-  
-## Account-level maximum leverage on Collateral Trading
-**`POST /api/v4/collateral-account/leverage` can accept a lower maximum per account**
-
-<Note>
-Coming soon: the account-level maximum is not yet enforced by the endpoint.
-</Note>
-
-The accepted `leverage` values stay `1`, `2`, `3`, `5`, `10`, `20`, `50` and `100`, but trading restrictions on an account can set a lower maximum. A request above the account's maximum returns HTTP 422 with error code `30` and the message under `errors.leverage`. Leverage already set above the new maximum stays in effect until the next change, so read the current value before assuming a request will be accepted.
-
-<CardGroup cols={2}>
-  <Card title="Change collateral account leverage" href="/api-reference/trading/change-collateral-account-leverage" icon="sliders" horizontal/>
-  <Card title="Collateral account summary" href="/api-reference/trading/collateral-account-summary" icon="wallet" horizontal/>
-</CardGroup>  
 </Update>
 
 <Update label="September 18, 2026">

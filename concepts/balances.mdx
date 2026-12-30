@@ -43,22 +43,18 @@ Every transfer is stored with Main on one side. A direct Trade ↔ Collateral tr
 - Transfer endpoint: `POST /api/v4/main-account/transfer` — [API Reference](/api-reference/account-wallet/transfer-between-balances)
 - Transfer history endpoint: `POST /api/v4/main-account/transfer/history` — [API Reference](/api-reference/account-wallet/get-transfer-history)
 
-Transfer direction is controlled via the `method` parameter:
-- `deposit` — Main → Trade
-- `withdraw` — Trade → Main
-- `collateral-deposit` — Main → Collateral
-- `collateral-withdraw` — Collateral → Main
+Set the transfer direction with the `from` and `to` parameters. Both take `main`, `spot` (the Trade balance) or `collateral`. The older `method` parameter is planned for deprecation, and a request that sends it together with `from` and `to` is refused.
 
 ## Available vs. frozen balance
 
-Each balance entry includes two fields:
+Each entry of the Trade balance includes two fields:
 
 | Field | Description |
 |-------|-------------|
 | `available` | Funds ready to use for new orders or transfers |
 | `freeze` | Funds locked by open orders or pending operations |
 
-Total balance = `available` + `freeze`. Only `available` funds can be transferred or used to place orders.
+Total Trade balance = `available` + `freeze`. Only `available` funds can be transferred or used to place orders. The [Main balance](/api-reference/account-wallet/main-balance) endpoint returns `main_balance` and `pending_deposit_amount` instead, and the [Collateral account balance](/api-reference/trading/collateral-account-balance) endpoint returns one amount per asset.
 
 ## USDTB (bonus collateral)
 

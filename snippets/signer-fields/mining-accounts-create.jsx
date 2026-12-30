@@ -3,6 +3,6 @@
 // Regenerate: node scripts/generate-signer-fields.mjs
 
 export const signerFields = [
-  {"name":"name","type":"string","required":true,"description":"Mining pool account name. Must be unique. Alphanumeric characters and underscores allowed.","example":"my_miner_01"},
-  {"name":"referralCode","type":"string","required":false,"description":"Optional referral code for account creation","example":"REF123"},
+  {"name":"name","type":"string","required":true,"description":"Mining pool account name. Must be unique across all mining accounts, including deleted accounts. Alphanumeric characters and underscores allowed.","example":"my_miner_01"},
+  {"name":"referralCode","type":"string","required":false,"description":"Optional referral code for account creation. Valid only for the first mining account of the user.","example":"REF123"},
 ];

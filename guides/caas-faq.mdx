@@ -62,7 +62,9 @@ address after a timeout, and request a new one. See
 
 On memo networks, each `create-new-address` call returns the same address with a new memo, so the memo
 identifies the end user. Store the memo together with the address, show both exactly as issued, and match each
-deposit by address plus memo. A deposit with a wrong memo is credited to whichever account owns that memo; a
+deposit by address plus memo. For deposits of some memo assets, such as USDT on TON, the history returns the memo
+in `address` and `null` in `memo`; see [Deposits and crediting](/guides/caas-integration#deposits-and-crediting).
+A deposit with a wrong memo is credited to whichever account owns that memo; a
 deposit without a memo, or with a memo no account owns, is not credited to any account and appears in no history. See the [Integration guide](/guides/caas-integration#address-issuance-and-end-user-mapping).
 
 ### End-user offboarding
@@ -85,7 +87,7 @@ network fully confirms it — see [Held deposits](#held-deposits) and
 ### Missed webhooks
 
 Webhooks have no replay. Page the deposit and withdrawal history on a schedule and match the records
-locally against the stored addresses. See
+locally against the stored addresses and memos. See [Memo networks](#memo-networks) and
 [Operating the integration](/guides/caas-integration#operating-the-integration).
 
 ### Held deposits
@@ -116,18 +118,19 @@ rejects a withdrawal to one of the account's own deposit addresses. See
 
 ### Withdrawal IDs
 
-Store each payout's withdrawal ID before sending the request, and never use one ID for two payouts. See
-[Operating the integration](/guides/caas-integration#operating-the-integration).
+Store each payout's withdrawal ID before sending the request, and never use one ID for two payouts. After a
+timeout or a `5xx` response, look up the stored ID in the history before sending any new withdrawal request. See
+[Payouts](/guides/caas-integration#payouts).
 
 ## Onboarding and access
 
 ### Onboarding phases
 
-Institutional onboarding has two phases: Phase 1 grants crypto operations access after KYC of the director or responsible person and KYB of the company; optional Phase 2 adds fiat access ([Fiat access via SEPA](#fiat-access-via-sepa)). See [Institutional Onboarding](/institutional/onboarding).
+Institutional onboarding has two phases: Phase 1 grants crypto operations access after KYC of the director or another responsible person, KYB of the company, and a compliance review; optional Phase 2 adds fiat access ([Fiat access via SEPA](#fiat-access-via-sepa)). See [Institutional Onboarding](/institutional/onboarding).
 
 ### Fiat access via SEPA
 
-Fiat access is added in Phase 2 of institutional onboarding and runs through the partner's WhiteBIT account: SEPA withdrawals, and API-generated EUR deposit invoices once the account manager enables the invoice endpoint. See the [On/Off-Ramp guide](/guides/on-off-ramp-integration).
+Fiat access is added in Phase 2 of institutional onboarding and runs through the partner's WhiteBIT account: SEPA withdrawals once the account manager confirms fiat withdrawal access over the API for the currency, and API-generated EUR deposit invoices once the account manager enables the invoice endpoint. See the [On/Off-Ramp guide](/guides/on-off-ramp-integration).
 
 ### Crypto Lending access
 
@@ -158,7 +161,7 @@ WhiteBIT's security certifications are listed in [Regulatory Compliance](/instit
 ### Verification split
 
 The partner verifies its own end users; WhiteBIT verifies the partner during institutional onboarding
-(KYB). See [Integration models](/concepts/integration-models#partners-own-account).
+(KYB). See [Integration models](/concepts/integration-models#partner’s-own-account).
 
 <EuOnboarding />
 
@@ -172,13 +175,13 @@ Which jurisdictions are restricted or prohibited for the partner and its end cus
 
 ### Data Processing Agreement
 
-A Data Processing Agreement (DPA) is available on request; WhiteBIT processes data in the European Union. Request it via `compliance@whitebit.com`. See [Regulatory Compliance](/institutional/compliance).
+A Data Processing Agreement (DPA) is available on request; WhiteBIT processes data in the European Union. Request it through the account manager. See [Regulatory Compliance](/institutional/compliance).
 
 ## Support
 
 ### Support contacts
 
-The assigned account manager is the primary contact. Programs and onboarding go to `institutional@whitebit.com`; compliance, VASP, and DPA matters go to `compliance@whitebit.com`. Platform questions are answered at [help.whitebit.com](https://help.whitebit.com), and API documentation is on docs.whitebit.com.
+The assigned account manager is the primary contact. Programs and onboarding go to `institutional@whitebit.com`; compliance and VASP matters go to `compliance@whitebit.com`; DPA requests go to the account manager. Platform questions are answered at [help.whitebit.com](https://help.whitebit.com), and API documentation is on docs.whitebit.com.
 
 ## What's next
 

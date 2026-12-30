@@ -26,7 +26,7 @@ The Global WebSocket host moved from `api.whitebit.com` to `wss.whitebit.com` on
 
 | Host | Status |
 |------|--------|
-| `wss://wss.whitebit.com/ws` | Current. Use for all connections, except [`orderbook_l2`](/websocket/market-streams/orderbook-l2#colocation-endpoint) (closed beta, colocation base URL only). |
+| `wss://wss.whitebit.com/ws` | Current. Use for all connections, except [`orderbook_l2`](/websocket/market-streams/orderbook-l2#colocation-endpoint) (closed beta, separate colocation market-data host only). |
 | `wss://api.whitebit.com/ws` | Deprecated September 1, 2026. Rejects connections from March 1, 2027. |
 
 Replace the host string in the WebSocket client and redeploy. Nothing in the application protocol changes:
@@ -78,7 +78,8 @@ import websockets
 import json
 
 async def connect():
-    async with websockets.connect("{{wsHost}}") as ws:
+    # The server does not answer protocol-level pings: turn them off and send "ping" messages
+    async with websockets.connect("{{wsHost}}", ping_interval=None) as ws:
         print("Connected")
         async for message in ws:
             data = json.loads(message)
@@ -117,7 +118,8 @@ import websockets
 import json
 
 async def connect():
-    async with websockets.connect("{{wsHost}}") as ws:
+    # The server does not answer protocol-level pings: turn them off and send "ping" messages
+    async with websockets.connect("{{wsHost}}", ping_interval=None) as ws:
         async def keepalive():
             while True:
                 await asyncio.sleep(50)
@@ -161,7 +163,8 @@ import websockets
 import json
 
 async def connect():
-    async with websockets.connect("{{wsHost}}") as ws:
+    # The server does not answer protocol-level pings: turn them off and send "ping" messages
+    async with websockets.connect("{{wsHost}}", ping_interval=None) as ws:
         async def keepalive():
             while True:
                 await asyncio.sleep(50)
@@ -192,7 +195,7 @@ asyncio.run(connect())
 
 ### Step 4: Receive update events
 
-After a successful subscription, the server sends update events every second. Each event contains the market name and the latest price.
+After a successful subscription, the server sends an update every second when the price changes, and sends nothing while the price is unchanged. Each event contains the market name and the latest price.
 
 **Example update event:**
 
@@ -223,7 +226,7 @@ The `params` array contains `[market_name, last_price]`. Parse each `lastprice_u
 **Types of request messages:**
 
 - **Query** — one-time requests (`ping`, `candles_request`, `balanceSpot_request`, etc.)
-- **Subscription** — streaming updates (`candles_subscribe`, `lastprice_subscribe`, `balanceSpot_subscribe`, etc.). Repeating a subscription cancels the previous one for the same data type.
+- **Subscription** — streaming updates (`candles_subscribe`, `lastprice_subscribe`, `balanceSpot_subscribe`, etc.). On most channels, repeating a subscription replaces the previous one for the same channel. Order Book Depth, Order book L2 and Book Ticker can add a market instead; see [Managing subscriptions](/websocket/market-streams/overview#managing-subscriptions).
 
 ### Response message
 
@@ -255,7 +258,7 @@ The `params` array contains `[market_name, last_price]`. Parse each `lastprice_u
 
 ```json
 // ⤴️ Request
-{ "id": 0, "method": "candles_subscribe", "params": [] }
+{ "id": 0, "method": "lastprice_subscribe", "params": ["BTC_USDT"] }
 
 // ⤵️ Response
 { "id": 0, "result": { "status": "success" }, "error": null }
@@ -264,7 +267,7 @@ The `params` array contains `[market_name, last_price]`. Parse each `lastprice_u
 **Update event:**
 
 ```json
-{ "id": null, "method": "candles_update", "params": [] }
+{ "id": null, "method": "lastprice_update", "params": ["BTC_USDT", "67500.50"] }
 ```
 
 ---

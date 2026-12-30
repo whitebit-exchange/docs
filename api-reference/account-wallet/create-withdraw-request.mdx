@@ -5,6 +5,8 @@ playground: none
 ---
 import { WhitebitSigner } from '/snippets/WhitebitSigner.jsx';
 import { signerFields } from '/snippets/signer-fields/main-account-withdraw.jsx';
+import WithdrawAllowlist from '/snippets/text/withdraw-allowlist.mdx';
+import FiatWithdrawalAccess from '/snippets/text/fiat-withdrawal-access.mdx';
 
 <WhitebitSigner path="/api/v4/main-account/withdraw" fields={signerFields} />
 
@@ -24,7 +26,7 @@ For standard cryptocurrencies like BTC, ETH, LTC, etc.
 #### **Scenario 2: Multi-Network Crypto (USDT, USDC)**
 For cryptocurrencies existing on multiple blockchains.
 - **Required fields**: Same as above + `network`
-- **Networks**: ERC20 (Ethereum), TRC20 (Tron), BEP20 (BSC), OMNI, etc.
+- **Networks**: for example ERC20 (Ethereum), TRC20 (Tron), BEP20 (BSC)
 - **Use when**: Withdrawing tokens existing on multiple chains
 
 <Warning>
@@ -43,7 +45,9 @@ For detailed requirements, field mapping, and request examples, see [Travel Rule
 ### 🔹 Fiat Withdrawals (KYC Required)
 
 <Note>
-All fiat withdrawals require KYC verification. Ensure the account is verified before attempting fiat withdrawals.
+All fiat withdrawals require KYC verification of the account.
+
+<FiatWithdrawalAccess />
 </Note>
 
 #### **Scenario 4: Basic Fiat Withdrawal**
@@ -116,7 +120,7 @@ Check current fees via [Get Fees endpoint](/api-reference/account-wallet/get-fee
 ### ⚠️ Unique ID Management
 
 <Warning>
-**Critical**: Generate a **NEW** `uniqueId` for each withdrawal request. 
+**Critical**: Use a separate `uniqueId` for each withdrawal, and store it before sending the request. After a timeout, a `5xx` response or the error below, the first request may already have created the withdrawal. Look up the stored `uniqueId` in the [deposit/withdraw history](/api-reference/account-wallet/get-deposit-withdraw-history) before sending any new withdrawal request; see [Retry strategy by error type](/api-reference/rate-limits#retry-strategy-by-error-type).
 
 Reusing the same `uniqueId` will result in:
 ```json
@@ -144,6 +148,10 @@ Different currencies have different address formats:
 
 The platform validates addresses, but double-check addresses before sending.
 
+### ⚠️ Address Allowlist
+
+<WithdrawAllowlist />
+
 ### ⚠️ Memo/Destination Tag
 
 Some networks use a memo (destination tag) to route a transfer to the right account behind a shared address.
@@ -154,6 +162,8 @@ Some networks use a memo (destination tag) to route a transfer to the right acco
 | Optional | ATOM, CATI, DOGS, DYDX, GRAM, HBAR, IOST, KAVA, LUNA, LUNC, NOT, OSMO, SAGA, SSLX, TIA, USTC, XLM, XRP, USDC on STELLAR, USDT on TON |
 
 Optional means the memo is accepted and passed to the network, and the withdrawal also goes through without it. On deposits a memo is mandatory for every asset in the table.
+
+The [Asset Status endpoint](/api-reference/market-data/asset-status-list) also reports `memo.withdraw` as `true` for A, MANTRA, RUNE, STX and WAXP, which are not in the table. For these assets, send the memo whenever the receiving platform issued one.
 
 **Memo format by network**
 
@@ -234,88 +244,11 @@ See the [history endpoint](/api-reference/account-wallet/get-deposit-withdraw-hi
 
 ## Network Selection Guide
 
-For multi-network currencies (USDT, USDC, etc.), choosing the right network is critical:
-
-| Network | Speed | Fee | Use When |
-|---------|-------|-----|----------|
-| **ERC20** (Ethereum) | Slow | High | Large amounts, highest security |
-| **TRC20** (Tron) | Fast | Very Low | Small/medium amounts, fastest option |
-| **BEP20** (BSC) | Fast | Low | Good balance of speed and cost |
-| **OMNI** | Very Slow | High | Legacy, rarely used |
+The networks and the fee of each network change over time. Take the networks from `networks.withdraws` in the [Asset Status endpoint](/api-reference/market-data/asset-status-list) and the fee per network from the [Fee endpoint](/api-reference/market-data/fee). Choose a network that the receiving platform supports for the asset.
 
 <Tip>
 **Default network**: If the `network` parameter is omitted, the default network is used (typically ERC20 for USDT). Always specify the network explicitly to avoid confusion.
 </Tip>
-
----
-
-## Error Handling
-
-### Common validation errors (400):
-
-**Missing required fields**:
-```json
-{
-  "code": 0,
-  "message": "Validation failed",
-  "errors": {
-    "address": ["The address field is required."],
-    "amount": ["The amount field is required."],
-    "ticker": ["The ticker field is required."],
-    "uniqueId": ["The unique id field is required."]
-  }
-}
-```
-
-**Invalid ticker**:
-```json
-{
-  "code": 0,
-  "message": "Validation failed",
-  "errors": {
-    "ticker": ["The selected ticker is invalid."]
-  }
-}
-```
-
-**KYC required**:
-```json
-{
-  "code": 0,
-  "message": "Validation failed",
-  "errors": {
-    "amount": [
-      "This currency has no active pairs or it may have been delisted.",
-      "Current limit exceeded"
-    ]
-  }
-}
-```
-
-### Inner validation errors (422):
-
-**Error codes**:
-- `1` - Currency is not withdrawable
-- `2` - Specified address is invalid  
-- `3` - Amount is too small
-- `4` - Amount is too small for the payment system
-- `5` - Not enough balance
-- `6` - Amount is less than or equals fee
-- `7` - Amount should be integer (zero precision currencies like NEO)
-- `8` - Target withdraw amount without fee equals zero
-- `9` - Address is unavailable (withdrawal to own address blocked)
-- `20` - Amount is not withdrawable yet: deposits credited before full network confirmation are still held back; see [Withdrawable balance](/api-reference/account-wallet/withdrawable-balance)
-
-**Example**:
-```json
-{
-  "code": 5,
-  "message": "Inner validation failed",
-  "errors": {
-    "amount": ["Not enough money, Ethereum balance = 1"]
-  }
-}
-```
 
 ---
 
@@ -334,8 +267,8 @@ For multi-network currencies (USDT, USDC, etc.), choosing the right network is c
 - ✅ Address is correct and copied without errors
 - ✅ Network matches the destination (ERC20, TRC20, etc.)
 - ✅ Memo/tag included if required
-- ✅ Amount is within the available balance minus fees
-- ✅ Unique ID is newly generated
+- ✅ Amount is within the withdrawable balance (for `/withdraw-pay`, the amount plus the fee)
+- ✅ Unique ID belongs to this withdrawal only and is stored before the request is sent
 - ✅ Provider is correct (for fiat)
 </Tip>
 
