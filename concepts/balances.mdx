@@ -60,13 +60,13 @@ Total Trade balance = `available` + `freeze`. Only `available` funds can be tran
 
 ## Collateral valuation
 
-The Collateral balance is cross-asset: every asset on the balance counts as collateral at the asset's [collateral weight (haircut)](/glossary#collateral-weight-haircut). The [collateral weight table](https://whitebit.com/trading-data/collateral-weight) lists the weights. No "multicollateral mode" exists, so no setting has to be switched on or off. "Single collateral" means holding one asset, such as USDT, and "multicollateral" means holding several assets. Sub-accounts use the same collateral weights as the main account.
+The Collateral balance is cross-asset: every asset in the [collateral weight table](https://whitebit.com/trading-data/collateral-weight) counts as collateral at the listed [collateral weight (haircut)](/glossary#collateral-weight-haircut). [USDTB](#usdtb-bonus-collateral) counts for futures only. No "multicollateral mode" exists, so no setting has to be switched on or off. "Single collateral" means holding one asset, such as USDT, and "multicollateral" means holding several assets. Sub-accounts use the same collateral weights as the main account.
 
-Collateral [equity](/glossary#equity), returned as `equity` by [Collateral account summary](/api-reference/trading/collateral-account-summary), values each asset at `last_price` with the collateral weight applied. `equity` excludes the [USDTB](#usdtb-bonus-collateral) bonus balance. [Liquidation](/concepts/liquidation) on perpetual markets is evaluated against the [mark price](/glossary#mark-price) instead.
+Collateral [equity](/glossary#equity), returned as `equity` by [Collateral account summary](/api-reference/trading/collateral-account-summary), values each asset at `last_price` with the collateral weight applied. `equity` excludes the [USDTB](#usdtb-bonus-collateral) bonus balance. Open perpetual positions are valued at the [mark price](/glossary#mark-price). Both values feed `marginFraction`, so a fall in the `last_price` of a collateral asset also moves the account closer to [liquidation](/concepts/liquidation).
 
 ### Max collateral
 
-The table also lists a **Max collateral** value for each asset. The value limits [transfers](/api-reference/account-wallet/transfer-between-balances) to the Collateral balance, not the amount counted as collateral. For example, with a Max collateral of 70 BTC, a transfer cannot take the BTC amount on the Collateral balance above 70 BTC. If trading or realized [PnL](/glossary#pnl) raises the amount above 70 BTC, the full amount counts as collateral at the BTC weight.
+The table also lists a **Max collateral** value for each asset. A [transfer](/api-reference/account-wallet/transfer-between-balances) that would push the Collateral balance past its cap is refused with HTTP `400`.
 
 ### Losses with non-USDT collateral
 
