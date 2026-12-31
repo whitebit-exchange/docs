@@ -14,7 +14,7 @@ Liquidation force-closes a leveraged position when the maintenance margin requir
 
 On perpetual markets, liquidation is evaluated against the **mark price**, not `last_price`. A temporary wick in the order book does not by itself trigger a liquidation.
 
-Mark price is the fair value of the perpetual contract, derived from the underlying index price and the futures basis. The value is a point-in-time reading from the latest premium index snapshot, exposed as `mark_price` on [`GET /api/v4/public/futures`](/api-reference/market-data/available-futures-markets-list). While no fresh snapshot is available for a market, `mark_price` returns an empty string.
+Mark price is the fair value of the perpetual contract, calculated as the median of three prices ([Mark price calculation](/products/futures/overview#mark-price-calculation)). The value is a point-in-time reading from the latest premium index snapshot, exposed as `mark_price` on [`GET /api/v4/public/futures`](/api-reference/market-data/available-futures-markets-list). While no fresh snapshot is available for a market, `mark_price` returns an empty string.
 
 The `index_price` field on the same endpoint carries the index the contract tracks, read from the same snapshot. While the index is unavailable, `index_price` falls back to the last traded price of the spot market, then of the futures market, and returns `"0"` when neither has traded.
 
@@ -71,7 +71,7 @@ A commission applies to borrowed funds on margin positions, charged only when an
 
 No public endpoint returns the borrowing rate itself. Accrued borrowing cost per open borrow is available as `unrealized_funding` on the [Borrows](/websocket/account-streams/borrows) stream — the funding due at the next borrow stage change.
 
-> **Coming soon:** the full mark price calculation method (snapshot cadence and basis handling), the trigger price for margin positions on spot pairs, MMR values for leverage brackets above 10x, and per-position liquidation price formulas. For institutional risk-modelling requirements, contact institutional@whitebit.com.
+> **Coming soon:** the trigger price for margin positions on spot pairs, MMR values for leverage brackets above 10x, and per-position liquidation price formulas. For institutional risk-modelling requirements, contact institutional@whitebit.com.
 
 <Note>
   **API naming convention:** WhiteBIT's API uses "collateral" endpoints for both
