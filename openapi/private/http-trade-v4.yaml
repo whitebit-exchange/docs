@@ -6770,7 +6770,7 @@ paths:
             Error codes:
             - `7` - the order was not found by the trading engine
             - `30` - several fields failed validation, unknown market, both or neither of `orderId` and `clientOrderId` sent, or other validation error
-            - `31` - `market` has an invalid format
+            - `31` - `market` is missing or has an invalid format
             - `36` - `clientOrderId` is invalid
           content:
             application/json:
@@ -6898,10 +6898,11 @@ paths:
             Bulk cancel result. The response is an array — `response[i]` corresponds to `request.orders[i]`. Each item contains either a `result` (cancellation succeeded) or an `error` (cancellation failed for that item). Partial failures within the array are normal; a valid request returns HTTP 200.
 
             A failed item carries an `error` object in the standard error shape. Per-item error codes:
+            - `2` - the order with the given `clientOrderId` was not found (`errors.orderId`: `Unexecuted order was not found.`)
             - `30` - validation failure, including an unknown market, and both or neither of `orderId` and `clientOrderId` sent
             - `31` - `market` has an invalid format
             - `36` - `clientOrderId` is invalid
-            - `404` - the order with the given `orderId` was not found or is already cancelled
+            - `404` - the order with the given `orderId` was not found or is already cancelled (the error is under `errors.orderId`)
             - `500` - the trading engine is unavailable; the request itself still returns HTTP 200
 
             Example of a failed item:
