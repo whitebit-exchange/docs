@@ -75,7 +75,41 @@ Moving a trigger works the same way — send `activation_price` on a conditional
 
 ### Modify a TP/SL leg
 
-A leg created by [`collateral_order_tpsl_place`](/websocket/order-management/collateral-order-tpsl-place) can be modified with this method. Send the leg's `order_id` or `client_order_id` together with a new `activation_price` to move its trigger. The take-profit and stop-loss legs are independent orders, so each one is modified with its own request.
+A leg created by [`collateral_order_tpsl_place`](/websocket/order-management/collateral-order-tpsl-place) can be modified with this method. Pass `market`, the leg's `order_id`, and the new `activation_price`. `amount` is not needed, because the leg closes the full position at trigger. The legs have no `client_order_id`, so `order_id` is the identifier to send.
+
+Take-profit and stop-loss are separate orders of [type `10`](/websocket/account-streams/overview#order-types), so each leg needs its own request. Each modification returns a new order ID. Use the new ID for later changes.
+
+Move the take-profit trigger of a long position:
+
+```json
+{
+  "id": 1,
+  "method": "order_modify",
+  "params": [
+    {
+      "market": "BTC_PERP",
+      "order_id": 2423735898205,
+      "activation_price": "65800"
+    }
+  ]
+}
+```
+
+Move the stop-loss trigger of the same position:
+
+```json
+{
+  "id": 2,
+  "method": "order_modify",
+  "params": [
+    {
+      "market": "BTC_PERP",
+      "order_id": 2423735898206,
+      "activation_price": "62900"
+    }
+  ]
+}
+```
 
 ## Error codes
 
