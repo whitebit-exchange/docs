@@ -6895,7 +6895,7 @@ paths:
       responses:
         '200':
           description: |
-            Bulk cancel result. The response is an array — `response[i]` corresponds to `request.orders[i]`. Each item contains either a `result` (cancellation succeeded) or an `error` (cancellation failed for that item). Partial failures within the array are normal; a valid request returns HTTP 200.
+            Bulk cancel result. The response is an array — `response[i]` corresponds to `request.orders[i]`. Each item contains either a `result` (cancellation succeeded) or an `error` (cancellation failed for that item). Partial failures within the array are normal and do not change the HTTP status: the response stays HTTP 200.
 
             A failed item carries an `error` object in the standard error shape. Per-item error codes:
             - `2` - the order with the given `clientOrderId` was not found (`errors.orderId`: `Unexecuted order was not found.`)
@@ -6944,6 +6944,16 @@ paths:
                         errors:
                           market:
                             - validation.required
+        '400':
+          description: |
+            The trading engine rejected the request.
+
+            Error codes:
+            - `1` - the engine rejected an argument (message: `Something went wrong`)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
         '422':
           description: |
             Request validation failed. Authentication errors are listed in [REST API rate limits and error codes](/api-reference/rate-limits#authentication-error-reference).
