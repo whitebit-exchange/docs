@@ -6895,7 +6895,7 @@ paths:
       responses:
         '200':
           description: |
-            Bulk cancel result. The response is an array — `response[i]` corresponds to `request.orders[i]`. Each item contains either a `result` (cancellation succeeded) or an `error` (cancellation failed for that item). Partial failures within the array are normal; the request itself returns HTTP 200.
+            Bulk cancel result. The response is an array — `response[i]` corresponds to `request.orders[i]`. Each item contains either a `result` (cancellation succeeded) or an `error` (cancellation failed for that item). Partial failures within the array are normal; a valid request returns HTTP 200.
 
             A failed item carries an `error` object in the standard error shape. Per-item error codes:
             - `30` - validation failure, including an unknown market, and both or neither of `orderId` and `clientOrderId` sent
@@ -6920,25 +6920,12 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BulkCancelOrderResponse'
-        '400':
-          description: |
-            The order was not found, or the trading engine rejected the request.
-
-            Error codes:
-            - `1` - the engine rejected an argument (message: `Something went wrong`)
-            - `2` - the order was not found (message: `Validation failed`, error: `Unexecuted order was not found.`)
-          content:
-            application/json:
-              schema:
-                $ref: '#/components/schemas/ErrorResponse'
         '422':
           description: |
             Request validation failed. Authentication errors are listed in [REST API rate limits and error codes](/api-reference/rate-limits#authentication-error-reference).
 
             Error codes:
-            - `30` - several fields failed validation or other validation error
-            - `31` - `market` has an invalid format
-            - `36` - `clientOrderId` is invalid
+            - `30` - the request itself is invalid, for example `orders` is empty or has more than 100 items; the error is under `errors.orders`
           content:
             application/json:
               schema:
