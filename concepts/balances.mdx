@@ -20,6 +20,8 @@ WhiteBIT uses three balance types to separate funds by purpose: Main, Trade, and
 
 - Endpoint: `POST /api/v4/collateral-account/balance` — [API Reference](/api-reference/trading/collateral-account-balance)
 
+See [Collateral valuation](#collateral-valuation) for how each asset counts as collateral.
+
 <Note>
   **API naming convention:** WhiteBIT's API uses "collateral" endpoints for both
   Margin and Futures trading. The market pair determines the product:
@@ -55,6 +57,20 @@ Each entry of the Trade balance includes two fields:
 | `freeze` | Funds locked by open orders or pending operations |
 
 Total Trade balance = `available` + `freeze`. Only `available` funds can be transferred or used to place orders. The [Main balance](/api-reference/account-wallet/main-balance) endpoint returns `main_balance` and `pending_deposit_amount` instead, and the [Collateral account balance](/api-reference/trading/collateral-account-balance) endpoint returns one amount per asset.
+
+## Collateral valuation
+
+The Collateral balance is cross-asset: every asset in the [collateral weight table](https://whitebit.com/trading-data/collateral-weight) counts as collateral at the listed [collateral weight (haircut)](/glossary#collateral-weight-haircut). [USDTB](#usdtb-bonus-collateral) counts for futures only. No "multicollateral mode" exists, so no setting has to be switched on or off. "Single collateral" means holding one asset, such as USDT, and "multicollateral" means holding several assets. Sub-accounts use the same collateral weights as the main account.
+
+Collateral [equity](/glossary#equity), returned as `equity` by [Collateral account summary](/api-reference/trading/collateral-account-summary), values each asset at `last_price` with the collateral weight applied. `equity` excludes the [USDTB](#usdtb-bonus-collateral) bonus balance. Open perpetual positions are valued at the [mark price](/glossary#mark-price). Both values feed `marginFraction`, so a fall in the `last_price` of a collateral asset also moves the account closer to [liquidation](/concepts/liquidation).
+
+### Max collateral
+
+The table also lists a **Max collateral** value for each asset. A [transfer](/api-reference/account-wallet/transfer-between-balances) to the Collateral balance can also be refused with HTTP `400` because the maximum collateral balance is exceeded.
+
+### Losses with non-USDT collateral
+
+PnL on USDT-margined perpetual positions settles in USDT. With only BTC on the Collateral balance, a realized loss first shows as a negative USDT balance. [Balance normalization](#balance-normalization) then converts part of the BTC into USDT to bring the USDT balance back to zero.
 
 ## USDTB (bonus collateral)
 
