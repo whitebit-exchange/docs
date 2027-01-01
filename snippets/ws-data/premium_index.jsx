@@ -44,26 +44,26 @@ export const unsubscribeRequest = [
 export const premiumIndexRecordTupleFields = [
   { index: 0, field: "market", type: "string", description: "Market name" },
   { index: 1, field: "mark_price", type: "string", description: "Mark price, decimal string at market precision. Used for margin, PnL, liquidation, and ADL calculations." },
-  { index: 2, field: "futures_index_price", type: "string", description: "Index price, decimal string at market precision. Reference spot price — not used in any trading calculation." },
-  { index: 3, field: "futures_funding_rate", type: "string", description: "Funding rate, decimal string in the range -0.1 to 0.1 with up to 16 decimal places. Not used in calculations — stored and returned only." },
-  { index: 4, field: "futures_funding_time", type: "integer", description: "Unix time (seconds) of the next funding settlement" },
+  { index: 2, field: "futures_index_price", type: "string", description: "Index price, decimal string at market precision. Reference spot price." },
+  { index: 3, field: "futures_funding_rate", type: "string", description: "Funding rate, decimal string in the range -0.1 to 0.1 with up to 16 decimal places." },
+  { index: 4, field: "futures_funding_time", type: "integer", description: "Unix time (milliseconds) of the next funding settlement" },
 ];
 
 export const premiumIndexRecordWithTimestampTupleFields = [
   { index: 0, field: "market", type: "string", description: "Market name" },
   { index: 1, field: "mark_price", type: "string", description: "Mark price, decimal string at market precision. Used for margin, PnL, liquidation, and ADL calculations." },
-  { index: 2, field: "futures_index_price", type: "string", description: "Index price, decimal string at market precision. Reference spot price — not used in any trading calculation." },
-  { index: 3, field: "futures_funding_rate", type: "string", description: "Funding rate, decimal string in the range -0.1 to 0.1 with up to 16 decimal places. Not used in calculations — stored and returned only." },
-  { index: 4, field: "futures_funding_time", type: "integer", description: "Unix time (seconds) of the next funding settlement" },
+  { index: 2, field: "futures_index_price", type: "string", description: "Index price, decimal string at market precision. Reference spot price." },
+  { index: 3, field: "futures_funding_rate", type: "string", description: "Funding rate, decimal string in the range -0.1 to 0.1 with up to 16 decimal places." },
+  { index: 4, field: "futures_funding_time", type: "integer", description: "Unix time (milliseconds) of the next funding settlement" },
   { index: 5, field: "server_timestamp", type: "number", description: "Moment the server sent this push, as a Unix timestamp. Not deterministic — match with a wildcard in automated checks." },
 ];
 
 export const premiumIndexUpdatePerMarketParamsTupleFields = [
   { index: 0, field: "market", type: "string", description: "Market name" },
   { index: 1, field: "mark_price", type: "string", description: "Mark price, decimal string at market precision. Used for margin, PnL, liquidation, and ADL calculations." },
-  { index: 2, field: "futures_index_price", type: "string", description: "Index price, decimal string at market precision. Reference spot price — not used in any trading calculation." },
-  { index: 3, field: "futures_funding_rate", type: "string", description: "Funding rate, decimal string in the range -0.1 to 0.1 with up to 16 decimal places. Not used in calculations — stored and returned only." },
-  { index: 4, field: "futures_funding_time", type: "integer", description: "Unix time (seconds) of the next funding settlement" },
+  { index: 2, field: "futures_index_price", type: "string", description: "Index price, decimal string at market precision. Reference spot price." },
+  { index: 3, field: "futures_funding_rate", type: "string", description: "Funding rate, decimal string in the range -0.1 to 0.1 with up to 16 decimal places." },
+  { index: 4, field: "futures_funding_time", type: "integer", description: "Unix time (milliseconds) of the next funding settlement" },
   { index: 5, field: "server_timestamp", type: "number", description: "Moment the server sent this push, as a Unix timestamp. Not deterministic — match with a wildcard in automated checks." },
 ];
 

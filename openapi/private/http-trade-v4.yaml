@@ -1767,7 +1767,7 @@ paths:
                 properties:
                   equity:
                     type: string
-                    description: "Sum of the collateral balances: own funds minus unrealized funding on margin borrowings. Excludes unrealized profit and loss (`pnl`) and the [USDTB](/concepts/balances#usdtb-bonus-collateral) bonus balance — see `futuresEquity` for the value that includes USDTB."
+                    description: "Sum of the collateral balances: own funds minus unrealized funding on margin borrowings. Each collateral asset is valued at `last_price` with the asset's [collateral weight](/concepts/balances#collateral-valuation) applied. Excludes unrealized profit and loss (`pnl`) and the [USDTB](/concepts/balances#usdtb-bonus-collateral) bonus balance — see `futuresEquity` for the value including USDTB."
                     example: "15000.50"
                   margin:
                     type: string
@@ -6770,7 +6770,7 @@ paths:
             Error codes:
             - `7` - the order was not found by the trading engine
             - `30` - several fields failed validation, unknown market, both or neither of `orderId` and `clientOrderId` sent, or other validation error
-            - `31` - `market` has an invalid format
+            - `31` - `market` is missing or has an invalid format
             - `36` - `clientOrderId` is invalid
           content:
             application/json:
@@ -6895,38 +6895,61 @@ paths:
       responses:
         '200':
           description: |
-            Bulk cancel result. The response is an array — `response[i]` corresponds to `request.orders[i]`. Each item contains either a `result` (cancellation succeeded) or an `error` (cancellation failed for that item). Partial failures within the array are normal; the request itself returns HTTP 200.
+            Bulk cancel result. The response is an array — `response[i]` corresponds to `request.orders[i]`. Each item contains either a `result` (cancellation succeeded) or an `error` (cancellation failed for that item). Partial failures within the array are normal and do not change the HTTP status: the response stays HTTP 200.
 
             A failed item carries an `error` object in the standard error shape. Per-item error codes:
-            - `30` - validation failure, including both or neither of `orderId` and `clientOrderId` sent
-            - `31` - `market` has an invalid format
+            - `2` - the order with the given `clientOrderId` was not found (`errors.orderId`: `Unexecuted order was not found.`)
+            - `30` - validation failure, including an unknown market, and both or neither of `orderId` and `clientOrderId` sent
+            - `31` - `market` is missing or has an invalid format
             - `36` - `clientOrderId` is invalid
-            - `404` - the order with the given `orderId` was not found or is already cancelled
+            - `404` - the order with the given `orderId` was not found or is already cancelled (the error is under `errors.orderId`)
             - `500` - the trading engine is unavailable; the request itself still returns HTTP 200
-
-            Example of a failed item:
-
-            ```json
-            {
-              "result": null,
-              "error": {
-                "code": 30,
-                "message": "Validation failed",
-                "errors": { "market": ["validation.required"] }
-              }
-            }
-            ```
           content:
             application/json:
               schema:
                 $ref: '#/components/schemas/BulkCancelOrderResponse'
+              examples:
+                oneCanceledOneNotFound:
+                  summary: "One order canceled, one not found by orderId"
+                  value:
+                    - result:
+                        orderId: 4326248250
+                        clientOrderId: ""
+                        market: BTC_USDT
+                      error: null
+                    - result: null
+                      error:
+                        code: 404
+                        message: Order not found
+                        errors:
+                          orderId:
+                            - Order does not exist or already cancelled
+                clientOrderIdNotFound:
+                  summary: "Order not found by clientOrderId"
+                  value:
+                    - result: null
+                      error:
+                        code: 2
+                        message: Unexecuted order was not found.
+                        errors:
+                          orderId:
+                            - Unexecuted order was not found.
+                marketMissing:
+                  summary: "Item without market"
+                  value:
+                    - result: null
+                      error:
+                        code: 31
+                        message: Validation failed
+                        errors:
+                          market:
+                            - validation.required
         '400':
           description: |
-            The order was not found, or the trading engine rejected the request.
+            The trading engine rejected the request.
 
             Error codes:
             - `1` - the engine rejected an argument (message: `Something went wrong`)
-            - `2` - the order was not found (message: `Validation failed`, error: `Unexecuted order was not found.`)
           content:
             application/json:
               schema:
@@ -6936,9 +6959,7 @@ paths:
             Request validation failed. Authentication errors are listed in [REST API rate limits and error codes](/api-reference/rate-limits#authentication-error-reference).
 
             Error codes:
-            - `30` - several fields failed validation or other validation error
-            - `31` - `market` has an invalid format
-            - `36` - `clientOrderId` is invalid
+            - `30` - the request itself is invalid, for example `orders` is empty or has more than 100 items; the error is under `errors.orders`
           content:
             application/json:
               schema:
@@ -6987,11 +7008,6 @@ paths:
                   items:
                     type: string
                     enum: [spot, margin, futures]
-                positionSide:
-                  type: string
-                  enum: [both, long, short]
-                  description: "[Position side](/glossary#position-side) scope. Accepted only when `market` is a perpetual futures market (e.g., BTC_PERP); values are lowercase on this endpoint."
-                  example: "both"
                 request:
                   type: string
                   example: "{{request}}"
@@ -9318,7 +9334,8 @@ components:
           example: "my-client-id"
     BulkCancelOrderResult:
       type: object
-      description: "Acknowledgement that a single item was canceled. The endpoint echoes the identifiers from the request item and, when available, the order's `timestamp` and `mtime`. Full order state is not returned. Use the single Cancel order endpoint when post-cancel order state is required."
+      nullable: true
+      description: "Acknowledgement that a single item was canceled. The result carries the canceled order's identifiers and market and, when available, `timestamp` and `mtime`. Full order state is not returned. Use the single Cancel order endpoint when post-cancel order state is required."
       properties:
         orderId:
           type: integer
@@ -9326,7 +9343,7 @@ components:
           example: 4326248250
         clientOrderId:
           type: string
-          description: "Client-defined order ID of the canceled order, if one was set at order creation."
+          description: "Client-defined order ID of the canceled order. An empty string when the order has none."
           example: "my-client-id"
         market:
           type: string
@@ -9347,15 +9364,29 @@ components:
         type: object
         properties:
           result:
-            type: object
-            allOf:
-              - $ref: '#/components/schemas/BulkCancelOrderResult'
-            nullable: true
+            $ref: '#/components/schemas/BulkCancelOrderResult'
           error:
-            type: object
-            allOf:
-              - $ref: '#/components/schemas/ErrorResponse'
-            nullable: true
+            $ref: '#/components/schemas/BulkCancelOrderItemError'
+    BulkCancelOrderItemError:
+      type: object
+      nullable: true
+      description: "Error of a failed item. `null` on a successfully canceled item."
+      properties:
+        code:
+          type: integer
+          description: "Error code"
+          example: 30
+        message:
+          type: string
+          description: "Error message"
+          example: "Validation failed"
+        errors:
+          type: object
+          additionalProperties:
+            type: array
+            items:
+              type: string
+          description: "Detailed error information"
     ErrorResponse:
       type: object
       properties:
